@@ -42,6 +42,7 @@ from config_loader import load_config
 from engines.audio.voicestudio_engine import VoiceStudioAudioEngine
 from engines.gemini_web_bot import CHROME_PROFILE_LOCK, launch_visible_chrome
 from engines.visual.notebooklm_engine import NotebookLMVisualEngine, close_open_dropdowns
+from engines.composer.universal_media import ensure_universal_mp4
 
 STUDIO_ARTIFACT_TYPES: list[dict[str, str]] = [
     {"id": "audio_overview", "label": "Audio Overview", "icon": "headphones", "nlm_selector_text": "Audio Overview|Podsumowanie audio"},
@@ -1187,6 +1188,19 @@ class NotebookManagerService:
             actual_audio = None
 
         if kind == "audio_overview" and actual_audio and actual_audio.exists():
+            ffmpeg_bin = shutil.which("ffmpeg")
+            if ffmpeg_bin:
+                normalized_audio = self.media_dir / f"{artifact_id}_48k_stereo.wav"
+                try:
+                    await asyncio.to_thread(
+                        subprocess.run,
+                        [ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error", "-i", str(actual_audio),
+                         "-vn", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", str(normalized_audio)],
+                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60,
+                    )
+                    actual_audio = normalized_audio
+                except Exception:
+                    pass
             art["media_url"] = f"/api/notebook-manager/media/{actual_audio.name}"
         elif kind == "video_overview" and actual_audio and actual_audio.exists():
             mp4_path = self.media_dir / f"{artifact_id}.mp4"
@@ -1221,13 +1235,19 @@ class NotebookManagerService:
                         "aac",
                         "-b:a",
                         "192k",
+                        "-profile:a", "aac_low",
+                        "-ar", "48000",
+                        "-ac", "2",
+                        "-r", "30",
                         "-pix_fmt",
                         "yuv420p",
+                        "-movflags", "+faststart",
                         "-shortest",
                         str(mp4_path),
                     ]
                     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
                     if mp4_path.exists():
+                        await asyncio.to_thread(ensure_universal_mp4, mp4_path, mp4_path)
                         art["media_url"] = f"/api/notebook-manager/media/{mp4_path.name}"
                 except Exception:
                     art["media_url"] = f"/api/notebook-manager/media/{actual_audio.name}"
@@ -1564,6 +1584,21 @@ class NotebookManagerService:
                         ext = Path(download.suggested_filename or "").suffix or (".mp4" if artifact_type == "video_overview" else ".wav")
                         dest = self.media_dir / f"nlm_{artifact_type}_{uuid.uuid4().hex[:6]}{ext}"
                         await download.save_as(str(dest))
+                        if artifact_type == "video_overview" and dest.suffix.lower() == ".mp4":
+                            try:
+                                await asyncio.to_thread(ensure_universal_mp4, dest, dest)
+                            except Exception:
+                                pass
+                        elif artifact_type == "audio_overview":
+                            ffmpeg_bin = shutil.which("ffmpeg")
+                            if ffmpeg_bin:
+                                normalized = dest.with_name(f"{dest.stem}_48k_stereo.wav")
+                                try:
+                                    await asyncio.to_thread(subprocess.run, [ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error", "-i", str(dest), "-vn", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", str(normalized)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60)
+                                    dest.unlink(missing_ok=True)
+                                    dest = normalized
+                                except Exception:
+                                    normalized.unlink(missing_ok=True)
                         media_url = f"/api/notebook-manager/media/{dest.name}"
                         return media_url, payload
                     backdrop = page.locator('.cdk-overlay-backdrop').last
@@ -1958,6 +1993,83 @@ class NotebookManagerService:
         state["trash"] = []
         return self.save_cache(state)
 
+    def sync_weak_points_to_mind_map(
+        self,
+        notebook_url: str,
+        mistakes: list[dict[str, Any]],
+        mistake_counts: dict[str, int] | None = None,
+    ) -> dict[str, Any]:
+        """Auto-Sync słabych punktów z Desk Dash do węzłów Mapy Myśli v2 (`review` lub `hard`)."""
+        state = self.load_cache(notebook_url)
+        root = state.get("mind_map")
+        if not root or not mistakes:
+            return {"synced_count": 0, "updated_nodes": [], "message": ""}
+
+        all_nodes = flatten_mind_map_nodes(root)
+        candidates = [n for n in all_nodes if n.get("id") != "root"] or all_nodes
+        if not candidates:
+            return {"synced_count": 0, "updated_nodes": [], "message": ""}
+
+        counts = mistake_counts or {}
+        updated_map: dict[str, dict[str, Any]] = {}
+
+        for m in mistakes:
+            if not isinstance(m, dict):
+                continue
+            q_text = str(m.get("question") or "").strip()
+            exp_text = str(m.get("explanation") or "").strip()
+            concept_text = str(m.get("concept") or "").strip()
+            combined = f"{concept_text} {q_text} {exp_text}".lower()
+            tokens = {
+                tok
+                for tok in re.findall(r"[^\W\d_]{4,}", combined, flags=re.UNICODE)
+            }
+
+            best_node: dict[str, Any] | None = None
+            best_score = -1
+            for node in candidates:
+                lbl = str(node.get("label") or "").strip().lower()
+                summ = str(node.get("summary") or "").strip().lower()
+                score = 0
+                if lbl and lbl in combined:
+                    score += 10
+                node_tokens = {
+                    tok
+                    for tok in re.findall(r"[^\W\d_]{4,}", f"{lbl} {summ}", flags=re.UNICODE)
+                }
+                score += len(tokens & node_tokens)
+                if score > best_score:
+                    best_score = score
+                    best_node = node
+
+            if best_node is None and q_text:
+                best_node = candidates[0]
+            if best_node is None:
+                continue
+
+            q_key = str(m.get("id") or "").strip() or re.sub(r"\s+", " ", q_text.lower())[:120]
+            repeat_count = int(counts.get(q_key, 1))
+            cur_status = str(best_node.get("status") or "new")
+            new_status = "hard" if (repeat_count >= 2 or cur_status in ("review", "hard")) else "review"
+            best_node["status"] = new_status
+            updated_map[str(best_node.get("id"))] = {
+                "id": best_node.get("id"),
+                "label": best_node.get("label"),
+                "status": new_status,
+            }
+
+        if not updated_map:
+            return {"synced_count": 0, "updated_nodes": [], "message": ""}
+
+        self._mark_mindmap_remixed(state)
+        self.save_cache(state)
+        updated_list = list(updated_map.values())
+        return {
+            "synced_count": len(updated_list),
+            "updated_nodes": updated_list,
+            "message": f"Zsynchronizowano {len(updated_list)} słabych punktów z Mapą Myśli",
+        }
+
     def send_artifact_to_desk_dash(
         self,
         notebook_url: str,
@@ -2032,6 +2144,9 @@ class NotebookManagerService:
             "id": f"nlm-{re.sub(r'[^a-z0-9]+', '-', deck_title.lower()).strip('-')[:40]}",
             "title": deck_title,
             "subject": str(state.get("title") or "Notebook Manager"),
+            "notebook_url": notebook_url,
+            "notebook_id": str(state.get("notebook_id") or notebook_url),
+            "artifact_id": artifact_id,
             "questions": questions,
         }
         saved = desk_dash_service.save_deck(deck)
@@ -2049,6 +2164,8 @@ class NotebookManagerService:
         brief_parts: list[str] = []
         if isinstance(payload.get("slides"), list):
             for s in payload["slides"]:
+                if s.get("selected", True) is False:
+                    continue
                 brief_parts.append(f"- {s.get('title', 'Slajd')}: {s.get('subtitle_text', '')}")
         elif isinstance(payload.get("scenes"), list):
             for sc in payload["scenes"]:
@@ -2061,6 +2178,19 @@ class NotebookManagerService:
         media_url = str(art.get("media_url") or "")
         local_video_path = str((self.media_dir / Path(media_url).name).resolve()) if media_url else ""
 
+        selected_slides = [s for s in payload.get("slides", []) if isinstance(s, dict) and s.get("selected", True)] if isinstance(payload.get("slides"), list) else []
+        transition_config = payload.get("transitions") or {"enabled": True, "default_type": "cross_dissolve", "duration": 0.4, "pairs": {}}
+        old_pairs = transition_config.get("pairs") if isinstance(transition_config.get("pairs"), dict) else {}
+        remapped_pairs: dict[str, Any] = {}
+        for out_idx in range(max(0, len(selected_slides) - 1)):
+            source_idx = max(0, int(selected_slides[out_idx].get("index", out_idx + 1)) - 1)
+            pair = old_pairs.get(str(source_idx), old_pairs.get(source_idx))
+            if pair:
+                remapped_pairs[str(out_idx)] = pair
+        transition_config = {**transition_config, "pairs": remapped_pairs}
+        if isinstance(payload.get("slides"), list) and not selected_slides:
+            raise ValueError("Zaznacz co najmniej jeden slajd przed wysłaniem do AI Video Factory.")
+
         return {
             "topic": nb_title,
             "notebook_url": state.get("notebook_url", notebook_url),
@@ -2068,7 +2198,8 @@ class NotebookManagerService:
             "title": str(art.get("title") or nb_title),
             "media_url": media_url,
             "local_video_path": local_video_path,
-            "slides": payload.get("slides") if isinstance(payload.get("slides"), list) else [],
+            "slides": selected_slides,
+            "transitions": transition_config,
         }
 
     def add_flashcard_from_selection(
@@ -2109,6 +2240,7 @@ class NotebookManagerService:
         notebook_url: str,
         artifact_id: str,
         slides: list[dict[str, Any]],
+        transitions: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Slide Deck v2.0: zapisuje zaktualizowane tytuły, treść i notatki prezentera/lektora w cache."""
         state = self.load_cache(notebook_url)
@@ -2126,9 +2258,12 @@ class NotebookManagerService:
                     "subtitle_text": str(sl.get("subtitle_text") or ""),
                     "tts_text": str(sl.get("tts_text") or sl.get("subtitle_text") or ""),
                     "bullets": list(sl.get("bullets") or []),
+                    "selected": bool(sl.get("selected", True)),
                 }
             )
         art.setdefault("payload", {})["slides"] = norm_slides
+        if transitions is not None:
+            art["payload"]["transitions"] = transitions
         return self.save_cache(state)
 
     def extract_infographic_magic_layers(self, notebook_url: str, artifact_id: str) -> dict[str, Any]:

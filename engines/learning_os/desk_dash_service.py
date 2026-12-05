@@ -78,6 +78,8 @@ class DeskDashService:
     def __init__(self, base_dir: Path) -> None:
         self.base_dir = Path(base_dir)
         self.data_file = self.base_dir / "data" / "desk_dash_decks.json"
+        self.ghosts_file = self.base_dir / "data" / "desk_dash_ghosts.json"
+        self.mistakes_file = self.base_dir / "data" / "desk_dash_mistakes.json"
         self.data_file.parent.mkdir(parents=True, exist_ok=True)
         self._ensure_seeded()
 
@@ -236,6 +238,10 @@ class DeskDashService:
             "subject": subject,
             "questions": normalized_questions,
         }
+        for meta_key in ("notebook_url", "notebook_id", "artifact_id"):
+            meta_val = str(data.get(meta_key) or "").strip()
+            if meta_val:
+                normalized_deck[meta_key] = meta_val
         return {
             "valid": True,
             "errors": [],
@@ -275,6 +281,80 @@ class DeskDashService:
             raise KeyError(f"Nie znaleziono zestawu '{deck_id}'.")
         self._write_store(filtered)
         return filtered
+
+    def _read_json_dict(self, path: Path) -> dict[str, Any]:
+        if not path.exists():
+            return {}
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                return raw
+        except Exception:
+            pass
+        return {}
+
+    def _write_json_dict(self, path: Path, data: dict[str, Any]) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def get_ghost_run(self, deck_id: str) -> dict[str, Any] | None:
+        """Zwraca najlepszy zapisany przejazd (Ghost Run) dla zestawu `deck_id`."""
+        store = self._read_json_dict(self.ghosts_file)
+        rec = store.get(str(deck_id))
+        return rec if isinstance(rec, dict) else None
+
+    def save_ghost_run(
+        self,
+        deck_id: str,
+        score: int,
+        elapsed_sec: float,
+        best_run_timeline: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Zapisuje najlepszy przejazd (Ghost Run), jeśli pobił wynik lub czas przy remisie."""
+        key = str(deck_id)
+        store = self._read_json_dict(self.ghosts_file)
+        existing = store.get(key) if isinstance(store.get(key), dict) else None
+        clean_score = max(0, int(score))
+        clean_elapsed = max(0.0, float(elapsed_sec))
+        is_better = (
+            existing is None
+            or clean_score > int(existing.get("score", -1))
+            or (
+                clean_score == int(existing.get("score", -1))
+                and clean_elapsed > 0
+                and clean_elapsed < float(existing.get("elapsed_sec", 999999.0))
+            )
+        )
+        if is_better:
+            record = {
+                "deck_id": key,
+                "score": clean_score,
+                "elapsed_sec": round(clean_elapsed, 3),
+                "best_run_timeline": list(best_run_timeline or [])[:2400],
+            }
+            store[key] = record
+            self._write_json_dict(self.ghosts_file, store)
+            return {"saved": True, "best_run": record}
+        return {"saved": False, "best_run": existing}
+
+    def record_mistakes(self, deck_id: str, mistakes: list[dict[str, Any]]) -> dict[str, int]:
+        """Zlicza skumulowane pomyłki per pytanie w zestawie na potrzeby Auto-Sync Mapy Myśli."""
+        store = self._read_json_dict(self.mistakes_file)
+        counts: dict[str, int] = {}
+        for m in mistakes or []:
+            if not isinstance(m, dict):
+                continue
+            q_key = str(m.get("id") or "").strip()
+            if not q_key:
+                q_key = re.sub(r"\s+", " ", str(m.get("question") or "").strip().lower())[:120]
+            if not q_key:
+                continue
+            full_key = f"{deck_id}::{q_key}"
+            next_val = int(store.get(full_key, 0)) + 1
+            store[full_key] = next_val
+            counts[q_key] = next_val
+        self._write_json_dict(self.mistakes_file, store)
+        return counts
 
     def get_config(self, config: dict[str, Any] | None = None) -> dict[str, Any]:
         """Zwraca aktualną konfigurację integracji Desk Dash."""

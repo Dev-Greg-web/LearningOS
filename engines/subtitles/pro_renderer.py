@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from engines.base import AudioAsset, VisualAsset
+from engines.transition_timing import transition_overlap
 from engines.subtitles.ass_generator import (
     AssSubtitleGenerator,
     SubtitleStyleConfig,
@@ -167,6 +168,7 @@ class ProSubtitleRenderer:
         audios: list[AudioAsset],
         style: SubtitleStyleConfig,
         word_timings: list[list[dict[str, Any]]] | None = None,
+        transitions: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         """Tworzy sekwencję klatek czasowych (puste przerwy + animacje wejścia/wyjścia + Karaoke)."""
         frames: list[dict[str, Any]] = []
@@ -209,6 +211,8 @@ class ProSubtitleRenderer:
 
         for idx, (visual, audio) in enumerate(zip(visuals, audios)):
             dur = max(1.0, float(audio.duration_sec))
+            if idx < len(visuals) - 1:
+                dur = max(0.1, dur - transition_overlap(transitions, idx))
             sub_txt = visual.get_subtitle_text()
             if style.clean_punctuation:
                 sub_txt = clean_subtitle_punctuation(sub_txt)
@@ -440,6 +444,10 @@ class ProSubtitleRenderer:
         # Skalowanie rozmiaru czcionki do docelowej rozdzielczości wideo
         scale_factor = min(width, height) / 1080.0
         px_size = max(16, int(round(style.font_size * scale_factor)))
+        is_below_slide = getattr(style, "subtitle_layout", "overlay") == "below_slide"
+        top_pct = 91.5 if is_below_slide else style.pos_y_pct
+        if is_below_slide:
+            px_size = min(px_size, max(20, int(round(height * 0.048))))
         stroke_px = round(style.outline_width * scale_factor, 2)
 
         # Kierunkowy cień + 2-warstwowy Ambient Shadow + wielowarstwowy Neon Glow
@@ -543,8 +551,9 @@ class ProSubtitleRenderer:
     #caption-wrap {{
       position: absolute;
       left: {style.pos_x_pct:.2f}%;
-      top: {style.pos_y_pct:.2f}%;
+      top: {top_pct:.2f}%;
       max-width: 90%;
+      {'max-height: 15%; overflow: hidden;' if is_below_slide else ''}
       display: inline-flex;
       flex-wrap: wrap;
       justify-content: {justify_css};
@@ -714,12 +723,13 @@ class ProSubtitleRenderer:
         fps: int = 30,
         fonts_dir: Path | None = None,
         log_cb: Callable[[str], None] | None = None,
+        transitions: dict[str, Any] | None = None,
     ) -> Path:
         """Renderuje przezroczystą warstwę napisów HTML5/CSS (`.mov` RGBA) gotową pod `overlay` w FFmpeg."""
         from playwright.async_api import async_playwright
 
         cfg = style if isinstance(style, SubtitleStyleConfig) else SubtitleStyleConfig(**(style or {}))
-        frames = cls.build_timeline_frames(visuals, audios, cfg)
+        frames = cls.build_timeline_frames(visuals, audios, cfg, transitions=transitions)
         overlay_dir = work_dir / "pro_sub_frames"
         overlay_dir.mkdir(parents=True, exist_ok=True)
 

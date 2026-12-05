@@ -28,6 +28,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from engines.base import AudioAsset, VisualAsset
+from engines.transition_timing import transition_overlap
 
 
 def _normalize_hex(hex_color: str, fallback: str = "#FFFFFF") -> str:
@@ -136,6 +137,7 @@ class SubtitleStyleConfig(BaseModel):
 
     vertical_align: Literal["top", "middle", "bottom"] = "bottom"
     horizontal_align: Literal["left", "center", "right"] = "center"
+    subtitle_layout: Literal["below_slide", "overlay"] = "below_slide"
     margin_y_pct: int = Field(default=10, ge=2, le=45)
     pos_x_pct: float = Field(default=50.0, ge=10.0, le=90.0)
     pos_y_pct: float = Field(default=80.0, ge=10.0, le=90.0)
@@ -666,6 +668,7 @@ class AssSubtitleGenerator:
         width: int = 1920,
         height: int = 1080,
         word_timings: list[list[dict[str, Any]]] | None = None,
+        transitions: dict[str, Any] | None = None,
     ) -> Path:
         """Generuje plik `.ass` w UTF-8 na podstawie konfiguracji stylu i czasu trwania slajdów."""
         cfg = style if isinstance(style, SubtitleStyleConfig) else SubtitleStyleConfig(**(style or {}))
@@ -675,6 +678,11 @@ class AssSubtitleGenerator:
 
         # Skala fontu: frontend operuje wartością bazową pod podgląd ~1080p, skalujemy proporcjonalnie
         scaled_font = max(18, int(round(cfg.font_size * (min(width, height) / 1080.0))))
+        if cfg.subtitle_layout == "below_slide":
+            # Strefa napisów wyłącznie w dolnym pasie (~16% kadru) bez zasłaniania slajdu
+            alignment = cls.resolve_alignment("bottom", cfg.horizontal_align)
+            margin_v = max(14, int(round(height * 0.035)))
+            scaled_font = min(scaled_font, max(22, int(round(height * 0.052))))
 
         primary_col = hex_to_ass_color(cfg.text_color, 100.0)
         secondary_col = hex_to_ass_color(cfg.active_word_color, 100.0)
@@ -733,6 +741,8 @@ class AssSubtitleGenerator:
 
         for idx, (visual, audio) in enumerate(zip(visuals, audios)):
             dur = max(1.0, float(audio.duration_sec))
+            if idx < len(visuals) - 1:
+                dur = max(0.1, dur - transition_overlap(transitions, idx))
             sub_txt = visual.get_subtitle_text()
             if cfg.clean_punctuation:
                 sub_txt = clean_subtitle_punctuation(sub_txt)

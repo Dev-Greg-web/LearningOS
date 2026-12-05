@@ -2001,6 +2001,8 @@ def test_subtitle_clamp_fail_fast_and_resume_checkpoints(tmp_path: Path, monkeyp
         log_cb=None,
         subtitle_style=None,
         resume_from_cache=True,
+        transitions=None,
+        **_kwargs,
     ):
         compose_calls.append(
             {
@@ -2985,3 +2987,430 @@ def test_notebook_manager_v7_report_slides_infographic_and_title_refresh(tmp_pat
         dp = client.post("/api/notebook-manager/artifacts/delete-permanent", json={"notebook_url": nb_url, "artifact_id": "deck_v7"})
         assert dp.status_code == 200
         assert not any(a["id"] == "deck_v7" for a in dp.json()["trash"])
+
+
+def test_universal_media_and_slide_transitions(tmp_path: Path, monkeypatch) -> None:
+    """Weryfikuje uniwersalne kodowanie MP4/WAV/MP3, overlap przejść slajdów oraz tokeny UI."""
+    import shutil
+    import subprocess
+    import wave
+
+    from engines.composer.universal_media import ensure_universal_mp4, export_universal_audio
+    from engines.transition_timing import transition_overlap
+
+    assert transition_overlap({"enabled": True, "default_type": "none", "duration": 0.4}, 0) == 0.0
+    assert transition_overlap({"enabled": True, "default_type": "cross_dissolve", "duration": 0.4}, 0) == 0.4
+    assert transition_overlap(
+        {
+            "enabled": True,
+            "default_type": "cross_dissolve",
+            "duration": 0.4,
+            "pairs": {"0": {"type": "slide_left", "duration": 0.7}},
+        },
+        0,
+    ) == 0.7
+
+    html_text = Path("static/index.html").read_text(encoding="utf-8")
+    for token in (
+        "nm-audio-export-wav-btn",
+        "nm-audio-export-mp3-btn",
+        "nm-tr-enabled",
+        "nm-tr-default",
+        "nm-tr-duration",
+        "data-nm-tr-pair",
+        "vfSlideDeckTransitions",
+    ):
+        assert token in html_text, f"Brak tokenu UI: {token}"
+
+    ffmpeg_bin = shutil.which("ffmpeg")
+    ffprobe_bin = shutil.which("ffprobe")
+    if not ffmpeg_bin or not ffprobe_bin:
+        return
+
+    wav_src = tmp_path / "src_mono.wav"
+    with wave.open(str(wav_src), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(24000)
+        wf.writeframes(b"\x00\x00" * 24000)
+
+    raw_mp4 = tmp_path / "raw_input.mp4"
+    subprocess.run(
+        [
+            ffmpeg_bin,
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=320x240:d=1",
+            "-i",
+            str(wav_src),
+            "-c:v",
+            "libx264",
+            "-c:a",
+            "aac",
+            "-shortest",
+            str(raw_mp4),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+    univ_mp4 = tmp_path / "universal.mp4"
+    ensure_universal_mp4(raw_mp4, univ_mp4)
+    assert univ_mp4.exists()
+
+    probe = subprocess.run(
+        [
+            ffprobe_bin,
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_type,codec_name,sample_rate,channels,pix_fmt",
+            "-of",
+            "json",
+            str(univ_mp4),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    streams = json.loads(probe.stdout)["streams"]
+    v_stream = next(s for s in streams if s["codec_type"] == "video")
+    a_stream = next(s for s in streams if s["codec_type"] == "audio")
+    assert v_stream["codec_name"] == "h264"
+    assert v_stream["pix_fmt"] == "yuv420p"
+    assert a_stream["codec_name"] == "aac"
+    assert str(a_stream["sample_rate"]) == "48000"
+    assert int(a_stream["channels"]) == 2
+
+    out_wav = tmp_path / "exported.wav"
+    export_universal_audio(wav_src, out_wav, fmt="wav")
+    assert out_wav.exists()
+
+    import main as app_main
+
+    monkeypatch.setattr(app_main.NOTEBOOK_MANAGER_SERVICE, "media_dir", tmp_path)
+    client = TestClient(app_main.app)
+    r_wav = client.get("/api/audio/export", params={"filename": "src_mono.wav", "fmt": "wav"})
+    assert r_wav.status_code == 200
+    r_mp3 = client.get("/api/audio/export", params={"filename": "src_mono.wav", "fmt": "mp3"})
+    assert r_mp3.status_code == 200
+
+
+def test_desk_dash_ghost_mindmap_sync_ducking_and_below_slide_mp4(tmp_path: Path, monkeypatch) -> None:
+    """Weryfikuje Ghost Run, Auto-Sync słabych punktów z Mapą Myśli, Audio Ducking, układ napisów pod slajdem i MP4."""
+    import asyncio
+    import shutil
+    import subprocess
+    import wave
+
+    from PIL import Image
+
+    import main as app_main
+    from engines.base import AudioAsset, VisualAsset
+    from engines.composer.ffmpeg_composer import FFmpegComposer
+    from engines.learning_os.desk_dash_service import DeskDashService
+    from engines.learning_os.notebook_manager_service import NotebookManagerService
+    from engines.subtitles.ass_generator import AssSubtitleGenerator, SubtitleStyleConfig
+
+    # 1. Ghost Run & Auto-Sync słabych punktów z Mapą Myśli
+    dd_svc = DeskDashService(tmp_path)
+    nm_svc = NotebookManagerService(tmp_path)
+    nb_url = "https://notebooklm.google.com/notebook/dd-sync-test"
+    cache = nm_svc.load_cache(nb_url)
+    cache["title"] = "Algorytmy Sortowania"
+    cache["mind_map"] = {
+        "id": "root",
+        "label": "Algorytmy Sortowania",
+        "summary": "Przegląd algorytmów",
+        "status": "new",
+        "children": [
+            {
+                "id": "n_quicksort",
+                "label": "Quicksort",
+                "summary": "Dziel i zwyciężaj z pivotem",
+                "status": "new",
+                "children": [],
+            },
+            {
+                "id": "n_mergesort",
+                "label": "Mergesort",
+                "summary": "Stabilne scalanie tablic",
+                "status": "new",
+                "children": [],
+            },
+        ],
+    }
+    nm_svc.save_cache(cache)
+
+    monkeypatch.setattr(app_main, "DESK_DASH_SERVICE", dd_svc)
+    monkeypatch.setattr(app_main, "NOTEBOOK_MANAGER_SERVICE", nm_svc)
+    client = TestClient(app_main.app)
+
+    g_post = client.post(
+        "/api/desk-dash/ghost",
+        json={
+            "deck_id": "algo-deck",
+            "score": 1200,
+            "elapsed_sec": 38.5,
+            "best_run_timeline": [
+                {"t": 0.0, "score": 0, "x": 0.0, "y": 0.0, "qIndex": 0},
+                {"t": 15.0, "score": 600, "x": -1.5, "y": 0.0, "qIndex": 2},
+                {"t": 38.5, "score": 1200, "x": 1.5, "y": 0.0, "qIndex": 4},
+            ],
+        },
+    )
+    assert g_post.status_code == 200
+    assert g_post.json()["saved"] is True
+
+    g_get = client.get("/api/desk-dash/ghost/algo-deck")
+    assert g_get.status_code == 200
+    assert g_get.json()["best_run"]["score"] == 1200
+    assert len(g_get.json()["best_run"]["best_run_timeline"]) == 3
+
+    sync1 = client.post(
+        "/api/desk-dash/sync-weak-points",
+        json={
+            "deck_id": "algo-deck",
+            "notebook_url": nb_url,
+            "mistakes": [{"id": "q1", "question": "Jak działa pivot w Quicksort?", "explanation": "Dziel i zwyciężaj"}],
+        },
+    )
+    assert sync1.status_code == 200
+    d1 = sync1.json()
+    assert d1["synced_count"] == 1
+    assert d1["updated_nodes"][0]["id"] == "n_quicksort"
+    assert d1["updated_nodes"][0]["status"] == "review"
+    assert "Zsynchronizowano 1 słabych punktów z Mapą Myśli" in d1["message"]
+
+    sync2 = client.post(
+        "/api/desk-dash/sync-weak-points",
+        json={
+            "deck_id": "algo-deck",
+            "notebook_url": nb_url,
+            "mistakes": [{"id": "q1", "question": "Jak działa pivot w Quicksort?", "explanation": "Dziel i zwyciężaj"}],
+        },
+    )
+    assert sync2.status_code == 200
+    assert sync2.json()["updated_nodes"][0]["status"] == "hard"
+
+    # 2. Inteligentny Audio Ducking (sidechaincompress) + napisy pod slajdem
+    mix_filter = FFmpegComposer._build_audio_mix_filter("0:a", "1:a", music_volume=0.2, audio_ducking=True, ducking_level_pct=20)
+    assert "sidechaincompress" in mix_filter
+    assert "aresample=48000" in mix_filter
+    assert "channel_layouts=stereo" in mix_filter
+    assert "normalize=0" in mix_filter
+    assert "duration=first" in mix_filter
+
+    style_cfg = SubtitleStyleConfig(subtitle_layout="below_slide", render_engine="ass")
+    assert style_cfg.subtitle_layout == "below_slide"
+
+    # 3. Tokeny UI
+    html_text = Path("static/index.html").read_text(encoding="utf-8")
+    for token in (
+        "audio-ducking-enabled",
+        "audio-ducking-level",
+        "sub-layout-mode",
+        "below_slide",
+        "vf-transitions-card",
+        "vf-tr-enabled",
+        "vf-tr-default",
+        "vf-tr-duration",
+        "vf-tr-slides-list",
+        "vf-tr-preview-stage",
+        "vf-tr-play-preview",
+        "vf-tr-quick-pills",
+        "playVfTransitionPreview",
+    ):
+        assert token in html_text, f"Brak tokenu UI: {token}"
+
+    ffmpeg_bin = shutil.which("ffmpeg")
+    ffprobe_bin = shutil.which("ffprobe")
+    if not ffmpeg_bin or not ffprobe_bin:
+        return
+
+    img_path = tmp_path / "slide1.png"
+    Image.new("RGB", (1280, 720), color=(24, 48, 96)).save(img_path)
+
+    voice_wav = tmp_path / "voice_24k_mono.wav"
+    with wave.open(str(voice_wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(24000)
+        wf.writeframes(b"\x10\x00" * 24000 * 2)
+
+    music_wav = tmp_path / "music_bg.wav"
+    with wave.open(str(music_wav), "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(44100)
+        wf.writeframes(b"\x05\x00\x05\x00" * 44100 * 2)
+
+    ass_out = AssSubtitleGenerator.generate_ass(
+        visuals=[VisualAsset(slide_id="s1", index=0, image_path=str(img_path), subtitle_text="Test napisu pod slajdem")],
+        audios=[AudioAsset(slide_id="s1", audio_path=str(voice_wav), duration_sec=2.0)],
+        ass_path=tmp_path / "sub_test.ass",
+        style=style_cfg,
+        width=1280,
+        height=720,
+    )
+    assert ass_out.exists()
+
+    logs: list[str] = []
+    composer = FFmpegComposer({"composer": {"prefer_nvenc": False, "fps": 30, "ken_burns_enabled": False}})
+    out_mp4 = tmp_path / "final_universal.mp4"
+    asyncio.run(
+        composer.compose(
+            visuals=[VisualAsset(slide_id="s1", index=0, image_path=str(img_path), subtitle_text="Test napisu pod slajdem")],
+            audios=[AudioAsset(slide_id="s1", audio_path=str(voice_wav), duration_sec=2.0)],
+            output_path=out_mp4,
+            work_dir=tmp_path / "work",
+            aspect_ratio="16:9",
+            burn_subtitles=True,
+            music_path=music_wav,
+            log_cb=logs.append,
+            subtitle_style={"subtitle_layout": "below_slide", "render_engine": "ass"},
+            resume_from_cache=False,
+            audio_ducking=True,
+            ducking_level_pct=20,
+        )
+    )
+    assert out_mp4.exists()
+    assert any("[ffprobe]" in line for line in logs), f"Brak loga ffprobe w SSE: {logs}"
+
+    probe = subprocess.run(
+        [
+            ffprobe_bin,
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_type,codec_name,sample_rate,channels,pix_fmt",
+            "-of",
+            "json",
+            str(out_mp4),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    streams = json.loads(probe.stdout)["streams"]
+    v_stream = next(s for s in streams if s["codec_type"] == "video")
+    a_stream = next(s for s in streams if s["codec_type"] == "audio")
+    assert v_stream["codec_name"] == "h264"
+    assert v_stream["pix_fmt"] == "yuv420p"
+    assert a_stream["codec_name"] == "aac"
+    assert str(a_stream["sample_rate"]) == "48000"
+    assert int(a_stream["channels"]) == 2
+
+
+def test_25_slide_transitions_library_and_ffmpeg_render(tmp_path: Path) -> None:
+    """Weryfikuje pełną bibliotekę 25 przejść w UI i backendzie FFmpeg oraz render 2-slajdowego wideo."""
+    import asyncio
+    import shutil
+    import subprocess
+    import wave
+
+    from PIL import Image
+
+    from engines.base import AudioAsset, VisualAsset
+    from engines.composer.ffmpeg_composer import FFmpegComposer
+
+    expected_25 = {
+        "cross_dissolve", "dip_to_black", "dip_to_white", "brand_color_dip",
+        "additive_dissolve", "luma_fade", "subtle_light_leak",
+        "smooth_push", "vertical_push", "slide_over", "uncover",
+        "parallax_slide", "card_deck", "squeeze_slide", "whip_pan",
+        "soft_linear_wipe", "diagonal_soft_wipe", "split_reveal", "radial_reveal",
+        "subtle_zoom_dissolve", "zoom_out_reveal", "blur_dissolve", "directional_blur",
+        "micro_tilt", "clean_rgb_glitch",
+    }
+    assert set(FFmpegComposer.TRANSITION_XFADE_MAP.keys()) == expected_25
+
+    html_text = Path("static/index.html").read_text(encoding="utf-8")
+    for token in (
+        "Przenikania i Światło",
+        "Ruch i Przesunięcia",
+        "Odkrycia i Kształty",
+        "Filmowe i Zoom",
+        "vf-tr-randomize",
+        "nm-tr-randomize",
+        "buildTransitionOptionsHtml",
+        *expected_25,
+    ):
+        assert token in html_text, f"Brak przejścia lub elementu UI: {token}"
+
+    ffmpeg_bin = shutil.which("ffmpeg")
+    ffprobe_bin = shutil.which("ffprobe")
+    if not ffmpeg_bin or not ffprobe_bin:
+        return
+
+    s1_img = tmp_path / "s1.png"
+    s2_img = tmp_path / "s2.png"
+    Image.new("RGB", (640, 360), color=(20, 90, 70)).save(s1_img)
+    Image.new("RGB", (640, 360), color=(140, 80, 20)).save(s2_img)
+
+    a1_wav = tmp_path / "a1.wav"
+    a2_wav = tmp_path / "a2.wav"
+    for wav_p in (a1_wav, a2_wav):
+        with wave.open(str(wav_p), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(24000)
+            wf.writeframes(b"\x08\x00" * 24000 * 2)
+
+    composer = FFmpegComposer({"composer": {"prefer_nvenc": False, "fps": 30, "ken_burns_enabled": False}})
+    out_mp4 = tmp_path / "transitions_25.mp4"
+    logs: list[str] = []
+    asyncio.run(
+        composer.compose(
+            visuals=[
+                VisualAsset(slide_id="s1", index=0, image_path=str(s1_img), subtitle_text="Slajd pierwszy"),
+                VisualAsset(slide_id="s2", index=1, image_path=str(s2_img), subtitle_text="Slajd drugi"),
+            ],
+            audios=[
+                AudioAsset(slide_id="s1", audio_path=str(a1_wav), duration_sec=2.0),
+                AudioAsset(slide_id="s2", audio_path=str(a2_wav), duration_sec=2.0),
+            ],
+            output_path=out_mp4,
+            work_dir=tmp_path / "work",
+            aspect_ratio="16:9",
+            burn_subtitles=False,
+            log_cb=logs.append,
+            resume_from_cache=False,
+            transitions={
+                "enabled": True,
+                "default_type": "whip_pan",
+                "duration": 0.4,
+                "pairs": {"0": {"type": "clean_rgb_glitch", "duration": 0.3}},
+            },
+        )
+    )
+    assert out_mp4.exists()
+
+    probe = subprocess.run(
+        [
+            ffprobe_bin,
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_type,codec_name,sample_rate,channels,pix_fmt",
+            "-of",
+            "json",
+            str(out_mp4),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    streams = json.loads(probe.stdout)["streams"]
+    v_stream = next(s for s in streams if s["codec_type"] == "video")
+    a_stream = next(s for s in streams if s["codec_type"] == "audio")
+    assert v_stream["codec_name"] == "h264"
+    assert v_stream["pix_fmt"] == "yuv420p"
+    assert a_stream["codec_name"] == "aac"
+    assert str(a_stream["sample_rate"]) == "48000"
+    assert int(a_stream["channels"]) == 2
+
+
+

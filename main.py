@@ -25,6 +25,7 @@ from __future__ import annotations
 import asyncio
 import json
 import socket
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -36,6 +37,7 @@ import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
@@ -122,6 +124,8 @@ class StartFactoryRequest(BaseModel):
     aspect_ratio: str = "16:9"
     burn_subtitles: bool = True
     music_track: str | None = None
+    audio_ducking: bool = True
+    ducking_level_pct: int = Field(default=20, ge=5, le=60)
     gemini_model: str = "Domyślny"
     notebook_url: str | None = None
     notebook_title: str | None = None
@@ -138,6 +142,15 @@ class StartFactoryRequest(BaseModel):
     resume_from_cache: bool = True
     subtitle_style: dict[str, Any] | None = None
     voicestudio: dict[str, Any] | None = None
+    slide_transitions: dict[str, Any] | None = None
+    slide_deck_slides: list[dict[str, Any]] | None = None
+
+
+class VoiceExportRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=12000)
+    voice: str | None = None
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    format: Literal["wav", "mp3"] = "wav"
 
 
 class CanvaConfigUpdateRequest(BaseModel):
@@ -363,6 +376,9 @@ async def api_start(payload: StartFactoryRequest) -> dict[str, Any]:
         engine = REGISTRY.get_visual_engine(payload.visual_engine, CONFIG)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    engine_id = engine.engine_id
+    if payload.slide_deck_slides and engine_id == "notebooklm":
+        engine_id = "tailwind"
 
     # Walidacja Fail-Fast na 0% przed uruchomieniem NotebookLM, VoiceStudio i FFmpeg
     if payload.aspect_ratio not in ("16:9", "9:16"):
@@ -390,11 +406,13 @@ async def api_start(payload: StartFactoryRequest) -> dict[str, Any]:
     job = PIPELINE.create_auto_job(
         config=CONFIG,
         topics=clean_topics,
-        visual_engine_id=engine.engine_id,
+        visual_engine_id=engine_id,
         audio_engine_id=payload.audio_engine,
         aspect_ratio=payload.aspect_ratio,
         burn_subtitles=payload.burn_subtitles,
         music_track=payload.music_track,
+        audio_ducking=payload.audio_ducking,
+        ducking_level_pct=payload.ducking_level_pct,
         voicestudio_override=payload.voicestudio,
         gemini_model=payload.gemini_model,
         notebook_url=notebook_url,
@@ -411,6 +429,8 @@ async def api_start(payload: StartFactoryRequest) -> dict[str, Any]:
         use_canva_assets=payload.use_canva_assets,
         spreadsheet_paths=spreadsheet_paths,
         resume_from_cache=payload.resume_from_cache,
+        slide_transitions=payload.slide_transitions,
+        slide_deck_slides=payload.slide_deck_slides,
         subtitle_style=validated_style.model_dump(),
     )
     return {"job_id": job.job_id, "job": job.model_dump()}
@@ -732,6 +752,41 @@ async def api_voice_preview(voice_id: str) -> FileResponse:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
+@app.post("/api/voices/export")
+async def api_voice_export(payload: VoiceExportRequest) -> FileResponse:
+    """Generuje i pobiera czystą ścieżkę VoiceStudio jako WAV PCM lub MP3."""
+    global CONFIG
+    CONFIG = load_config(BASE_DIR / "config.json")
+    stem = f"voicestudio_export_{uuid.uuid4().hex}"
+    source = TEMP_ASSETS_DIR / f"{stem}.wav"
+    target = TEMP_ASSETS_DIR / f"{stem}.{payload.format}"
+    generated: Path | None = None
+    try:
+        engine = VoiceStudioAudioEngine(CONFIG)
+        asset = await engine.synthesize(payload.text, source, voice=payload.voice, speed=payload.speed)
+        generated = Path(asset.audio_path)
+        ffmpeg = FFmpegComposer.find_ffmpeg()
+        args = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", asset.audio_path,
+                "-vn", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "2"]
+        if payload.format == "wav":
+            args.extend(["-c:a", "pcm_s16le"])
+            media_type = "audio/wav"
+        else:
+            args.extend(["-c:a", "libmp3lame", "-b:a", "192k"])
+            media_type = "audio/mpeg"
+        args.append(str(target))
+        await asyncio.to_thread(subprocess.run, args, check=True, capture_output=True)
+        return FileResponse(str(target), media_type=media_type, filename=target.name,
+                            background=BackgroundTask(lambda: target.unlink(missing_ok=True)))
+    except Exception as exc:
+        target.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail=f"Nie udało się wyeksportować audio: {exc}") from exc
+    finally:
+        source.unlink(missing_ok=True)
+        if generated and generated != source:
+            generated.unlink(missing_ok=True)
+
+
 @app.post("/api/voices/design")
 async def api_voice_design(payload: VoiceDesignRequest) -> dict[str, Any]:
     """Tworzy nowy głos w VoiceStudio na podstawie opisu (`voicestudio voices design`)."""
@@ -923,6 +978,8 @@ async def api_resume_job(job_id: str) -> dict[str, Any]:
         return {"job_id": resumed.job_id, "job": resumed.model_dump()}
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/jobs/{job_id}/events")
@@ -1044,6 +1101,56 @@ async def api_desk_dash_delete_deck(deck_id: str) -> dict[str, Any]:
         return {"decks": decks}
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+class DeskDashGhostPayload(BaseModel):
+    deck_id: str
+    score: int
+    elapsed_sec: float = 0.0
+    best_run_timeline: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class DeskDashWeakPointsPayload(BaseModel):
+    deck_id: str
+    notebook_url: str | None = None
+    mistakes: list[dict[str, Any]] = Field(default_factory=list)
+
+
+@app.get("/api/desk-dash/ghost/{deck_id}")
+async def api_desk_dash_get_ghost(deck_id: str) -> dict[str, Any]:
+    """Zwraca najlepszy zapisany przejazd (Ghost Run) dla zestawu pytań."""
+    return {"best_run": DESK_DASH_SERVICE.get_ghost_run(deck_id)}
+
+
+@app.post("/api/desk-dash/ghost")
+async def api_desk_dash_save_ghost(payload: DeskDashGhostPayload) -> dict[str, Any]:
+    """Zapisuje najlepszy przejazd użytkownika (`best_run_timeline`) w trybie Ghost Run."""
+    return DESK_DASH_SERVICE.save_ghost_run(
+        payload.deck_id,
+        payload.score,
+        payload.elapsed_sec,
+        payload.best_run_timeline,
+    )
+
+
+@app.post("/api/desk-dash/sync-weak-points")
+async def api_desk_dash_sync_weak_points(payload: DeskDashWeakPointsPayload) -> dict[str, Any]:
+    """Auto-Sync błędów z Desk Dash do węzłów Mapy Myśli v2 powiązanego notatnika."""
+    counts = DESK_DASH_SERVICE.record_mistakes(payload.deck_id, payload.mistakes)
+    nb_url = (payload.notebook_url or "").strip() or None
+    if not nb_url:
+        deck_match = next(
+            (d for d in DESK_DASH_SERVICE.list_decks() if str(d.get("id")) == str(payload.deck_id)),
+            None,
+        )
+        if deck_match:
+            nb_url = str(deck_match.get("notebook_url") or deck_match.get("notebook_id") or "").strip() or None
+    if not nb_url:
+        return {"synced_count": 0, "updated_nodes": [], "message": ""}
+    try:
+        return NOTEBOOK_MANAGER_SERVICE.sync_weak_points_to_mind_map(nb_url, payload.mistakes, counts)
+    except ValueError:
+        return {"synced_count": 0, "updated_nodes": [], "message": ""}
 
 
 # ---------------------------------------------------------------------------
@@ -1227,6 +1334,7 @@ class NotebookSlideDeckUpdatePayload(BaseModel):
     notebook_url: str
     artifact_id: str
     slides: list[dict[str, Any]]
+    transitions: dict[str, Any] | None = None
 
 
 class NotebookInfographicPdfPayload(BaseModel):
@@ -1415,6 +1523,21 @@ async def api_notebook_manager_media(filename: str) -> FileResponse:
     return FileResponse(target)
 
 
+@app.get("/api/audio/export")
+async def api_export_universal_audio(filename: str, fmt: Literal["wav", "mp3"] = "wav") -> FileResponse:
+    """Eksportuje plik audio z Notebook Managera / temp w standardzie montażowym WAV (48kHz Stereo) lub MP3 (192k)."""
+    from engines.composer.universal_media import export_universal_audio
+
+    safe_name = Path(filename).name
+    src = (NOTEBOOK_MANAGER_SERVICE.media_dir / safe_name).resolve()
+    if src.parent != NOTEBOOK_MANAGER_SERVICE.media_dir.resolve() or not src.is_file():
+        raise HTTPException(status_code=404, detail="Nie znaleziono źródłowego pliku audio.")
+    out_path = NOTEBOOK_MANAGER_SERVICE.media_dir / f"{src.stem}_48k.{fmt}"
+    await asyncio.to_thread(export_universal_audio, src, out_path, fmt)
+    media_type = "audio/mpeg" if fmt == "mp3" else "audio/wav"
+    return FileResponse(out_path, media_type=media_type, filename=out_path.name)
+
+
 @app.get("/api/notebook-manager/reports/suggested-templates")
 async def api_notebook_manager_suggested_report_templates(notebook_url: str) -> dict[str, Any]:
     """Zwraca sugerowane szablony raportów dopasowane do aktywnego notatnika."""
@@ -1532,6 +1655,8 @@ async def api_notebook_manager_prepare_video_factory(payload: NotebookArtifactPi
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/notebook-manager/artifacts/trash")
@@ -1583,7 +1708,7 @@ async def api_notebook_manager_update_slides(payload: NotebookSlideDeckUpdatePay
     """Slide Deck v2.0: zapisuje edytowane slajdy oraz notatki prezentera/lektora."""
     try:
         return NOTEBOOK_MANAGER_SERVICE.update_slide_deck(
-            payload.notebook_url, payload.artifact_id, payload.slides
+            payload.notebook_url, payload.artifact_id, payload.slides, payload.transitions
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

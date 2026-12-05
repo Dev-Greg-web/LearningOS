@@ -639,8 +639,10 @@
               <div class="space-y-0.5 min-w-0">
                 <div class="font-bold text-amber-300">Załadowano materiał do Remixu z Notebook Managera</div>
                 <div id="vf-remix-source-meta" class="text-ink truncate">Gotowy klip wideo z NotebookLM</div>
+                <label id="vf-transition-edit-wrap" class="hidden text-[11px] text-muted">Przejście <select id="vf-transition-edit" class="rounded border hairline bg-canvas px-2 py-1 text-ink"></select></label>
+                <div id="vf-transition-pairs" class="hidden w-full flex flex-wrap gap-1"></div>
               </div>
-              <button type="button" onclick="document.getElementById('vf-remix-source-banner')?.classList.add('hidden')"
+              <button type="button" onclick="document.getElementById('vf-remix-source-banner')?.classList.add('hidden'); window.vfSlideDeckSlides=null; window.vfSlideDeckTransitions=null"
                       class="rounded-lg border hairline bg-surface px-2.5 py-1 text-[11px] text-muted hover:text-ink">Ukryj</button>
             </div>
 
@@ -857,6 +859,20 @@
                     </select>
                   </div>
 
+                  <div class="sm:col-span-2 rounded-xl border border-amber-400/25 bg-control/80 px-3.5 py-2.5 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <label for="audio-ducking-enabled" class="flex items-center gap-2.5 text-xs font-medium text-ink cursor-pointer">
+                        <input id="audio-ducking-enabled" type="checkbox" checked class="toggle-switch shrink-0" />
+                        <span>Inteligentny Audio Ducking (sidechain lektor → muzyka)</span>
+                      </label>
+                      <span id="audio-ducking-level-val" class="val-badge text-amber-300">20% (~-14 dB)</span>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px] text-muted">
+                      <span>Głośność muzyki w trakcie mowy:</span>
+                      <input id="audio-ducking-level" type="range" min="5" max="60" step="1" value="20" class="flex-1" />
+                    </div>
+                  </div>
+
                   <div class="space-y-1.5 sm:col-span-2">
                     <label for="geminiModel" class="block text-[13px] font-medium text-muted">Model Gemini Web</label>
                     <select id="geminiModel" class="h-10 w-full rounded-[10px] border px-3 text-sm font-medium">
@@ -881,6 +897,88 @@
                       <span>Wznawiaj z cache (pomijaj gotowe slajdy/audio)</span>
                     </label>
                     <span class="text-[10px] font-medium text-emerald-300 shrink-0">Smart Resume</span>
+                  </div>
+                </div>
+
+                <!-- Zawsze widoczna karta: Przejścia między slajdami -->
+                <div id="vf-transitions-card" class="saas-subcard p-3.5 space-y-3 border-cyan-400/30">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-semibold text-cyan-300">Przejścia między slajdami</span>
+                    <label for="vf-tr-enabled" class="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
+                      <input id="vf-tr-enabled" type="checkbox" checked class="toggle-switch shrink-0" />
+                      <span>Włącz przejścia</span>
+                    </label>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div>
+                      <label for="vf-tr-default" class="block text-[11px] text-muted mb-1">Domyślne przejście</label>
+                      <select id="vf-tr-default" class="h-8 w-full rounded-lg border hairline bg-canvas px-2 text-xs text-ink"></select>
+                    </div>
+                    <div>
+                      <div class="flex items-center justify-between text-[11px] text-muted mb-1">
+                        <label for="vf-tr-duration">Czas trwania</label>
+                        <span id="vf-tr-duration-val" class="val-badge text-cyan-300">0.4s</span>
+                      </div>
+                      <input id="vf-tr-duration" type="range" min="0.2" max="1.0" step="0.1" value="0.4" class="w-full" />
+                    </div>
+                  </div>
+
+                  <!-- Wizualizacja wybranego przejścia na żywo -->
+                  <div class="rounded-xl border hairline bg-[#07090F] p-2.5 space-y-2">
+                    <div id="vf-tr-preview-stage" class="relative w-full h-28 rounded-lg overflow-hidden border hairline bg-black select-none">
+                      <div id="vf-tr-slide-a"
+                           class="absolute inset-0 p-3 flex flex-col justify-between bg-gradient-to-br from-emerald-950 via-slate-900 to-cyan-950"
+                           style="z-index: 2;">
+                        <div class="flex items-center justify-between">
+                          <span class="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">SLAJD A</span>
+                          <span class="text-[10px] text-cyan-200/70">Wprowadzenie</span>
+                        </div>
+                        <div class="space-y-1.5">
+                          <div class="h-2.5 w-3/4 rounded bg-emerald-300/80"></div>
+                          <div class="h-2 w-1/2 rounded bg-slate-300/40"></div>
+                          <div class="h-2 w-2/3 rounded bg-slate-300/30"></div>
+                        </div>
+                      </div>
+                      <div id="vf-tr-slide-b"
+                           class="absolute inset-0 p-3 flex flex-col justify-between bg-gradient-to-br from-amber-950 via-slate-900 to-indigo-950"
+                           style="z-index: 1; opacity: 0;">
+                        <div class="flex items-center justify-between">
+                          <span class="rounded bg-amber-500/20 border border-amber-400/40 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">SLAJD B</span>
+                          <span class="text-[10px] text-amber-200/70">Kluczowy wniosek</span>
+                        </div>
+                        <div class="flex items-end gap-1.5 h-10 pt-1">
+                          <div class="w-4 h-4 rounded-t bg-amber-400/70"></div>
+                          <div class="w-4 h-7 rounded-t bg-amber-400/85"></div>
+                          <div class="w-4 h-9 rounded-t bg-cyan-400/90"></div>
+                          <div class="flex-1 space-y-1 pl-2">
+                            <div class="h-2 w-full rounded bg-amber-200/75"></div>
+                            <div class="h-2 w-4/5 rounded bg-slate-300/40"></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span id="vf-tr-preview-desc" class="text-cyan-200/90 flex-1 min-w-[160px] leading-snug">Cross Dissolve — płynne przenikanie obu slajdów.</span>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <label for="vf-tr-preview-loop" class="inline-flex items-center gap-1 text-muted cursor-pointer">
+                          <input id="vf-tr-preview-loop" type="checkbox" class="accent-cyan-400" />
+                          <span>Pętla</span>
+                        </label>
+                        <button type="button" id="vf-tr-play-preview"
+                                class="rounded-md border border-cyan-400/50 bg-cyan-500/15 px-2.5 py-1 font-semibold text-cyan-200 hover:bg-cyan-500/25">
+                          ▶ Odtwórz
+                        </button>
+                        <button type="button" id="vf-tr-randomize"
+                                class="rounded-md border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-200 hover:bg-amber-500/25">
+                          🎲 Losuj spójne przejścia
+                        </button>
+                      </div>
+                    </div>
+                    <div id="vf-tr-quick-pills" class="flex flex-wrap gap-1 pt-0.5"></div>
+                  </div>
+
+                  <div id="vf-tr-slides-list" class="space-y-1.5 text-[11px] text-muted">
+                    Załaduj Slide Deck z Notebook Managera („1-Click do AI Video Factory”) lub wygeneruj slajdy, aby wybrać konkretne slajdy i indywidualne przejścia między parami.
                   </div>
                 </div>
               </div>
@@ -945,6 +1043,10 @@
                     </div>
 
                     <!-- Zewnętrzny wrapper pozycjonowania + wewnętrzny kontener inline-flex -->
+                    <div id="sub-preview-below-band"
+                         class="pointer-events-none absolute inset-x-0 bottom-0 h-[16%] bg-[#090B0F] border-t border-amber-400/35 z-10 flex items-center justify-center">
+                      <span class="text-[9px] uppercase tracking-wider text-amber-300/60">Strefa napisów (Pod slajdem)</span>
+                    </div>
                     <div id="sub-preview-pos"
                          title="Chwyć i przeciągnij, aby ustawić pozycję X/Y"
                          class="absolute z-20 flex justify-center text-center cursor-grab active:cursor-grabbing select-none"
@@ -993,7 +1095,12 @@
                     <i data-lucide="captions" class="h-4 w-4 text-accent"></i>
                     <span class="text-xs sm:text-sm font-semibold text-ink">Inspektor napisów (DaVinci Style &amp; Live Preview)</span>
                   </div>
-                  <div class="flex flex-wrap items-center gap-3">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <select id="sub-layout-mode" title="Układ napisów względem slajdu"
+                            class="h-8 rounded-[10px] border border-amber-400/40 bg-control px-2.5 text-xs font-medium text-amber-200">
+                      <option value="below_slide" selected>Pod slajdem (Bez zasłaniania)</option>
+                      <option value="overlay">Nałożone na dole (Overlay)</option>
+                    </select>
                     <select id="sub-render-engine" title="Silnik renderowania napisów"
                             class="h-8 rounded-[10px] border hairline bg-control px-2.5 text-xs font-medium text-ink">
                       <option value="pro_html">Pro Engine 1:1 (HTML/Overlay)</option>
@@ -1564,6 +1671,12 @@
             <!-- Lista wierszy głosów -->
             <div id="voice-library-list" class="max-h-[400px] overflow-y-auto divide-y hairline">
               <div class="px-4 py-3 text-xs text-muted">Ładowanie katalogu głosów...</div>
+            </div>
+
+            <div class="border-t hairline bg-canvas/30 p-3 space-y-2">
+              <label for="vs-export-text" class="text-[11px] font-semibold text-ink">Eksport lektora</label>
+              <textarea id="vs-export-text" rows="2" placeholder="Tekst do pobrania jako plik audio..." class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink"></textarea>
+              <div class="flex flex-wrap items-center gap-2"><select id="vs-export-format" class="rounded border hairline bg-canvas px-2 py-1 text-xs"><option value="wav">WAV — PCM 16-bit, 48 kHz stereo</option><option value="mp3">MP3 — 192 kb/s, 48 kHz stereo</option></select><button id="vs-export-btn" type="button" class="rounded bg-amber-500 px-3 py-1.5 text-xs font-bold text-black">Pobierz audio</button><span id="vs-export-status" class="text-[11px] text-muted"></span></div>
             </div>
 
             <!-- Dolny pasek: + Dodaj głos -->
@@ -4004,6 +4117,397 @@
       voiceState.search = ev.target.value || '';
       renderVoiceList();
     });
+    const VF_TRANSITION_GROUPS = [
+      {
+        label: 'Przenikania i Światło',
+        items: [
+          ['none', 'Brak (Hard Cut)'],
+          ['cross_dissolve', 'Cross Dissolve'],
+          ['dip_to_black', 'Dip to Black'],
+          ['dip_to_white', 'Dip to White'],
+          ['brand_color_dip', 'Brand Color Dip'],
+          ['additive_dissolve', 'Additive Dissolve'],
+          ['luma_fade', 'Luma Fade'],
+          ['subtle_light_leak', 'Subtle Light Leak'],
+        ],
+      },
+      {
+        label: 'Ruch i Przesunięcia',
+        items: [
+          ['smooth_push', 'Smooth Push'],
+          ['vertical_push', 'Vertical Push'],
+          ['slide_over', 'Slide Over / Cover'],
+          ['uncover', 'Uncover / Pull Away'],
+          ['parallax_slide', 'Parallax Slide'],
+          ['card_deck', 'Card Deck'],
+          ['squeeze_slide', 'Squeeze Slide'],
+          ['whip_pan', 'Whip Pan'],
+        ],
+      },
+      {
+        label: 'Odkrycia i Kształty',
+        items: [
+          ['soft_linear_wipe', 'Soft Linear Wipe'],
+          ['diagonal_soft_wipe', 'Diagonal Soft Wipe'],
+          ['split_reveal', 'Split Reveal / Barn Doors'],
+          ['radial_reveal', 'Radial / Iris Reveal'],
+        ],
+      },
+      {
+        label: 'Filmowe i Zoom',
+        items: [
+          ['subtle_zoom_dissolve', 'Subtle Zoom Dissolve'],
+          ['zoom_out_reveal', 'Zoom Out Reveal'],
+          ['blur_dissolve', 'Blur Dissolve'],
+          ['directional_blur', 'Directional Blur'],
+          ['micro_tilt', 'Micro-Tilt'],
+          ['clean_rgb_glitch', 'Clean RGB Glitch'],
+        ],
+      },
+    ];
+
+    const VF_TRANSITION_OPTIONS = VF_TRANSITION_GROUPS.flatMap((g) => g.items);
+
+    function buildTransitionOptionsHtml(selectedVal = 'cross_dissolve', includeDefault = false) {
+      const prefix = includeDefault ? `<option value="default" ${selectedVal === 'default' ? 'selected' : ''}>Domyślne</option>` : '';
+      return prefix + VF_TRANSITION_GROUPS.map(
+        (grp) => `<optgroup label="${grp.label}">${grp.items.map(([v, l]) => `<option value="${v}" ${selectedVal === v ? 'selected' : ''}>${l}</option>`).join('')}</optgroup>`,
+      ).join('');
+    }
+
+    function randomizeCohesiveTransitions(config, slideCount = 4) {
+      const grp = VF_TRANSITION_GROUPS[Math.floor(Math.random() * VF_TRANSITION_GROUPS.length)];
+      const pool = grp.items.map(([v]) => v).filter((v) => v !== 'none');
+      const pick = () => pool[Math.floor(Math.random() * pool.length)] || 'cross_dissolve';
+      config.enabled = true;
+      config.default_type = pick();
+      const count = Math.max(0, Number(slideCount || 0) - 1);
+      const nextPairs = {};
+      for (let i = 0; i < count; i += 1) {
+        nextPairs[String(i)] = { type: pick(), duration: Number(config.duration || 0.4) };
+      }
+      config.pairs = nextPairs;
+      return config;
+    }
+
+    const VF_TRANSITION_DESCRIPTIONS = {
+      none: 'Brak (Hard Cut) — natychmiastowe, ostre cięcie bez nakładania.',
+      cross_dissolve: 'Cross Dissolve — klasyczne, płynne przenikanie jednego slajdu w drugi.',
+      dip_to_black: 'Dip to Black — szybkie ściemnienie do czerni i wyłonienie kolejnego slajdu.',
+      dip_to_white: 'Dip to White — miękkie rozjaśnienie do bieli i płynne wyłonienie kolejnego slajdu.',
+      brand_color_dip: 'Brand Color Dip — eleganckie przejście przez głęboki granat Learning OS.',
+      additive_dissolve: 'Additive Dissolve — jasny błysk światła łączący dwa ujęcia.',
+      luma_fade: 'Luma Fade — przenikanie oparte na jasności (najpierw jasne partie slajdu).',
+      subtle_light_leak: 'Subtle Light Leak — delikatna smuga ciepłego światła przy zmianie slajdu.',
+      smooth_push: 'Smooth Push — nowy slajd płynnie wypycha poprzedni w bok.',
+      vertical_push: 'Vertical Push — dynamiczne wypchnięcie poprzedniego slajdu w górę.',
+      slide_over: 'Slide Over — nowy slajd wsuwa się z prawej na lekko przyciemniony poprzedni.',
+      uncover: 'Uncover / Pull Away — nowy slajd stoi stabilnie pod spodem, a stary płynnie odjeżdża.',
+      parallax_slide: 'Parallax Slide — wielowarstwowe przesunięcie (tło wolniej, nowy slajd szybciej).',
+      card_deck: 'Card Deck — stary slajd pomniejsza się do karty i odsuwa, wjeżdża kolejna karta.',
+      squeeze_slide: 'Squeeze Slide — stary slajd zwęża się przy krawędzi, a nowy rozszerza z boku.',
+      whip_pan: 'Whip Pan — dynamiczny szwenk kamery w bok z poziomym rozmyciem ruchu.',
+      soft_linear_wipe: 'Soft Linear Wipe — czyste odsłonięcie nowego slajdu od lewej do prawej.',
+      diagonal_soft_wipe: 'Diagonal Soft Wipe — płynne wycieranie po skosie 45°.',
+      split_reveal: 'Split Reveal / Barn Doors — stary slajd rozsuwa się ze środka na boki.',
+      radial_reveal: 'Radial / Iris Reveal — nowy slajd wyłania się ze środka jako rozszerzający się okrąg.',
+      subtle_zoom_dissolve: 'Subtle Zoom Dissolve — delikatne zbliżenie z miękkim przenikaniem.',
+      zoom_out_reveal: 'Zoom Out Reveal — stary slajd oddala się (100%→92%) i odsłania nowy.',
+      blur_dissolve: 'Blur Dissolve — krótkie rozmycie podczas płynnej zmiany slajdu.',
+      directional_blur: 'Directional Blur — kierunkowe rozmycie poziome przy gładkim przenikaniu.',
+      micro_tilt: 'Micro-Tilt — subtelny dynamiczny przechył kadru 4° z lekkim zoomem.',
+      clean_rgb_glitch: 'Clean RGB Glitch — krótkie, czyste rozwarstwienie kanałów RGB bez szumu.',
+    };
+
+    let vfPreviewShowBNext = true;
+    let vfPreviewLoopTimer = null;
+
+    function playVfTransitionPreview(forceType = null, forceDuration = null) {
+      const slideA = document.getElementById('vf-tr-slide-a');
+      const slideB = document.getElementById('vf-tr-slide-b');
+      const descEl = document.getElementById('vf-tr-preview-desc');
+      if (!slideA || !slideB) return;
+
+      const cfg = window.vfSlideDeckTransitions || {};
+      const type = forceType || (cfg.enabled === false ? 'none' : (cfg.default_type || 'cross_dissolve'));
+      const durSec = Math.max(0.2, Math.min(1.0, Number(forceDuration ?? cfg.duration ?? 0.4)));
+      const durMs = Math.round(durSec * 1000);
+
+      if (descEl) {
+        descEl.textContent = VF_TRANSITION_DESCRIPTIONS[type] || VF_TRANSITION_DESCRIPTIONS.cross_dissolve;
+      }
+
+      slideA.getAnimations?.().forEach((a) => a.cancel());
+      slideB.getAnimations?.().forEach((a) => a.cancel());
+
+      const incoming = vfPreviewShowBNext ? slideB : slideA;
+      const outgoing = vfPreviewShowBNext ? slideA : slideB;
+      vfPreviewShowBNext = !vfPreviewShowBNext;
+
+      outgoing.style.zIndex = '1';
+      incoming.style.zIndex = '2';
+      if (type === 'uncover' || type === 'zoom_out_reveal' || type === 'split_reveal') {
+        outgoing.style.zIndex = '3';
+        incoming.style.zIndex = '1';
+      }
+      outgoing.style.opacity = '1';
+      incoming.style.opacity = '1';
+      outgoing.style.transform = 'none';
+      incoming.style.transform = 'none';
+      outgoing.style.filter = 'none';
+      incoming.style.filter = 'none';
+      outgoing.style.clipPath = 'none';
+      incoming.style.clipPath = 'none';
+      incoming.style.boxShadow = 'none';
+      outgoing.style.transformOrigin = 'center center';
+      incoming.style.transformOrigin = 'center center';
+
+      if (type === 'none') {
+        outgoing.style.opacity = '0';
+        return;
+      }
+
+      const timing = { duration: durMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' };
+      const outMap = {
+        cross_dissolve: [{ opacity: 1 }, { opacity: 0 }],
+        dip_to_black: [{ opacity: 1, filter: 'brightness(1)' }, { opacity: 0, filter: 'brightness(0)', offset: 0.48 }, { opacity: 0 }],
+        dip_to_white: [{ opacity: 1, filter: 'brightness(1)' }, { opacity: 0, filter: 'brightness(3.2)', offset: 0.48 }, { opacity: 0 }],
+        brand_color_dip: [{ opacity: 1, filter: 'brightness(1) sepia(0.1)' }, { opacity: 0.08, filter: 'brightness(0.18) saturate(2)', offset: 0.48 }, { opacity: 0 }],
+        additive_dissolve: [{ opacity: 1, filter: 'brightness(1)' }, { opacity: 0.7, filter: 'brightness(1.85)', offset: 0.45 }, { opacity: 0, filter: 'brightness(1)' }],
+        luma_fade: [{ opacity: 1, filter: 'contrast(1)' }, { opacity: 0.4, filter: 'contrast(1.4) brightness(1.3)', offset: 0.5 }, { opacity: 0 }],
+        subtle_light_leak: [{ opacity: 1, filter: 'brightness(1)' }, { opacity: 0.6, filter: 'brightness(1.5) sepia(0.45)', offset: 0.5 }, { opacity: 0 }],
+        smooth_push: [{ transform: 'translateX(0%)' }, { transform: 'translateX(-100%)' }],
+        vertical_push: [{ transform: 'translateY(0%)' }, { transform: 'translateY(-100%)' }],
+        slide_over: [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(0.95)', opacity: 0.25 }],
+        uncover: [{ transform: 'translateX(0%)', opacity: 1 }, { transform: 'translateX(-100%)', opacity: 0.9 }],
+        parallax_slide: [{ transform: 'translateX(0%)', opacity: 1 }, { transform: 'translateX(-35%)', opacity: 0.35 }],
+        card_deck: [{ transform: 'scale(1) translateX(0%)', opacity: 1 }, { transform: 'scale(0.88) translateX(-110%)', opacity: 0.2 }],
+        squeeze_slide: [{ transform: 'scaleX(1) translateX(0%)', opacity: 1 }, { transform: 'scaleX(0.08) translateX(-50%)', opacity: 0 }],
+        whip_pan: [{ transform: 'translateX(0%)', filter: 'blur(0px)' }, { transform: 'translateX(-55%)', filter: 'blur(12px)', offset: 0.45 }, { transform: 'translateX(-110%)', filter: 'blur(0px)' }],
+        soft_linear_wipe: [{ opacity: 1 }, { opacity: 1, offset: 0.99 }, { opacity: 0 }],
+        diagonal_soft_wipe: [{ opacity: 1 }, { opacity: 1, offset: 0.99 }, { opacity: 0 }],
+        split_reveal: [{ clipPath: 'inset(0 0 0 0)', opacity: 1 }, { clipPath: 'inset(0 50% 0 50%)', opacity: 0 }],
+        radial_reveal: [{ opacity: 1 }, { opacity: 1, offset: 0.99 }, { opacity: 0 }],
+        subtle_zoom_dissolve: [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.09)' }],
+        zoom_out_reveal: [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.90)' }],
+        blur_dissolve: [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(10px)' }],
+        directional_blur: [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0.35, filter: 'blur(14px)', offset: 0.5 }, { opacity: 0 }],
+        micro_tilt: [{ opacity: 1, transform: 'rotate(0deg) scale(1)' }, { opacity: 0, transform: 'rotate(-4deg) scale(1.06)' }],
+        clean_rgb_glitch: [{ opacity: 1, transform: 'translateX(0px)' }, { opacity: 0.7, transform: 'translateX(-5px)', filter: 'hue-rotate(30deg)', offset: 0.35 }, { opacity: 0, transform: 'translateX(4px)' }],
+      };
+      const inMap = {
+        cross_dissolve: [{ opacity: 0 }, { opacity: 1 }],
+        dip_to_black: [{ opacity: 0 }, { opacity: 0, filter: 'brightness(0)', offset: 0.52 }, { opacity: 1, filter: 'brightness(1)' }],
+        dip_to_white: [{ opacity: 0 }, { opacity: 0, filter: 'brightness(3.2)', offset: 0.52 }, { opacity: 1, filter: 'brightness(1)' }],
+        brand_color_dip: [{ opacity: 0 }, { opacity: 0.1, filter: 'brightness(0.25) saturate(1.8)', offset: 0.52 }, { opacity: 1, filter: 'brightness(1)' }],
+        additive_dissolve: [{ opacity: 0, filter: 'brightness(1.85)' }, { opacity: 0.9, filter: 'brightness(1.55)', offset: 0.5 }, { opacity: 1, filter: 'brightness(1)' }],
+        luma_fade: [{ opacity: 0, filter: 'brightness(1.6) contrast(1.5)' }, { opacity: 0.85, filter: 'brightness(1.2)', offset: 0.55 }, { opacity: 1, filter: 'brightness(1) contrast(1)' }],
+        subtle_light_leak: [{ opacity: 0, filter: 'brightness(1.7) sepia(0.4)' }, { opacity: 1, filter: 'brightness(1)' }],
+        smooth_push: [{ transform: 'translateX(100%)' }, { transform: 'translateX(0%)' }],
+        vertical_push: [{ transform: 'translateY(100%)' }, { transform: 'translateY(0%)' }],
+        slide_over: [{ transform: 'translateX(100%)', boxShadow: '-12px 0 24px rgba(0,0,0,0.75)' }, { transform: 'translateX(0%)', boxShadow: 'none' }],
+        uncover: [{ opacity: 0.95, transform: 'scale(1)' }, { opacity: 1, transform: 'scale(1)' }],
+        parallax_slide: [{ transform: 'translateX(100%)' }, { transform: 'translateX(0%)' }],
+        card_deck: [{ transform: 'scale(0.90) translateX(100%)', opacity: 0.6 }, { transform: 'scale(1) translateX(0%)', opacity: 1 }],
+        squeeze_slide: [{ transform: 'scaleX(0.08) translateX(50%)', opacity: 0.3 }, { transform: 'scaleX(1) translateX(0%)', opacity: 1 }],
+        whip_pan: [{ transform: 'translateX(105%)', filter: 'blur(12px)' }, { transform: 'translateX(0%)', filter: 'blur(0px)' }],
+        soft_linear_wipe: [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
+        diagonal_soft_wipe: [{ clipPath: 'polygon(0 0, 0 0, 0 0)' }, { clipPath: 'polygon(0 0, 200% 0, 0 200%)' }],
+        split_reveal: [{ opacity: 0.9, transform: 'scale(0.98)' }, { opacity: 1, transform: 'scale(1)' }],
+        radial_reveal: [{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(90% at 50% 50%)' }],
+        subtle_zoom_dissolve: [{ opacity: 0, transform: 'scale(0.92)' }, { opacity: 1, transform: 'scale(1)' }],
+        zoom_out_reveal: [{ opacity: 1, transform: 'scale(1)' }, { opacity: 1, transform: 'scale(1)' }],
+        blur_dissolve: [{ opacity: 0, filter: 'blur(10px)' }, { opacity: 1, filter: 'blur(0px)' }],
+        directional_blur: [{ opacity: 0, filter: 'blur(14px)' }, { opacity: 1, filter: 'blur(0px)' }],
+        micro_tilt: [{ opacity: 0, transform: 'rotate(4deg) scale(1.06)' }, { opacity: 1, transform: 'rotate(0deg) scale(1)' }],
+        clean_rgb_glitch: [{ opacity: 0, transform: 'translateX(5px)', filter: 'hue-rotate(-30deg)' }, { opacity: 0.9, transform: 'translateX(-2px)', offset: 0.6 }, { opacity: 1, transform: 'translateX(0px)', filter: 'none' }],
+      };
+      if (typeof outgoing.animate === 'function' && typeof incoming.animate === 'function') {
+        outgoing.animate(outMap[type] || outMap.cross_dissolve, timing);
+        incoming.animate(inMap[type] || inMap.cross_dissolve, timing);
+      } else {
+        outgoing.style.opacity = '0';
+      }
+    }
+
+    window.vfSlideDeckTransitions = window.vfSlideDeckTransitions || {
+      enabled: true,
+      default_type: 'cross_dissolve',
+      duration: 0.4,
+      pairs: {},
+    };
+
+    function renderVfTransitionsCard() {
+      const cfg = window.vfSlideDeckTransitions || { enabled: true, default_type: 'cross_dissolve', duration: 0.4, pairs: {} };
+      window.vfSlideDeckTransitions = cfg;
+      const enEl = document.getElementById('vf-tr-enabled');
+      const defEl = document.getElementById('vf-tr-default');
+      const durEl = document.getElementById('vf-tr-duration');
+      const durVal = document.getElementById('vf-tr-duration-val');
+      const slidesWrap = document.getElementById('vf-tr-slides-list');
+      const pillsWrap = document.getElementById('vf-tr-quick-pills');
+      const descEl = document.getElementById('vf-tr-preview-desc');
+
+      const activeType = cfg.enabled === false ? 'none' : (cfg.default_type || 'cross_dissolve');
+      if (enEl) enEl.checked = cfg.enabled !== false;
+      if (defEl) {
+        defEl.innerHTML = buildTransitionOptionsHtml(activeType, false);
+        defEl.value = activeType;
+      }
+      const durNum = Number(cfg.duration || 0.4);
+      if (durEl) durEl.value = String(durNum);
+      if (durVal) durVal.textContent = `${durNum.toFixed(1)}s`;
+      if (descEl) {
+        descEl.textContent = VF_TRANSITION_DESCRIPTIONS[activeType] || VF_TRANSITION_DESCRIPTIONS.cross_dissolve;
+      }
+      if (pillsWrap) {
+        pillsWrap.innerHTML = VF_TRANSITION_OPTIONS.map(([v, l]) => {
+          const isAct = activeType === v;
+          return `<button type="button" data-vf-tr-pill="${v}" class="rounded-md border px-2 py-0.5 text-[10px] transition-colors ${isAct ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200 font-semibold' : 'hairline bg-surface/70 text-muted hover:text-ink hover:border-cyan-400/40'}">${l}</button>`;
+        }).join('');
+      }
+
+      if (slidesWrap) {
+        const slides = Array.isArray(window.vfSlideDeckSlides) ? window.vfSlideDeckSlides : [];
+        if (!slides.length) {
+          slidesWrap.innerHTML = '<div class="rounded-lg border hairline bg-canvas/60 px-2.5 py-2 text-[11px] text-muted">Załaduj Slide Deck z Notebook Managera („1-Click do AI Video Factory”), aby wybierać slajdy i indywidualne przejścia między parami.</div>';
+        } else {
+          slidesWrap.innerHTML = slides.map((sl, idx) => {
+            if (sl.selected === undefined) sl.selected = true;
+            const pairCfg = cfg.pairs?.[String(idx)] || {};
+            return `
+              <div class="space-y-1">
+                <label class="flex items-center gap-2 rounded-lg border hairline bg-canvas/80 px-2.5 py-1.5 text-xs text-ink cursor-pointer">
+                  <input type="checkbox" data-vf-slide-select="${idx}" ${sl.selected ? 'checked' : ''} class="accent-cyan-400" />
+                  <span class="truncate font-medium">${idx + 1}. ${escapeHtml(sl.title || `Slajd ${idx + 1}`)}</span>
+                </label>
+                ${idx < slides.length - 1 ? `
+                  <div class="flex flex-wrap items-center gap-2 pl-4 text-[11px] text-cyan-200">
+                    <span>Slajd ${idx + 1} [🔀 Przejście] Slajd ${idx + 2}</span>
+                    <select data-vf-card-pair="${idx}" class="rounded border hairline bg-surface px-1.5 py-0.5 text-[11px] text-ink">
+                      ${buildTransitionOptionsHtml(pairCfg.type || 'default', true)}
+                    </select>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function updateAudioDuckingBadge() {
+      const lvlEl = document.getElementById('audio-ducking-level');
+      const valEl = document.getElementById('audio-ducking-level-val');
+      if (!lvlEl || !valEl) return;
+      const pct = Math.max(5, Math.min(60, Number(lvlEl.value || 20)));
+      const db = Math.round(20 * Math.log10(pct / 100));
+      valEl.textContent = `${pct}% (${db} dB)`;
+    }
+
+    document.getElementById('audio-ducking-level')?.addEventListener('input', updateAudioDuckingBadge);
+    updateAudioDuckingBadge();
+
+    document.getElementById('vf-tr-enabled')?.addEventListener('change', (ev) => {
+      window.vfSlideDeckTransitions.enabled = Boolean(ev.target.checked);
+      renderVfTransitionsCard();
+      playVfTransitionPreview();
+    });
+    document.getElementById('vf-tr-default')?.addEventListener('change', (ev) => {
+      window.vfSlideDeckTransitions.default_type = ev.target.value;
+      window.vfSlideDeckTransitions.enabled = ev.target.value !== 'none';
+      renderVfTransitionsCard();
+      playVfTransitionPreview();
+    });
+    document.getElementById('vf-tr-duration')?.addEventListener('input', (ev) => {
+      window.vfSlideDeckTransitions.duration = Number(ev.target.value || 0.4);
+      const dv = document.getElementById('vf-tr-duration-val');
+      if (dv) dv.textContent = `${Number(ev.target.value || 0.4).toFixed(1)}s`;
+    });
+    document.getElementById('vf-tr-duration')?.addEventListener('change', () => {
+      playVfTransitionPreview();
+    });
+    document.getElementById('vf-tr-play-preview')?.addEventListener('click', () => {
+      playVfTransitionPreview();
+    });
+    document.getElementById('vf-tr-randomize')?.addEventListener('click', () => {
+      const slideCount = Array.isArray(window.vfSlideDeckSlides) ? window.vfSlideDeckSlides.length : 4;
+      randomizeCohesiveTransitions(window.vfSlideDeckTransitions, slideCount);
+      renderVfTransitionsCard();
+      playVfTransitionPreview();
+    });
+    document.getElementById('vf-tr-quick-pills')?.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-vf-tr-pill]');
+      if (!btn) return;
+      const val = btn.dataset.vfTrPill;
+      window.vfSlideDeckTransitions.default_type = val;
+      window.vfSlideDeckTransitions.enabled = val !== 'none';
+      renderVfTransitionsCard();
+      playVfTransitionPreview();
+    });
+    document.getElementById('vf-tr-preview-loop')?.addEventListener('change', (ev) => {
+      if (vfPreviewLoopTimer) {
+        clearInterval(vfPreviewLoopTimer);
+        vfPreviewLoopTimer = null;
+      }
+      if (ev.target.checked) {
+        playVfTransitionPreview();
+        const durMs = Math.round(Number(window.vfSlideDeckTransitions?.duration || 0.4) * 1000);
+        vfPreviewLoopTimer = setInterval(() => playVfTransitionPreview(), Math.max(1300, durMs + 750));
+      }
+    });
+    document.getElementById('vf-tr-slides-list')?.addEventListener('change', (ev) => {
+      const chk = ev.target.closest('[data-vf-slide-select]');
+      if (chk && Array.isArray(window.vfSlideDeckSlides)) {
+        const i = Number(chk.dataset.vfSlideSelect);
+        if (window.vfSlideDeckSlides[i]) window.vfSlideDeckSlides[i].selected = chk.checked;
+        return;
+      }
+      const pairSel = ev.target.closest('[data-vf-card-pair]');
+      if (pairSel) {
+        const i = String(pairSel.dataset.vfCardPair);
+        const cur = window.vfSlideDeckTransitions.pairs?.[i] || {};
+        window.vfSlideDeckTransitions.pairs = {
+          ...(window.vfSlideDeckTransitions.pairs || {}),
+          [i]: { type: pairSel.value, duration: Number(cur.duration || window.vfSlideDeckTransitions.duration || 0.4) },
+        };
+        const previewType = pairSel.value === 'default' ? null : pairSel.value;
+        playVfTransitionPreview(previewType, Number(cur.duration || window.vfSlideDeckTransitions.duration || 0.4));
+      }
+    });
+    renderVfTransitionsCard();
+
+    document.getElementById('vf-transition-edit')?.addEventListener('change', (ev) => {
+      if (!window.vfSlideDeckTransitions) return;
+      window.vfSlideDeckTransitions.default_type = ev.target.value;
+      window.vfSlideDeckTransitions.enabled = ev.target.value !== 'none';
+      const meta = document.getElementById('vf-remix-source-meta');
+      if (meta) meta.textContent = meta.textContent.replace(/przejście: [^)]+/, `przejście: ${ev.target.value === 'none' ? 'Hard Cut' : ev.target.value}`);
+    });
+    document.getElementById('vf-transition-pairs')?.addEventListener('change', (ev) => {
+      const el=ev.target; if(!window.vfSlideDeckTransitions) return;
+      const typeEl=el.closest('[data-vf-tr-pair]'); const durEl=el.closest('[data-vf-tr-duration]');
+      const index=(typeEl||durEl)?.dataset.vfTrPair ?? (typeEl||durEl)?.dataset.vfTrDuration; if(index===undefined) return;
+      const old=window.vfSlideDeckTransitions.pairs?.[String(index)]||{};
+      window.vfSlideDeckTransitions.pairs={...(window.vfSlideDeckTransitions.pairs||{}),[String(index)]:{type:typeEl?.value||old.type||'default',duration:Number(durEl?.value||old.duration||window.vfSlideDeckTransitions.duration||0.4)}};
+    });
+
+    document.getElementById('vs-export-btn')?.addEventListener('click', async () => {
+      const status = document.getElementById('vs-export-status');
+      const text = document.getElementById('vs-export-text')?.value?.trim();
+      if (!text) { status.textContent = 'Wpisz tekst do syntezy.'; return; }
+      const button = document.getElementById('vs-export-btn');
+      button.disabled = true; status.textContent = 'Generuję plik audio...';
+      try {
+        const res = await fetch('/api/voices/export', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, voice: document.getElementById('vs-voice-select')?.value || document.getElementById('vs-voice')?.value || 'auto', speed: Number(document.getElementById('vs-speed')?.value || 1), format: document.getElementById('vs-export-format')?.value || 'wav' }) });
+        if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.detail || `HTTP ${res.status}`); }
+        const blob = await res.blob(); const url = URL.createObjectURL(blob); const a = document.createElement('a');
+        a.href = url; a.download = (res.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/) || [])[1] || `voicestudio.${document.getElementById('vs-export-format').value}`;
+        a.click(); setTimeout(() => URL.revokeObjectURL(url), 1500); status.textContent = 'Plik pobrany.';
+      } catch (err) { status.textContent = `Błąd eksportu: ${err.message}`; }
+      finally { button.disabled = false; }
+    });
 
     document.getElementById('toggle-add-voice-btn')?.addEventListener('click', () => {
       document.getElementById('add-voice-drawer')?.classList.toggle('hidden');
@@ -4504,7 +5008,7 @@
           outline_color: '#000000', outline_width: 5.0, shadow_color: '#000000', shadow_depth: 2.5, shadow_blur: 6.0, shadow_angle: 90, shadow_distance: 4.0, ambient_shadow: true,
           glow_enabled: false, glow_color: '#22D3EE', glow_intensity: 1.0, glow_radius: 16.0,
           box_enabled: false, box_glass: false, box_color: '#000000', box_opacity: 70, box_border_radius: 12, box_padding: 12,
-          vertical_align: 'bottom', horizontal_align: 'center', margin_y_pct: 14, pos_x_pct: 50, pos_y_pct: 80,
+          vertical_align: 'bottom', horizontal_align: 'center', subtitle_layout: 'below_slide', margin_y_pct: 14, pos_x_pct: 50, pos_y_pct: 80,
           animation: 'pop_bounce', exit_animation: 'fade', easing: 'spring_overshoot', karaoke_enabled: true,
           word_stagger: false, active_word_tilt: true,
           clean_punctuation: false, dim_upcoming_words: false, dim_upcoming_opacity: 35,
@@ -4564,7 +5068,7 @@
           outline_color: '#A855F7', outline_width: 2.5, shadow_color: '#22D3EE', shadow_depth: 4.0, shadow_blur: 8.0, shadow_angle: 90, shadow_distance: 2.0, ambient_shadow: true,
           glow_enabled: true, glow_color: '#22D3EE', glow_intensity: 1.4, glow_radius: 20.0,
           box_enabled: false, box_glass: false, box_color: '#0A0E17', box_opacity: 60, box_border_radius: 12, box_padding: 12,
-          vertical_align: 'bottom', horizontal_align: 'center', margin_y_pct: 14, pos_x_pct: 50, pos_y_pct: 80,
+          vertical_align: 'bottom', horizontal_align: 'center', subtitle_layout: 'below_slide', margin_y_pct: 14, pos_x_pct: 50, pos_y_pct: 80,
           animation: 'slide_up', exit_animation: 'fade', easing: 'spring_overshoot', karaoke_enabled: true,
           word_stagger: true, active_word_tilt: false,
           clean_punctuation: false, dim_upcoming_words: false, dim_upcoming_opacity: 35,
@@ -4584,7 +5088,7 @@
           outline_color: '#000000', outline_width: 1.5, shadow_color: '#000000', shadow_depth: 0.0, shadow_blur: 0.0, shadow_angle: 90, shadow_distance: 0.0, ambient_shadow: true,
           glow_enabled: false, glow_color: '#22D3EE', glow_intensity: 1.0, glow_radius: 14.0,
           box_enabled: true, box_glass: true, box_color: '#111827', box_opacity: 72, box_border_radius: 14, box_padding: 14,
-          vertical_align: 'bottom', horizontal_align: 'center', margin_y_pct: 14, pos_x_pct: 50, pos_y_pct: 80,
+          vertical_align: 'bottom', horizontal_align: 'center', subtitle_layout: 'below_slide', margin_y_pct: 14, pos_x_pct: 50, pos_y_pct: 80,
           animation: 'pop_bounce', exit_animation: 'pop_out', easing: 'spring_overshoot', karaoke_enabled: true,
           word_stagger: false, active_word_tilt: true,
           clean_punctuation: false, dim_upcoming_words: false, dim_upcoming_opacity: 35,
@@ -4645,6 +5149,7 @@
       c.pos_y_pct = clampPct(c.pos_y_pct, 80);
 
       setVal('sub-render-engine', c.render_engine || 'pro_html');
+      setVal('sub-layout-mode', c.subtitle_layout || 'below_slide');
       setChk('burn-subtitles', c.enabled);
       setVal('sub-font-family', c.font_family);
       setChk('sub-all-caps', c.all_caps);
@@ -4749,6 +5254,7 @@
       const forceAnimTrigger = targetId === 'sub-animation' || targetId === 'sub-exit-animation' || targetId === 'sub-easing' || targetId === 'sub-word-stagger';
 
       c.render_engine = document.getElementById('sub-render-engine')?.value || 'pro_html';
+      c.subtitle_layout = document.getElementById('sub-layout-mode')?.value || 'below_slide';
       c.enabled = Boolean(document.getElementById('burn-subtitles')?.checked);
 
       c.font_family = document.getElementById('sub-font-family')?.value || 'Montserrat';
@@ -4814,6 +5320,7 @@
 
     const LAYOUT_PROTECTED_KEYS = [
       'enabled',
+      'subtitle_layout',
       'pos_x_pct',
       'pos_y_pct',
       'vertical_align',
@@ -5193,8 +5700,10 @@
       applyPreviewBackgroundStyle(stage);
 
       const c = subtitleState.cfg;
+      const isBelowSlide = (c.subtitle_layout || 'below_slide') === 'below_slide';
+      document.getElementById('sub-preview-below-band')?.classList.toggle('hidden', !isBelowSlide);
       const px = clampPct(c.pos_x_pct, 50);
-      const py = clampPct(c.pos_y_pct, 80);
+      const py = isBelowSlide ? 91.5 : clampPct(c.pos_y_pct, 80);
 
       // Zewnętrzny kontener wyłącznie do pozycjonowania (nigdy nie nadpisywany przez animację!)
       posEl.style.position = 'absolute';
@@ -5621,7 +6130,7 @@
 
     // Podpięcie wszystkich kontrolek 4 zakładek (0 ms Live Preview)
     [
-      'sub-render-engine', 'burn-subtitles', 'sub-font-family', 'sub-all-caps', 'sub-bold', 'sub-clean-punctuation',
+      'sub-render-engine', 'sub-layout-mode', 'burn-subtitles', 'sub-font-family', 'sub-all-caps', 'sub-bold', 'sub-clean-punctuation',
       'sub-font-size', 'sub-tracking', 'sub-line-height', 'sub-max-words',
       'sub-color-mode', 'sub-text-color', 'sub-grad-1', 'sub-grad-2', 'sub-grad-angle',
       'sub-outline-color', 'sub-outline-width', 'sub-glow-enabled', 'sub-glow-color',
@@ -5869,11 +6378,17 @@
           aspect_ratio: document.querySelector('input[name="aspect_ratio"]:checked')?.value || '16:9',
           burn_subtitles: document.getElementById('burn-subtitles').checked,
           music_track: document.getElementById('music-select').value || null,
+          audio_ducking: Boolean(document.getElementById('audio-ducking-enabled')?.checked ?? true),
+          ducking_level_pct: parseInt(document.getElementById('audio-ducking-level')?.value || '20', 10),
           gemini_model: document.getElementById('geminiModel').value || 'Domyślny',
           notebook_url: notebookUrl || null,
           notebook_title: notebookTitle || null,
           nlm_style: state.selectedNlmStyleId || 'casino_emerald_gold',
           nlm_brief: (document.getElementById('nlmBriefText')?.value || '').trim() || null,
+          slide_transitions: window.vfSlideDeckTransitions || null,
+          slide_deck_slides: Array.isArray(window.vfSlideDeckSlides)
+            ? window.vfSlideDeckSlides.filter((sl) => sl.selected !== false)
+            : null,
           nlm_format: document.getElementById('nlmFormat')?.value || 'Presenter Slides',
           nlm_length: document.getElementById('nlmLength')?.value || 'Default',
           nlm_language: document.getElementById('nlmLanguage')?.value || 'polski',
@@ -6687,6 +7202,7 @@
                         class="rounded-lg border border-amber-400/45 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25">
                   Zatrzymaj i dopytaj
                 </button>
+                ${(() => { const mf = art.media_url ? String(art.media_url).split('/').pop().split('?')[0] : ''; return mf ? `<a id="nm-audio-export-wav-btn" href="/api/audio/export?filename=${encodeURIComponent(mf)}&fmt=wav" download class="rounded-lg border border-sky-400/45 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25">Pobierz WAV (48kHz)</a><a id="nm-audio-export-mp3-btn" href="/api/audio/export?filename=${encodeURIComponent(mf)}&fmt=mp3" download class="rounded-lg border border-emerald-400/45 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25">Pobierz MP3 (192k)</a>` : ''; })()}
                 <label class="text-xs text-muted">Prędkość:
                   <select id="nm-audio-speed" class="ml-1 rounded border hairline bg-canvas px-2 py-1 text-xs text-ink">
                     <option value="1">1.0x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option>
@@ -6783,6 +7299,8 @@
           });
           if (!res.ok) return;
           const payload = await res.json();
+          window.vfSlideDeckSlides = null; window.vfSlideDeckTransitions = null;
+          document.getElementById('vf-transition-edit-wrap')?.classList.add('hidden'); document.getElementById('vf-transition-pairs')?.classList.add('hidden');
           modal.classList.add('hidden');
           switchOsModule('video-factory');
           switchView('studio');
@@ -7000,7 +7518,53 @@
         });
       } else if (kind === 'slide_deck') {
         const slides = Array.isArray(p.slides) ? p.slides : [];
+        slides.forEach((s) => { if (s.selected === undefined) s.selected = true; });
+        const deckTransitions = p.transitions || { enabled: true, default_type: 'cross_dissolve', duration: 0.4, pairs: {} };
+        const selectedSlideIndexes = () => slides.map((s, i) => s.selected ? i : -1).filter((i) => i >= 0);
         let curSlideIdx = 0;
+        const transitionTypeFor = (fromIndex) => { if (deckTransitions.enabled === false) return 'none'; const kind=deckTransitions.pairs?.[String(fromIndex)]?.type; return !kind || kind==='default' ? (deckTransitions.default_type || 'cross_dissolve') : kind; };
+        const transitionDurationFor = (fromIndex) => Number(deckTransitions.pairs?.[String(fromIndex)]?.duration || deckTransitions.duration || 0.4);
+        const animateDeckCard = (type, duration, entering = true) => {
+          const panel = document.querySelector('#nm-deck-presenter-panel .saas-card.p-6'); if (!panel) return;
+          const effects = {
+            none: [{ opacity: 1 }, { opacity: 1 }],
+            cross_dissolve: [{ opacity: 0 }, { opacity: 1 }],
+            dip_to_black: [{ opacity: 0, filter: 'brightness(0)' }, { opacity: 1, filter: 'brightness(1)' }],
+            dip_to_white: [{ opacity: 0, filter: 'brightness(2.8)' }, { opacity: 1, filter: 'brightness(1)' }],
+            brand_color_dip: [{ opacity: 0.1, filter: 'brightness(0.25) saturate(1.8)' }, { opacity: 1, filter: 'brightness(1)' }],
+            additive_dissolve: [{ opacity: 0, filter: 'brightness(1.45)' }, { opacity: 1, filter: 'brightness(1)' }],
+            luma_fade: [{ opacity: 0, filter: 'contrast(1.4) brightness(1.35)' }, { opacity: 1, filter: 'contrast(1) brightness(1)' }],
+            subtle_light_leak: [{ opacity: 0, filter: 'brightness(1.5) sepia(0.35)' }, { opacity: 1, filter: 'brightness(1)' }],
+            smooth_push: [{ opacity: .3, transform: 'translateX(28px)' }, { opacity: 1, transform: 'translateX(0)' }],
+            vertical_push: [{ opacity: .4, transform: 'translateY(32px)' }, { opacity: 1, transform: 'translateY(0)' }],
+            slide_over: [{ transform: 'translateX(40px)', boxShadow: '-12px 0 20px #0008' }, { transform: 'translateX(0)', boxShadow: 'none' }],
+            uncover: [{ opacity: .65, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'translateX(0)' }],
+            parallax_slide: [{ opacity: .35, transform: 'translateX(48px) scale(.99)' }, { opacity: 1, transform: 'translateX(0) scale(1)' }],
+            card_deck: [{ opacity: .4, transform: 'scale(.90) translateX(36px)' }, { opacity: 1, transform: 'scale(1) translateX(0)' }],
+            squeeze_slide: [{ opacity: .3, transform: 'scaleX(.18) translateX(40%)' }, { opacity: 1, transform: 'scaleX(1) translateX(0)' }],
+            whip_pan: [{ opacity: .5, transform: 'translateX(45%)', filter: 'blur(8px)' }, { opacity: 1, transform: 'translateX(0)', filter: 'blur(0)' }],
+            soft_linear_wipe: [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
+            diagonal_soft_wipe: [{ clipPath: 'polygon(0 0, 0 0, 0 0)' }, { clipPath: 'polygon(0 0, 200% 0, 0 200%)' }],
+            split_reveal: [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0 0 0)' }],
+            radial_reveal: [{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(90% at 50% 50%)' }],
+            subtle_zoom_dissolve: [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'scale(1)' }],
+            zoom_out_reveal: [{ opacity: 0, transform: 'scale(1.06)' }, { opacity: 1, transform: 'scale(1)' }],
+            blur_dissolve: [{ opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0)' }],
+            directional_blur: [{ opacity: 0, filter: 'blur(12px)' }, { opacity: 1, filter: 'blur(0)' }],
+            micro_tilt: [{ opacity: 0, transform: 'rotate(3deg) scale(1.04)' }, { opacity: 1, transform: 'rotate(0deg) scale(1)' }],
+            clean_rgb_glitch: [{ opacity: 0, transform: 'translateX(5px)', filter: 'hue-rotate(-25deg)' }, { opacity: 1, transform: 'translateX(0)', filter: 'none' }],
+          };
+          const frames = effects[type] || effects.cross_dissolve;
+          panel.animate(entering ? frames : [...frames].reverse(), { duration: Math.max(200, Math.min(1000, duration * 1000)), easing: 'cubic-bezier(.2,.8,.2,1)' });
+        };
+        const persistSlideDeckCache = async () => {
+          if (!nmState.notebookUrl) return;
+          deckTransitions.enabled=document.getElementById('nm-tr-enabled')?.checked??deckTransitions.enabled??true;
+          deckTransitions.default_type=document.getElementById('nm-tr-default')?.value||deckTransitions.default_type||'cross_dissolve';
+          deckTransitions.duration=Number(document.getElementById('nm-tr-duration')?.value||deckTransitions.duration||0.4);
+          deckTransitions.pairs=Object.fromEntries([...bodyEl.querySelectorAll('[data-nm-tr-pair]')].map(e=>[e.dataset.nmTrPair,{type:e.value,duration:Number(bodyEl.querySelector(`[data-nm-tr-duration="${e.dataset.nmTrPair}"]`)?.value||deckTransitions.duration)}]));
+          const res=await fetch('/api/notebook-manager/artifacts/update-slides',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notebook_url:nmState.notebookUrl,artifact_id:art.id,slides,transitions:deckTransitions})}); if(res.ok) nmState.data=await res.json();
+        };
 
         function renderSlideDeckPresenter() {
           const sl = slides[curSlideIdx] || { index: 1, title: art.title || 'Slajd', subtitle_text: '' };
@@ -7009,8 +7573,8 @@
               <div class="saas-card p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="font-bold text-ink">Panel Prezentera — Slajd ${curSlideIdx + 1} / ${Math.max(slides.length, 1)}</div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" id="nm-slide-prev-btn" ${curSlideIdx === 0 ? 'disabled' : ''} class="rounded-lg border hairline bg-canvas px-3 py-1 text-ink disabled:opacity-40">←</button>
-                  <button type="button" id="nm-slide-next-btn" ${curSlideIdx >= slides.length - 1 ? 'disabled' : ''} class="rounded-lg border hairline bg-canvas px-3 py-1 text-ink disabled:opacity-40">→</button>
+                  <button type="button" id="nm-slide-prev-btn" class="rounded-lg border hairline bg-canvas px-3 py-1 text-ink">←</button>
+                  <button type="button" id="nm-slide-next-btn" class="rounded-lg border hairline bg-canvas px-3 py-1 text-ink">→</button>
                   <button type="button" id="nm-deck-to-vf-btn" class="rounded-lg bg-amber-500 px-3.5 py-1.5 font-bold text-[#0B0E14] hover:bg-amber-400">
                     1-Click do AI Video Factory
                   </button>
@@ -7018,6 +7582,9 @@
               </div>
               ${art.media_url ? `<div class="saas-card p-3 space-y-2 text-xs"><div class="flex justify-between"><span class="font-bold text-amber-300">PDF z NotebookLM</span><a href="${escapeHtml(art.media_url)}" download class="text-cyan-300 underline">Pobierz PDF</a></div><iframe src="${escapeHtml(art.media_url)}" class="w-full h-[38vh] rounded-xl border hairline bg-white"></iframe></div>` : ''}
               ${slides.length ? `
+                <div class="saas-card p-3 space-y-2 text-xs border-cyan-400/30">
+                  <div class="flex flex-wrap items-center gap-3"><strong>Przejścia</strong><label><input id="nm-tr-enabled" type="checkbox" ${deckTransitions.enabled !== false ? 'checked' : ''}/> Włącz przejścia</label><select id="nm-tr-default" class="rounded border hairline bg-canvas px-2 py-1">${buildTransitionOptionsHtml(deckTransitions.enabled === false ? 'none' : (deckTransitions.default_type || 'cross_dissolve'), false)}</select><label>Czas <input id="nm-tr-duration" type="range" min="0.2" max="1" step="0.1" value="${deckTransitions.duration || 0.4}"/> <span id="nm-tr-duration-label">${Number(deckTransitions.duration || 0.4).toFixed(1)}s</span></label><button type="button" id="nm-tr-preview" class="rounded border border-cyan-400/45 bg-cyan-500/15 px-2.5 py-1 font-semibold text-cyan-200">Podgląd przejścia</button><button type="button" id="nm-tr-randomize" class="rounded border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-200">🎲 Losuj spójne przejścia</button><button type="button" id="nm-sl-all" class="rounded border hairline px-2 py-1">Zaznacz wszystkie</button><button type="button" id="nm-sl-none" class="rounded border hairline px-2 py-1">Odznacz wszystkie</button><span id="nm-sl-count"></span></div>
+                </div>
                 <div class="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-4">
                   <div class="space-y-3">
                     <div class="saas-card p-6 space-y-3 min-h-[200px]">
@@ -7027,10 +7594,10 @@
                     </div>
                     <div id="nm-slide-thumbs" class="flex flex-wrap gap-2">
                       ${slides.map((s, si) => `
-                        <button type="button" data-nm-sl-idx="${si}"
-                                class="nm-slide-thumb rounded-lg border px-2.5 py-1.5 text-[11px] text-left max-w-[160px] truncate ${si === curSlideIdx ? 'border-amber-400 bg-amber-500/15 text-amber-200 font-bold' : 'hairline bg-surface text-muted'}">
-                          ${si + 1}. ${escapeHtml(s.title || 'Slajd')}
-                        </button>
+                        <div class="flex items-center gap-1 ${s.selected ? '' : 'opacity-40'}"><div class="nm-slide-thumb rounded-lg border px-2.5 py-1.5 text-[11px] text-left max-w-[180px] ${si === curSlideIdx ? 'border-amber-400 bg-amber-500/15 text-amber-200 font-bold' : 'hairline bg-surface text-muted'}">
+                          <input type="checkbox" data-nm-sl-select="${si}" ${s.selected ? 'checked' : ''} class="accent-amber-500 mr-1" />
+                          <button type="button" data-nm-sl-idx="${si}" class="truncate">${si + 1}. ${escapeHtml(s.title || 'Slajd')}</button>
+                        </div>${si < slides.length - 1 ? `<details class="relative"><summary class="cursor-pointer list-none rounded-full border border-cyan-400/40 bg-cyan-500/10 px-2 py-1 text-[11px] text-cyan-200" title="Ustaw przejście">🔀</summary><div class="absolute left-1/2 top-full z-20 mt-1 w-56 -translate-x-1/2 rounded-lg border hairline bg-surface p-2 shadow-xl space-y-2"><div class="font-semibold">Slajd ${si+1} → ${si+2}</div><select data-nm-tr-pair="${si}" class="w-full rounded bg-canvas px-2 py-1">${buildTransitionOptionsHtml(deckTransitions.pairs?.[si]?.type || 'default', true)}</select><label class="block">Czas <input aria-label="Czas przejścia ${si+1}" data-nm-tr-duration="${si}" type="range" min="0.2" max="1" step="0.1" value="${deckTransitions.pairs?.[si]?.duration || deckTransitions.duration || 0.4}" class="w-full" /></label></div></details>` : ''}</div>
                       `).join('')}
                     </div>
                   </div>
@@ -7053,28 +7620,37 @@
             </div>
           `;
 
-          document.getElementById('nm-slide-prev-btn')?.addEventListener('click', () => { if (curSlideIdx > 0) { curSlideIdx--; renderSlideDeckPresenter(); } });
-          document.getElementById('nm-slide-next-btn')?.addEventListener('click', () => { if (curSlideIdx < slides.length - 1) { curSlideIdx++; renderSlideDeckPresenter(); } });
+          const moveSelected = async (direction) => { const ids=selectedSlideIndexes(); const pos=ids.indexOf(curSlideIdx); const next=ids[pos+direction]; if(next!==undefined){const pair=Math.min(curSlideIdx,next),type=transitionTypeFor(pair),duration=transitionDurationFor(pair);if(type!=='none'){animateDeckCard(type,duration,false);await new Promise(resolve=>setTimeout(resolve,Math.min(500,duration*500)));}curSlideIdx=next;renderSlideDeckPresenter();if(type!=='none')requestAnimationFrame(()=>animateDeckCard(type,duration,true));} };
+          document.getElementById('nm-slide-prev-btn')?.addEventListener('click', () => moveSelected(-1));
+          document.getElementById('nm-slide-next-btn')?.addEventListener('click', () => moveSelected(1));
           bodyEl.querySelectorAll('.nm-slide-thumb').forEach((b) => {
-            b.addEventListener('click', () => { curSlideIdx = Number(b.getAttribute('data-nm-sl-idx')); renderSlideDeckPresenter(); });
+            b.querySelector('button')?.addEventListener('click', () => { const prev=curSlideIdx;curSlideIdx=Number(b.querySelector('button').getAttribute('data-nm-sl-idx'));const type=transitionTypeFor(Math.min(prev,curSlideIdx)),duration=transitionDurationFor(Math.min(prev,curSlideIdx));renderSlideDeckPresenter();requestAnimationFrame(()=>animateDeckCard(type,duration,true)); });
           });
+          const updateCount = () => { const el=document.getElementById('nm-sl-count'); if(el) el.textContent=`Wybrane slajdy: ${selectedSlideIndexes().length} / ${slides.length}`; };
+          if (window.nmDeckKeyHandler) window.removeEventListener('keydown', window.nmDeckKeyHandler);
+          window.nmDeckKeyHandler = (ev) => { if (modal.classList.contains('hidden') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return; if (ev.key === 'ArrowRight') { ev.preventDefault(); moveSelected(1); } else if (ev.key === 'ArrowLeft') { ev.preventDefault(); moveSelected(-1); } };
+          window.addEventListener('keydown', window.nmDeckKeyHandler);
+          bodyEl.querySelectorAll('[data-nm-sl-select]').forEach((c) => c.addEventListener('change', async () => { slides[Number(c.dataset.nmSlSelect)].selected=c.checked; updateCount(); await persistSlideDeckCache(); renderSlideDeckPresenter(); }));
+          document.getElementById('nm-sl-all')?.addEventListener('click',async()=>{slides.forEach(s=>s.selected=true);await persistSlideDeckCache();renderSlideDeckPresenter();});
+          document.getElementById('nm-sl-none')?.addEventListener('click',async()=>{slides.forEach(s=>s.selected=false);await persistSlideDeckCache();renderSlideDeckPresenter();});
+          document.getElementById('nm-tr-duration')?.addEventListener('input',(e)=>{document.getElementById('nm-tr-duration-label').textContent=`${Number(e.target.value).toFixed(1)}s`;});
+          bodyEl.querySelectorAll('[data-nm-tr-pair], [data-nm-tr-duration], #nm-tr-enabled, #nm-tr-default, #nm-tr-duration').forEach(e=>e.addEventListener('change',persistSlideDeckCache));
+          document.getElementById('nm-tr-preview')?.addEventListener('click',()=>moveSelected(1));
+          document.getElementById('nm-tr-randomize')?.addEventListener('click', async () => {
+            randomizeCohesiveTransitions(deckTransitions, slides.length);
+            await persistSlideDeckCache();
+            renderSlideDeckPresenter();
+            moveSelected(1);
+          });
+          updateCount();
           document.getElementById('nm-slide-save-btn')?.addEventListener('click', async () => {
             if (!slides[curSlideIdx]) return;
             slides[curSlideIdx].title = document.getElementById('nm-slide-edit-title')?.value || '';
             const notesVal = document.getElementById('nm-slide-edit-notes')?.value || '';
             slides[curSlideIdx].subtitle_text = notesVal;
             slides[curSlideIdx].tts_text = notesVal;
-            if (nmState.notebookUrl) {
-              const r = await fetch('/api/notebook-manager/artifacts/update-slides', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ notebook_url: nmState.notebookUrl, artifact_id: art.id, slides }),
-              });
-              if (r.ok) {
-                nmState.data = await r.json();
-                renderNmWorkspace();
-              }
-            }
+            await persistSlideDeckCache();
+            renderNmWorkspace();
             renderSlideDeckPresenter();
           });
           document.getElementById('nm-slide-ask-chat-btn')?.addEventListener('click', async () => {
@@ -7102,6 +7678,7 @@
           });
           document.getElementById('nm-deck-to-vf-btn')?.addEventListener('click', async () => {
             if (!nmState.notebookUrl) return;
+            await persistSlideDeckCache();
             const r = await fetch('/api/notebook-manager/artifacts/prepare-video-factory', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -7109,6 +7686,9 @@
             });
             if (!r.ok) return;
             const payload = await r.json();
+            window.vfSlideDeckSlides = payload.slides || [];
+            window.vfSlideDeckTransitions = payload.transitions || { enabled: true, default_type: 'cross_dissolve', duration: 0.4, pairs: {} };
+            renderVfTransitionsCard();
             modal.classList.add('hidden');
             switchOsModule('video-factory');
             switchView('studio');
@@ -7119,7 +7699,13 @@
             const ban = document.getElementById('vf-remix-source-banner');
             const meta = document.getElementById('vf-remix-source-meta');
             if (ban && meta) {
-              meta.textContent = `Slide Deck: ${payload.title || payload.topic} (${(payload.slides || slides).length} slajdów)`;
+              const transitionSummary = payload.transitions?.enabled === false ? 'Hard Cut' : (payload.transitions?.default_type || 'cross_dissolve');
+              meta.textContent = `Slide Deck: ${payload.title || payload.topic} (${(payload.slides || slides).length} slajdów, przejście: ${transitionSummary})`;
+              const wrap = document.getElementById('vf-transition-edit-wrap');
+              const select = document.getElementById('vf-transition-edit');
+              if (select && wrap) { select.innerHTML = buildTransitionOptionsHtml(window.vfSlideDeckTransitions.enabled === false ? 'none' : window.vfSlideDeckTransitions.default_type, false); select.value = window.vfSlideDeckTransitions.enabled === false ? 'none' : window.vfSlideDeckTransitions.default_type; wrap.classList.remove('hidden'); }
+              const pairWrap=document.getElementById('vf-transition-pairs');
+              if(pairWrap){const selected=payload.slides||[];pairWrap.innerHTML=selected.slice(0,-1).map((_,i)=>`<label class="rounded border hairline bg-canvas/70 p-1 text-[10px]">${i+1}→${i+2}<select data-vf-tr-pair="${i}" class="ml-1 rounded bg-canvas px-1">${buildTransitionOptionsHtml(window.vfSlideDeckTransitions.pairs?.[String(i)]?.type||'default', true)}</select><input data-vf-tr-duration="${i}" type="range" min="0.2" max="1" step="0.1" value="${window.vfSlideDeckTransitions.pairs?.[String(i)]?.duration||window.vfSlideDeckTransitions.duration||0.4}" class="ml-1 w-14 align-middle" /></label>`).join('');pairWrap.classList.remove('hidden');}
               ban.classList.remove('hidden');
             }
           });
@@ -7843,6 +8429,8 @@
               });
               if (!res.ok) return;
               const payload = await res.json();
+              window.vfSlideDeckSlides = payload.slides?.length ? payload.slides : null;
+              window.vfSlideDeckTransitions = payload.slides?.length ? payload.transitions : null;
               switchView('studio');
               const topInput = document.getElementById('topics-input');
               const briefInput = document.getElementById('nlmBriefText');

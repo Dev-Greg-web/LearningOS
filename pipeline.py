@@ -91,6 +91,10 @@ class VideoPipelineManager:
         use_canva_assets: bool = False,
         spreadsheet_paths: list[str] | None = None,
         resume_from_cache: bool = True,
+        slide_transitions: dict[str, Any] | None = None,
+        slide_deck_slides: list[dict[str, Any]] | None = None,
+        audio_ducking: bool = True,
+        ducking_level_pct: int = 20,
     ) -> JobState:
         """Uruchamia w 100% automatyczny potok od listy tematów do gotowych filmów MP4."""
         clean_topics = [t.strip() for t in topics if t and t.strip()]
@@ -123,6 +127,10 @@ class VideoPipelineManager:
             "use_canva_assets": use_canva_assets,
             "spreadsheet_paths": list(spreadsheet_paths or []),
             "resume_from_cache": True,
+            "slide_transitions": copy.deepcopy(slide_transitions),
+            "slide_deck_slides": copy.deepcopy(slide_deck_slides),
+            "audio_ducking": audio_ducking,
+            "ducking_level_pct": ducking_level_pct,
         }
         state = JobState(
             job_id=job_id,
@@ -164,6 +172,10 @@ class VideoPipelineManager:
                 use_canva_assets=use_canva_assets,
                 spreadsheet_paths=list(spreadsheet_paths or []),
                 resume_from_cache=resume_from_cache,
+                slide_transitions=slide_transitions,
+                slide_deck_slides=slide_deck_slides,
+                audio_ducking=audio_ducking,
+                ducking_level_pct=ducking_level_pct,
             )
         )
         self._tasks[job_id] = task
@@ -369,6 +381,9 @@ class VideoPipelineManager:
         use_canva_assets: bool = False,
         spreadsheet_paths: list[str] | None = None,
         resume_from_cache: bool = True,
+        slide_transitions: dict[str, Any] | None = None,
+        audio_ducking: bool = True,
+        ducking_level_pct: int = 20,
     ) -> tuple[str, str]:
         state = self.jobs[job_id]
         aspect_tag = "shorts" if state.aspect_ratio == "9:16" else "16x9"
@@ -635,6 +650,9 @@ class VideoPipelineManager:
             log_cb=log_cb,
             subtitle_style=subtitle_style,
             resume_from_cache=resume_from_cache,
+            transitions=slide_transitions,
+            audio_ducking=audio_ducking,
+            ducking_level_pct=ducking_level_pct,
         )
 
         out_url = f"/output/{out_filename}"
@@ -720,6 +738,10 @@ class VideoPipelineManager:
         use_canva_assets: bool = False,
         spreadsheet_paths: list[str] | None = None,
         resume_from_cache: bool = True,
+        slide_transitions: dict[str, Any] | None = None,
+        slide_deck_slides: list[dict[str, Any]] | None = None,
+        audio_ducking: bool = True,
+        ducking_level_pct: int = 20,
     ) -> None:
         state = self.jobs[job_id]
         state.status = "running"
@@ -741,7 +763,38 @@ class VideoPipelineManager:
             total = len(topics)
             style_instruction = NotebookLMVisualEngine.get_style_prompt(nlm_style)
 
-            if state.visual_engine == "notebooklm":
+            if slide_deck_slides is not None:
+                if not slide_deck_slides:
+                    raise ValueError("Projekt Slide Deck nie zawiera zaznaczonych slajdów.")
+                topic = topics[0]
+                source_slides = []
+                for idx, raw in enumerate(slide_deck_slides, start=1):
+                    notes = str(raw.get("subtitle_text") or raw.get("tts_text") or "").strip()
+                    bullets = raw.get("bullets") if isinstance(raw.get("bullets"), list) else [line.strip(" •-\t") for line in notes.splitlines() if line.strip()]
+                    source_slides.append({
+                        "id": str(raw.get("id") or f"slide_{idx:02d}"), "template": "bullets",
+                        "title": str(raw.get("title") or f"Slajd {idx}"), "bullets": bullets[:5],
+                        "narration": notes or str(raw.get("title") or f"Slajd {idx}"),
+                        "subtitle_text": notes or str(raw.get("title") or f"Slajd {idx}"),
+                        "tts_text": str(raw.get("tts_text") or notes or raw.get("title") or f"Slajd {idx}"),
+                        "flux_prompt": str(raw.get("flux_prompt") or f"Ilustracja edukacyjna do slajdu: {raw.get('title', '')}. {notes}"),
+                    })
+                source = {"project_title": topic, "language": "pl", "slides": source_slides}
+                self._emit(job_id, current_topic=topic, stage="Renderowanie zaznaczonych slajdów", progress=5,
+                           log=f"Renderuję {len(source_slides)} wybranych slajdów z Notebook Managera.")
+                out_name, _ = await self._render_one_source(
+                    job_id=job_id, config=config, source=source, topic_label=topic, topic_idx=1,
+                    total_topics=1, job_dir=job_dir, temp_root=temp_root, output_root=output_root,
+                    music_root=music_root, user_images=user_images, use_user_images_as_slides=use_user_images_as_slides,
+                    subtitle_style=subtitle_style, use_canva_assets=use_canva_assets,
+                    spreadsheet_paths=spreadsheet_paths, resume_from_cache=resume_from_cache,
+                    slide_transitions=slide_transitions, audio_ducking=audio_ducking,
+                    ducking_level_pct=ducking_level_pct,
+                )
+                state.completed_topics = 1
+                state.total_topics = 1
+                self._emit(job_id, completed_topics=1, progress=100, log=f"Slajdy z Notebook Managera wyrenderowano bezpośrednio: {out_name}")
+            elif state.visual_engine == "notebooklm":
                 for idx, topic in enumerate(topics, start=1):
                     nlm_source: dict[str, Any] = {
                         "topic": topic,
@@ -788,6 +841,9 @@ class VideoPipelineManager:
                         use_canva_assets=use_canva_assets,
                         spreadsheet_paths=spreadsheet_paths,
                         resume_from_cache=resume_from_cache,
+                        slide_transitions=slide_transitions,
+                        audio_ducking=audio_ducking,
+                        ducking_level_pct=ducking_level_pct,
                     )
                     self._emit(
                         job_id,
@@ -838,6 +894,9 @@ class VideoPipelineManager:
                         use_canva_assets=use_canva_assets,
                         spreadsheet_paths=spreadsheet_paths,
                         resume_from_cache=resume_from_cache,
+                        slide_transitions=slide_transitions,
+                        audio_ducking=audio_ducking,
+                        ducking_level_pct=ducking_level_pct,
                     )
                     self._emit(
                         job_id,
