@@ -1,0 +1,31 @@
+# Secrets & local environment
+.env
+.env.local
+.env.*.local
+config/canva_tokens.json
+
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Runtime, browser profiles & generated media
+temp/
+output/
+chrome_nlm_profile/
+chrome_profile/
+*.log
+*.mp4
+*.wav
+*.mp3
+*.sqlite*
+*.db
+
+# OS / IDE
+.DS_Store
+Thumbs.db

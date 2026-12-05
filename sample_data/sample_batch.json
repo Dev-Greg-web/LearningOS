@@ -1,0 +1,49 @@
+{
+  "project_title": "Lokalna Automatyzacja Wideo AI",
+  "language": "pl",
+  "slides": [
+    {
+      "id": "slide_01",
+      "template": "stat",
+      "title": "Przewaga sprzętowa RTX 2060 NVENC",
+      "stat_value": "6x",
+      "stat_label": "Szybszy eksport MP4 dzięki kodowaniu sprzętowemu NVIDIA w porównaniu do samego CPU.",
+      "bullets": [],
+      "quote": "",
+      "author": "",
+      "accent_color": "#F59E0B",
+      "narration": "Sprzętowe kodowanie NVENC na karcie RTX 2060 przyspiesza montaż wideo nawet sześciokrotnie.",
+      "flux_prompt": "Sleek dark broadcast studio desk with glowing amber hardware telemetry monitor, cinematic 35mm photography"
+    },
+    {
+      "id": "slide_02",
+      "template": "bullets",
+      "title": "Trzy filary potoku AI Video Factory",
+      "stat_value": "",
+      "stat_label": "",
+      "bullets": [
+        "Modularne silniki wizualne Tailwind, NotebookLM oraz ComfyUI Flux",
+        "Lokalna synteza mowy VoiceStudio przez HTTP API lub CLI",
+        "Automatyczny montaż FFmpeg z Ken Burns i napisami SRT"
+      ],
+      "quote": "",
+      "author": "",
+      "accent_color": "#38BDF8",
+      "narration": "Aplikacja łączy trzy niezależne silniki obrazu, lokalnego lektora VoiceStudio oraz automatyczny montaż FFmpeg.",
+      "flux_prompt": "Minimalist modular pipeline architecture nodes glowing in warm amber and cyan on matte obsidian glass"
+    },
+    {
+      "id": "slide_03",
+      "template": "quote",
+      "title": "Zasada jednego pliku",
+      "stat_value": "",
+      "stat_label": "",
+      "bullets": [],
+      "quote": "Nowy silnik obrazu lub dźwięku dopisujesz w jednym izolowanym pliku, bez dotykania reszty systemu.",
+      "author": "AI Video Factory Architecture",
+      "accent_color": "#10B981",
+      "narration": "Dzięki wzorcowi wtyczek dodanie nowego silnika nie wymaga żadnych zmian w serwerze ani interfejsie.",
+      "flux_prompt": "Architectural blueprint on dark slate surface, warm studio key light, shallow depth of field"
+    }
+  ]
+}

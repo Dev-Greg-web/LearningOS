@@ -1,0 +1,113 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "nlm-quiz-pozytywizm-warszawski",
+    "title": "Quiz — Pozytywizm warszawski",
+    "subject": "Pozytywizm warszawski",
+    "questions": [
+      {
+        "id": "q1",
+        "type": "abc",
+        "question": "[Medium] Które stwierdzenie najlepiej oddaje wniosek #1 z notatnika „Pozytywizm warszawski”?",
+        "options": [
+          "Praca u podstaw.pdf Lalka — kontekst.md Pozytywiści stawiali na edukację [1] oraz rozwój przemysłu [2].",
+          "Informacja niezgodna ze źródłami",
+          "Brak związku z tematem"
+        ],
+        "correctIndex": 0,
+        "explanation": "Praca u podstaw.pdf Lalka — kontekst.md Pozytywiści stawiali na edukację [1] oraz rozwój przemysłu [2]."
+      },
+      {
+        "id": "q2",
+        "type": "abc",
+        "question": "[Medium] Które stwierdzenie najlepiej oddaje wniosek #2 z notatnika „Pozytywizm warszawski”?",
+        "options": [
+          "Praca u podstaw.pdf Lalka — kontekst.md Pozytywiści stawiali na edukację [1] oraz rozwój przemysłu [2].",
+          "Informacja niezgodna ze źródłami",
+          "Brak związku z tematem"
+        ],
+        "correctIndex": 0,
+        "explanation": "Praca u podstaw.pdf Lalka — kontekst.md Pozytywiści stawiali na edukację [1] oraz rozwój przemysłu [2]."
+      },
+      {
+        "id": "q3",
+        "type": "abc",
+        "question": "[Medium] Które stwierdzenie najlepiej oddaje wniosek #3 z notatnika „Pozytywizm warszawski”?",
+        "options": [
+          "Praca u podstaw.pdf Lalka — kontekst.md Pozytywiści stawiali na edukację [1] oraz rozwój przemysłu [2].",
+          "Informacja niezgodna ze źródłami",
+          "Brak związku z tematem"
+        ],
+        "correctIndex": 0,
+        "explanation": "Praca u podstaw.pdf Lalka — kontekst.md Pozytywiści stawiali na edukację [1] oraz rozwój przemysłu [2]."
+      },
+      {
+        "id": "q4",
+        "type": "abc",
+        "question": "[Medium] Które stwierdzenie najlepiej oddaje wniosek #4 z notatnika „Pozytywizm warszawski”?",
+        "options": [
+          "Praca u podstaw.pdf Lalka — kontekst.md Pozytywiści stawiali na edukację [1] oraz rozwój przemysłu [2].",
+          "Informacja niezgodna ze źródłami",
+          "Brak związku z tematem"
+        ],
+        "correctIndex": 0,
+        "explanation": "Praca u podstaw.pdf Lalka — kontekst.md Pozytywiści stawiali na edukację [1] oraz rozwój przemysłu [2]."
+      },
+      {
+        "id": "q5",
+        "type": "abc",
+        "question": "[Medium] Które stwierdzenie najlepiej oddaje wniosek #5 z notatnika „Pozytywizm warszawski”?",
+        "options": [
+          "Praca u podstaw.pdf Lalka — kontekst.md Pozytywiści stawiali na edukację [1] oraz rozwój przemysłu [2].",
+          "Informacja niezgodna ze źródłami",
+          "Brak związku z tematem"
+        ],
+        "correctIndex": 0,
+        "explanation": "Praca u podstaw.pdf Lalka — kontekst.md Pozytywiści stawiali na edukację [1] oraz rozwój przemysłu [2]."
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "learning-os-starter-quiz",
+    "title": "AI & Psychologia Nauki — Zestaw Startowy",
+    "subject": "Nauka i Produktywność",
+    "questions": [
+      {
+        "id": "q1",
+        "type": "abc",
+        "question": "Która technika polega na przypominaniu sobie wiedzy z pamięci zamiast biernego czytania?",
+        "options": [
+          "Active Recall",
+          "Podkreślanie markerem",
+          "Czytanie w pętli"
+        ],
+        "correctIndex": 0,
+        "explanation": "Active Recall wzmacnia ślad pamięciowy znacznie skuteczniej niż wielokrotne czytanie notatek."
+      },
+      {
+        "id": "q2",
+        "type": "tf",
+        "question": "Spaced Repetition (powtórki interwałowe) wydłużają odstępy między powtórkami po poprawnej odpowiedzi.",
+        "options": [
+          "Prawda",
+          "Fałsz"
+        ],
+        "correctIndex": 0,
+        "explanation": "Algorytm powtarza materiał tuż przed momentem zapomnienia, stopniowo wydłużając interwał."
+      },
+      {
+        "id": "q3",
+        "type": "abc",
+        "question": "Jaką rolę pełni krótki quiz po obejrzeniu materiału wideo?",
+        "options": [
+          "Wyłącznie rozrywkową",
+          "Sprawdza zrozumienie i utrwala kluczowe pojęcia",
+          "Zastępuje tytuł filmu"
+        ],
+        "correctIndex": 1,
+        "explanation": "Natychmiastowe sprawdzenie wiedzy po filmie zamyka pętlę nauki w Learning OS."
+      }
+    ]
+  }
+]
