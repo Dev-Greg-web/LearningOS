@@ -87,6 +87,16 @@ async def serve_index(request: Request) -> Response:
         raise HTTPException(status_code=404, detail="Brak pliku index.html")
     return FileResponse(str(index_path))
 
+@router.get("/sw.js", include_in_schema=False)
+async def serve_service_worker() -> FileResponse:
+    """Serwuje Service Worker z nagłówkiem `Service-Worker-Allowed: /`."""
+    return FileResponse(
+        deps.resolve_dep("STATIC_DIR") / "sw.js",
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"},
+    )
+
+
 @router.get("/api/health")
 async def api_health() -> dict[str, Any]:
     """Zwraca kompletny stan środowiska dla panelu bocznego (Sesja Google, NVENC, VoiceStudio, ComfyUI, LAN)."""

@@ -85,7 +85,11 @@
       await fetch(`/api/books/${encodeURIComponent(_activeBook.id)}/progress`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ current_page: _currentPage, total_pages: _totalPages }),
+        body: JSON.stringify({
+          current_page: _currentPage,
+          total_pages: _totalPages,
+          title: _activeBook.title || '',
+        }),
       }).catch(() => {});
     }, delay);
   }

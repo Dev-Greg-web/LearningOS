@@ -49,6 +49,28 @@ class BookRepository:
             ).fetchone()
             return dict(row) if row else None
 
+    def ensure_book_record(
+        self,
+        user_id: int,
+        book_id: str,
+        title: str | None = None,
+        total_pages: int = 1,
+    ) -> dict[str, Any]:
+        """Tworzy lekki wpis metadanych książki lokalnej, jeśli nie istnieje jeszcze w bazie."""
+        existing = self.get_book(book_id, user_id=user_id)
+        if existing is not None:
+            return existing
+        return self.upsert_book(
+            {
+                "id": book_id,
+                "title": (title or "").strip() or "Lokalny PDF",
+                "file_path": "",
+                "total_pages": max(1, int(total_pages or 1)),
+                "current_page": 1,
+            },
+            user_id=user_id,
+        )
+
     def upsert_book(self, book: dict[str, Any], user_id: int = 1) -> dict[str, Any]:
         now = _now_iso()
         book_id = str(book.get("id") or f"book_{uuid.uuid4().hex[:10]}")

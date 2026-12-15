@@ -51,6 +51,7 @@ def _public_book(book: dict) -> dict:
 class BookProgressPayload(BaseModel):
     current_page: int = 1
     total_pages: int = 0
+    title: str | None = None
 
 
 class BookBookmarkPayload(BaseModel):
@@ -136,28 +137,26 @@ async def get_book_file(book_id: str, request: Request) -> FileResponse:
 @router.patch("/{book_id}/progress")
 async def update_book_progress(book_id: str, payload: BookProgressPayload, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
+    _REPO.ensure_book_record(user_id=user_id, book_id=book_id, title=payload.title, total_pages=payload.total_pages)
     updated = _REPO.update_progress(
         book_id=book_id,
         current_page=payload.current_page,
         total_pages=payload.total_pages,
         user_id=user_id,
     )
-    if not updated:
-        raise HTTPException(status_code=404, detail="Nie znaleziono książki")
     return {"book": _public_book(updated)}
 
 
 @router.patch("/{book_id}/bookmark")
 async def update_book_bookmark(book_id: str, payload: BookBookmarkPayload, request: Request) -> dict:
-    user_id = _user_id(request)
+    user_id = int(_reader_user(request)["id"])
+    _REPO.ensure_book_record(user_id=user_id, book_id=book_id)
     updated = _REPO.set_bookmark(
         book_id=book_id,
         bookmark_page=payload.bookmark_page,
         user_id=user_id,
     )
-    if not updated:
-        raise HTTPException(status_code=404, detail="Nie znaleziono książki")
-    return {"book": updated}
+    return {"book": _public_book(updated)}
 
 
 @router.delete("/{book_id}")
@@ -178,24 +177,21 @@ async def delete_book(book_id: str, request: Request) -> dict:
 @router.get("/{book_id}/notes")
 async def list_all_book_notes(book_id: str, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
-    if not _REPO.get_book(book_id, user_id=user_id):
-        raise HTTPException(status_code=404, detail="Nie znaleziono książki")
+    _REPO.ensure_book_record(user_id=user_id, book_id=book_id)
     return {"notes": _REPO.list_notes(book_id, user_id=user_id)}
 
 
 @router.get("/{book_id}/notes/{page}")
 async def list_page_notes(book_id: str, page: int, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
-    if not _REPO.get_book(book_id, user_id=user_id):
-        raise HTTPException(status_code=404, detail="Nie znaleziono książki")
+    _REPO.ensure_book_record(user_id=user_id, book_id=book_id)
     return {"notes": _REPO.list_notes(book_id, page_number=page, user_id=user_id)}
 
 
 @router.post("/{book_id}/notes/{page}")
 async def add_page_note(book_id: str, page: int, payload: BookNotePayload, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
-    if not _REPO.get_book(book_id, user_id=user_id):
-        raise HTTPException(status_code=404, detail="Nie znaleziono książki")
+    _REPO.ensure_book_record(user_id=user_id, book_id=book_id)
     if not payload.note_text.strip() and not payload.highlight_quote.strip():
         raise HTTPException(status_code=400, detail="Notatka lub cytat nie może być pusty")
     note = _REPO.add_note(
