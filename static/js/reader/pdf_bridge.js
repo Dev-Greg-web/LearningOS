@@ -1,53 +1,90 @@
-// Leniwe ładowanie PDF.js + lokalny cache PDF w IndexedDB dla szybkiego otwierania na telefonie
+// Leniwe ładowanie PDF.js + trwały cache dużych plików PDF w IndexedDB przeglądarki
 (function () {
-  const PDFJS_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-  const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  const IDB_NAME = 'learning_os_books_v1';
-  const IDB_STORE = 'pdf_blobs';
+  const DB_NAME = 'learning_os_books_v1';
+  const STORE_NAME = 'pdfs';
+  let _pdfjsLib = null;
 
-  async function ensurePdfJs() {
-    if (window.pdfjsLib) return window.pdfjsLib;
-    await window.loadScriptOnce(PDFJS_CDN);
-    if (window.pdfjsLib) {
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
-    }
-    return window.pdfjsLib;
-  }
-
-  function openIdb() {
+  function openDb() {
     return new Promise((resolve, reject) => {
-      if (!window.indexedDB) return resolve(null);
-      const req = indexedDB.open(IDB_NAME, 1);
+      if (!window.indexedDB) return reject(new Error('Brak IndexedDB'));
+      const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains(IDB_STORE)) {
-          req.result.createObjectStore(IDB_STORE);
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME);
         }
       };
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      req.onerror = () => reject(req.error);
     });
   }
 
   async function savePdfToIdb(bookId, arrayBuffer) {
-    const db = await openIdb();
-    if (!db) return;
-    return new Promise((resolve) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(arrayBuffer, bookId);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    });
+    try {
+      const db = await openDb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(arrayBuffer.slice(0), String(bookId));
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    } catch (_) {
+      return false;
+    }
   }
 
   async function getPdfFromIdb(bookId) {
-    const db = await openIdb();
-    if (!db) return null;
-    return new Promise((resolve) => {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get(bookId);
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => resolve(null);
+    try {
+      const db = await openDb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).get(String(bookId));
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
     });
+  }
+
+  async function ensurePdfJs() {
+    if (_pdfjsLib) return _pdfjsLib;
+    if (window.pdfjsLib) {
+      _pdfjsLib = window.pdfjsLib;
+      return _pdfjsLib;
+    }
+    const cdns = [
+      {
+        lib: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+        worker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+      },
+      {
+        lib: 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js',
+        worker: 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
+      },
+    ];
+    for (const cdn of cdns) {
+      try {
+        await loadScript(cdn.lib);
+        if (window.pdfjsLib) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = cdn.worker;
+          _pdfjsLib = window.pdfjsLib;
+          return _pdfjsLib;
+        }
+      } catch (_) {}
+    }
+    return null;
   }
 
   window.BookPdfBridge = {

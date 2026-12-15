@@ -1,4 +1,4 @@
-// Główny kontroler modułu Book Reader 3D
+// Główny kontroler modułu Book Reader 3D (Client-First PDF + Cloud Sync)
 (function () {
   let _books = [];
   let _activeBook = null;
@@ -11,6 +11,26 @@
     return String(value || '').replace(/[&<>"']/g, (char) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     })[char]);
+  }
+
+  function localBooksKey() {
+    return 'learning_os_local_books_v1';
+  }
+
+  function getLocalBooks() {
+    try {
+      return JSON.parse(localStorage.getItem(localBooksKey()) || '[]');
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveLocalBookMeta(book) {
+    try {
+      const list = getLocalBooks().filter((b) => b.id !== book.id);
+      list.unshift(book);
+      localStorage.setItem(localBooksKey(), JSON.stringify(list.slice(0, 50)));
+    } catch (_) {}
   }
 
   function bookmarkKey(bookId) {
@@ -42,16 +62,23 @@
     scheduleSaveProgress(true);
   }
 
-  function updateProgressUi() {
-    const pct = _totalPages > 0 ? Math.round((_currentPage / _totalPages) * 100) : 0;
+  function updateProgressUi(customText = null) {
     const label = document.getElementById('br-progress-label');
     const bar = document.getElementById('br-progress-bar');
+    if (customText) {
+      if (label) label.textContent = customText;
+      return;
+    }
+    const pct = _totalPages > 0 ? Math.round((_currentPage / _totalPages) * 100) : 0;
     if (label) label.textContent = `Strona ${_currentPage} / ${_totalPages} · ${pct}%`;
     if (bar) bar.style.width = `${pct}%`;
   }
 
   function scheduleSaveProgress(immediate = false) {
     if (!_activeBook) return;
+    _activeBook.current_page = _currentPage;
+    _activeBook.total_pages = _totalPages;
+    saveLocalBookMeta(_activeBook);
     clearTimeout(_saveTimer);
     const delay = immediate ? 10 : 500;
     _saveTimer = setTimeout(async () => {
@@ -83,17 +110,20 @@
 
   async function openBook(book, preloadedBuffer = null) {
     _activeBook = book;
+    updateProgressUi('Ładowanie silnika PDF...');
     const pdfjs = await window.BookPdfBridge.ensurePdfJs();
-    if (!pdfjs) throw new Error('Nie udało się załadować PDF.js.');
+    if (!pdfjs) throw new Error('Nie udało się załadować biblioteki PDF.js z internetu.');
+
     let buffer = preloadedBuffer || (await window.BookPdfBridge.getPdfFromIdb(book.id));
     if (!buffer) {
       const res = await fetch(`/api/books/${encodeURIComponent(book.id)}/file`);
-      if (!res.ok) throw new Error('Wgraj ten plik PDF ponownie na tym urządzeniu.');
+      if (!res.ok) throw new Error('Ten plik PDF jest zapisany na innym urządzeniu — wgraj go tutaj ponownie.');
       buffer = await res.arrayBuffer();
       await window.BookPdfBridge.savePdfToIdb(book.id, buffer);
     }
 
-    const doc = await pdfjs.getDocument({ data: buffer }).promise;
+    updateProgressUi('Otwieranie książki...');
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
     const previousDoc = window.BookPageFlip3D.getPdfDoc();
     if (previousDoc && previousDoc !== doc) await previousDoc.destroy().catch(() => {});
     window.BookPageFlip3D.setPdfDoc(doc);
@@ -113,10 +143,22 @@
   }
 
   async function refreshBooksList(selectId = null) {
-    const res = await fetch('/api/books');
-    if (!res.ok) return;
-    const data = await res.json();
-    _books = data.books || [];
+    const localList = getLocalBooks();
+    let serverList = [];
+    try {
+      const res = await fetch('/api/books');
+      if (res.ok) {
+        const data = await res.json();
+        serverList = data.books || [];
+      }
+    } catch (_) {}
+
+    const merged = new Map();
+    [...serverList, ...localList].forEach((b) => {
+      if (b && b.id && !merged.has(b.id)) merged.set(b.id, b);
+    });
+    _books = Array.from(merged.values());
+
     const sel = document.getElementById('br-book-select');
     if (sel) {
       sel.innerHTML = '<option value="">Wybierz książkę PDF...</option>' +
@@ -129,16 +171,37 @@
     const file = e.target.files?.[0];
     if (!file) return;
     try {
+      updateProgressUi('Wczytywanie pliku PDF...');
       const buffer = await file.arrayBuffer();
-      const form = new FormData();
-      form.append('file', file);
-      const response = await fetch('/api/books/upload', { method: 'POST', body: form });
-      const data = await response.json().catch(() => ({}));
-      const book = data.book || { id: `local_${Date.now()}`, title: file.name, current_page: 1 };
+      const stableId = `book_${file.name.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40)}_${file.size}`;
+      let book = { id: stableId, title: file.name, current_page: 1, total_pages: 0 };
+
+      // Zapisz natychmiast w przeglądarce (działa nawet dla plików > 4.5 MB na Vercel)
       await window.BookPdfBridge.savePdfToIdb(book.id, buffer);
+      saveLocalBookMeta(book);
+
+      // Otwórz od razu bez czekania na upload przez sieć
       await openBook(book, buffer);
       await refreshBooksList(book.id);
+
+      // Jeśli plik < 3.8 MB, zsynchronizuj też plik z backendem w tle
+      if (file.size < 3.8 * 1024 * 1024) {
+        const form = new FormData();
+        form.append('file', file);
+        fetch('/api/books/upload', { method: 'POST', body: form })
+          .then((r) => (r.ok ? r.json() : null))
+          .then(async (data) => {
+            if (data?.book?.id && data.book.id !== book.id) {
+              await window.BookPdfBridge.savePdfToIdb(data.book.id, buffer);
+              saveLocalBookMeta(data.book);
+              _activeBook = data.book;
+              await refreshBooksList(data.book.id);
+            }
+          })
+          .catch(() => {});
+      }
     } catch (err) {
+      updateProgressUi('Strona 0 / 0 · 0%');
       alert(err.message || 'Nie udało się otworzyć pliku PDF.');
     } finally {
       e.target.value = '';
