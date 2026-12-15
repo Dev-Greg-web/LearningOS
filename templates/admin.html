@@ -11,22 +11,29 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/css/admin.css" />
 </head>
-<body class="admin-body min-h-screen text-gray-100 antialiased">
-  <header class="sticky top-0 z-30 border-b border-white/10 bg-[#07080d]/85 backdrop-blur-xl">
+<body class="admin-body relative min-h-screen text-gray-100 antialiased overflow-x-hidden">
+  <!-- Ambient Mesh Glow Orbs -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+    <div class="orb orb-purple"></div>
+    <div class="orb orb-amber"></div>
+    <div class="orb orb-emerald"></div>
+  </div>
+
+  <header class="sticky top-0 z-30 border-b border-white/10 bg-[#07080d]/80 backdrop-blur-2xl">
     <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
-      <div class="flex items-center gap-3">
-        <a href="/" class="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-200 hover:bg-white/10 transition">
+      <div class="flex items-center gap-3.5">
+        <a href="/" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-200 hover:bg-white/10 transition">
           <i data-lucide="arrow-left" class="h-3.5 w-3.5"></i>
           <span>Powrót do Learning OS</span>
         </a>
-        <div class="hidden sm:flex items-center gap-2 pl-2 border-l border-white/10">
-          <span class="super-admin-badge rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wider">SUPER ADMIN</span>
-          <h1 class="text-sm font-bold text-white">Centrum Dowodzenia</h1>
+        <div class="hidden sm:flex items-center gap-2.5 pl-3 border-l border-white/10">
+          <span class="super-admin-badge rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wider">✦ SUPER ADMIN</span>
+          <h1 class="brand-gradient-text font-['Plus_Jakarta_Sans'] text-base font-extrabold tracking-tight">Super Admin — Centrum Dowodzenia</h1>
         </div>
       </div>
       <div class="flex items-center gap-3">
-        <span class="text-xs text-gray-400">Zalogowano: <strong class="text-amber-300">{{ admin_user.username }}</strong></span>
-        <button id="admin-logout-btn" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/20 transition">
+        <span class="hidden md:inline text-xs text-gray-400">Zalogowano: <strong class="text-amber-300">{{ admin_user.username }}</strong></span>
+        <button id="admin-logout-btn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/20 transition">
           <i data-lucide="log-out" class="h-3.5 w-3.5"></i>
           <span>Wyloguj się</span>
         </button>
@@ -34,28 +41,40 @@
     </div>
   </header>
 
-  <main class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-    <!-- KPI Bar -->
+  <main class="relative z-10 mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+    <!-- 4 KPI Cards -->
     <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="glass-card kpi-card rounded-2xl p-4">
-        <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">Konta w systemie</p>
+      <div class="glass-card kpi-card kpi-amber rounded-2xl p-4">
+        <div class="flex items-start justify-between">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Konta w systemie</p>
+          <span class="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-500/15 text-amber-300"><i data-lucide="users" class="h-4 w-4"></i></span>
+        </div>
         <p id="kpi-users" class="mt-2 text-2xl font-extrabold text-white">—</p>
-        <p id="kpi-users-sub" class="mt-1 text-xs text-amber-300/80">Ładowanie...</p>
+        <p id="kpi-users-sub" class="mt-1 text-xs text-amber-300/85">Ładowanie...</p>
       </div>
-      <div class="glass-card kpi-card rounded-2xl p-4">
-        <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">Zasoby edukacyjne</p>
+      <div class="glass-card kpi-card kpi-purple rounded-2xl p-4">
+        <div class="flex items-start justify-between">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Zasoby edukacyjne</p>
+          <span class="flex h-8 w-8 items-center justify-center rounded-xl border border-purple-400/30 bg-purple-500/15 text-purple-300"><i data-lucide="layers" class="h-4 w-4"></i></span>
+        </div>
         <p id="kpi-resources" class="mt-2 text-2xl font-extrabold text-white">—</p>
-        <p id="kpi-resources-sub" class="mt-1 text-xs text-purple-300/80">Fiszki + Desk Dash</p>
+        <p id="kpi-resources-sub" class="mt-1 text-xs text-purple-300/85">Fiszki + Desk Dash</p>
       </div>
-      <div class="glass-card kpi-card rounded-2xl p-4">
-        <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">Silnik bazy danych</p>
+      <div class="glass-card kpi-card kpi-emerald rounded-2xl p-4">
+        <div class="flex items-start justify-between">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Silnik bazy danych</p>
+          <span class="flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-500/15 text-emerald-300"><i data-lucide="database" class="h-4 w-4"></i></span>
+        </div>
         <p id="kpi-db" class="mt-2 text-lg font-bold text-emerald-300">—</p>
         <p class="mt-1 text-xs text-gray-400">Trwałość i synchronizacja</p>
       </div>
-      <div class="glass-card kpi-card rounded-2xl p-4">
-        <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">Ostatnia aktywność</p>
-        <p id="kpi-last-login" class="mt-2 text-sm font-bold text-white truncate">—</p>
-        <p id="kpi-last-login-time" class="mt-1 text-xs text-gray-400">—</p>
+      <div class="glass-card kpi-card kpi-sky rounded-2xl p-4">
+        <div class="flex items-start justify-between">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Ostatnia aktywność</p>
+          <span class="flex h-8 w-8 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/15 text-sky-300"><i data-lucide="activity" class="h-4 w-4"></i></span>
+        </div>
+        <p id="kpi-last-login" class="mt-2 text-base font-bold text-white truncate">—</p>
+        <p id="kpi-last-login-time" class="mt-1 text-xs text-pink-300/80">—</p>
       </div>
     </section>
 
@@ -63,6 +82,7 @@
     <section class="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <!-- Kreator nowego konta -->
       <div class="glass-card rounded-2xl p-5 lg:col-span-5">
+        <div class="card-top-glow" aria-hidden="true"></div>
         <div class="mb-4 flex items-center justify-between">
           <h2 class="text-base font-bold text-white flex items-center gap-2">
             <i data-lucide="user-plus" class="h-4 w-4 text-amber-400"></i>
@@ -71,59 +91,64 @@
         </div>
         <form id="create-user-form" class="space-y-4">
           <div>
-            <label class="block text-xs font-medium text-gray-300 mb-1">Nick (login)</label>
-            <input id="new-username" type="text" required placeholder="np. anna_k" class="w-full rounded-xl border border-white/10 bg-[#0b0e16] px-3.5 py-2 text-sm text-white focus:border-amber-400 focus:outline-none" />
+            <label class="block text-xs font-medium text-gray-300 mb-1.5">Nick (login)</label>
+            <input id="new-username" type="text" required placeholder="np. anna_k" class="w-full rounded-xl border border-white/10 bg-[#090c14] px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none" />
           </div>
           <div>
-            <div class="flex items-center justify-between mb-1">
+            <div class="flex items-center justify-between mb-1.5">
               <label class="text-xs font-medium text-gray-300">Hasło</label>
-              <button type="button" id="gen-password-btn" class="text-[11px] font-medium text-amber-300 hover:text-amber-200">⚡ Generuj silne hasło</button>
+              <button type="button" id="gen-password-btn" class="text-[11px] font-semibold text-amber-300 hover:text-amber-200">⚡ Generuj silne hasło</button>
             </div>
             <div class="relative">
-              <input id="new-password" type="password" required placeholder="Min. 4 znaki" class="w-full rounded-xl border border-white/10 bg-[#0b0e16] px-3.5 py-2 pr-10 text-sm text-white focus:border-amber-400 focus:outline-none" />
+              <input id="new-password" type="password" required placeholder="Min. 4 znaki" class="w-full rounded-xl border border-white/10 bg-[#090c14] px-3.5 py-2.5 pr-10 text-sm text-white focus:border-amber-400 focus:outline-none" />
               <button type="button" id="toggle-new-pw" class="absolute inset-y-0 right-3 flex items-center text-gray-400 hover:text-white">
                 <i data-lucide="eye" class="h-4 w-4"></i>
               </button>
             </div>
           </div>
           <div>
-            <label class="block text-xs font-medium text-gray-300 mb-1">Rola</label>
-            <select id="new-role" class="w-full rounded-xl border border-white/10 bg-[#0b0e16] px-3.5 py-2 text-sm text-white focus:border-amber-400 focus:outline-none">
-              <option value="user">Użytkownik</option>
-              <option value="admin">Administrator</option>
-            </select>
+            <label class="block text-xs font-medium text-gray-300 mb-1.5">Rola konta</label>
+            <input id="new-role" type="hidden" value="user" />
+            <div class="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-[#090c14] p-1">
+              <button type="button" data-role-seg="user" class="role-seg-btn active rounded-lg py-2 text-xs font-semibold">👤 Użytkownik</button>
+              <button type="button" data-role-seg="admin" class="role-seg-btn rounded-lg py-2 text-xs font-semibold">👑 Administrator</button>
+            </div>
           </div>
           <div>
             <div class="flex items-center justify-between mb-2">
               <span class="text-xs font-medium text-gray-300">Dostęp do modułów</span>
-              <div class="flex gap-2">
-                <button type="button" id="preset-all-btn" class="text-[11px] text-amber-300 hover:underline">Wszystkie</button>
-                <button type="button" id="preset-learn-btn" class="text-[11px] text-purple-300 hover:underline">Tylko nauka</button>
+              <div class="flex gap-2.5">
+                <button type="button" id="preset-all-btn" class="text-[11px] font-medium text-amber-300 hover:underline">Wszystkie</button>
+                <button type="button" id="preset-learn-btn" class="text-[11px] font-medium text-purple-300 hover:underline">Tylko nauka</button>
               </div>
             </div>
-            <div id="create-modules-grid" class="grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
+            <div id="create-modules-grid" class="space-y-2"></div>
           </div>
           <p id="create-user-msg" class="hidden text-xs"></p>
-          <button type="submit" class="w-full rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-bold text-gray-950 hover:opacity-95 transition">Utwórz konto</button>
+          <button type="submit" class="btn-shimmer w-full rounded-xl px-4 py-3 text-sm font-bold text-white transition">Utwórz konto</button>
         </form>
       </div>
 
       <!-- Zarządzanie kontami -->
       <div class="glass-card rounded-2xl p-5 lg:col-span-7 flex flex-col">
+        <div class="card-top-glow" aria-hidden="true"></div>
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 class="text-base font-bold text-white flex items-center gap-2">
             <i data-lucide="users" class="h-4 w-4 text-purple-400"></i>
             <span>Zarządzanie kontami</span>
           </h2>
-          <input id="users-search" type="search" placeholder="Szukaj po nicku..." class="rounded-xl border border-white/10 bg-[#0b0e16] px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none" />
+          <div class="relative">
+            <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400"></i>
+            <input id="users-search" type="search" placeholder="Szukaj po nicku..." class="rounded-xl border border-white/10 bg-[#090c14] pl-8 pr-3 py-1.5 text-xs text-white focus:border-amber-400 focus:shadow-[0_0_12px_rgba(245,158,11,0.25)] focus:outline-none" />
+          </div>
         </div>
         <div class="mb-4 flex flex-wrap gap-2">
-          <button type="button" data-filter="all" class="filter-pill active rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-gray-300">Wszyscy</button>
-          <button type="button" data-filter="active" class="filter-pill rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-gray-300">Aktywni</button>
-          <button type="button" data-filter="blocked" class="filter-pill rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-gray-300">Zablokowani</button>
-          <button type="button" data-filter="admin" class="filter-pill rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-gray-300">Admini</button>
+          <button type="button" data-filter="all" class="filter-pill active rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-gray-300 transition">Wszyscy</button>
+          <button type="button" data-filter="active" class="filter-pill rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-gray-300 transition">Aktywni</button>
+          <button type="button" data-filter="blocked" class="filter-pill rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-gray-300 transition">Zablokowani</button>
+          <button type="button" data-filter="admin" class="filter-pill rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-gray-300 transition">Admini</button>
         </div>
-        <div id="users-list" class="space-y-3 overflow-y-auto max-h-[560px] pr-1"></div>
+        <div id="users-list" class="space-y-3 overflow-y-auto max-h-[600px] pr-1"></div>
       </div>
     </section>
 
@@ -134,15 +159,16 @@
           <i data-lucide="shield-alert" class="h-4 w-4 text-emerald-400"></i>
           <span>Dziennik bezpieczeństwa i logowań</span>
         </h2>
-        <button id="refresh-logs-btn" type="button" class="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-200 hover:bg-white/10">Odśwież</button>
+        <button id="refresh-logs-btn" type="button" class="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-200 hover:bg-white/10 transition">Odśwież</button>
       </div>
       <div id="audit-logs-list" class="space-y-2 max-h-72 overflow-y-auto pr-1 text-xs"></div>
     </section>
   </main>
 
   <!-- Modal Edycji / Resetu / Usuwania -->
-  <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+  <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-md">
     <div class="glass-card w-full max-w-md rounded-2xl p-5">
+      <div class="card-top-glow" aria-hidden="true"></div>
       <div class="mb-4 flex items-center justify-between">
         <h3 id="modal-title" class="text-sm font-bold text-white">Akcja</h3>
         <button id="modal-close" type="button" class="text-gray-400 hover:text-white"><i data-lucide="x" class="h-4 w-4"></i></button>
