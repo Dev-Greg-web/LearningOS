@@ -123,13 +123,28 @@
     if (!pdfjs) throw new Error('Nie udało się załadować biblioteki PDF.js z internetu.');
 
     let buffer = preloadedBuffer || (await window.BookPdfBridge.getPdfFromIdb(book.id));
+    if (!buffer && (book.filename || book.title)) {
+      buffer = await window.BookPdfBridge.getPdfFromIdb(`name:${book.filename || book.title}`);
+      if (buffer) await window.BookPdfBridge.savePdfToIdb(book.id, buffer);
+    }
     if (!buffer) {
+      const showMissing = () => {
+        document.getElementById('br-book-viewport')?.classList.add('hidden');
+        const empty = document.getElementById('br-empty-state');
+        if (empty) {
+          empty.classList.remove('hidden');
+          const p = empty.querySelector('p');
+          if (p) p.textContent = `Plik PDF «${book.title}» jest zapisany lokalnie na innym urządzeniu — wskaż go z dysku, aby otworzyć z Twoimi wpisami.`;
+        }
+      };
       if (book.has_server_file === false) {
-        throw new Error('Plik PDF tej książki jest zapisany lokalnie na innym urządzeniu — wskaż plik PDF z dysku, aby kontynuować z zachowanymi notatkami i wpisami.');
+        showMissing();
+        return;
       }
       const res = await fetch(`/api/books/${encodeURIComponent(book.id)}/file`);
       if (!res.ok) {
-        throw new Error('Plik PDF tej książki jest zapisany lokalnie na innym urządzeniu — wskaż plik PDF z dysku, aby kontynuować z zachowanymi notatkami i wpisami.');
+        showMissing();
+        return;
       }
       buffer = await res.arrayBuffer();
       await window.BookPdfBridge.savePdfToIdb(book.id, buffer);
@@ -200,6 +215,7 @@
 
       // Zapisz natychmiast w przeglądarce (działa nawet dla plików > 4.5 MB na Vercel)
       await window.BookPdfBridge.savePdfToIdb(book.id, buffer);
+      await window.BookPdfBridge.savePdfToIdb(`name:${file.name}`, buffer);
       saveLocalBookMeta(book);
 
       // Otwórz od razu bez czekania na upload przez sieć
@@ -248,6 +264,24 @@
       document.getElementById('br-book-select')?.addEventListener('change', (e) => {
         const b = _books.find((x) => x.id === e.target.value);
         if (b) openBook(b).catch((err) => alert(err.message));
+      });
+      document.getElementById('br-rename-book-btn')?.addEventListener('click', async () => {
+        const sel = document.getElementById('br-book-select');
+        const id = sel?.value || _activeBook?.id;
+        const cur = _books.find((x) => x.id === id);
+        if (!id || !cur) return;
+        const nextTitle = prompt('Nowa nazwa książki:', cur.title || '');
+        if (!nextTitle || !nextTitle.trim()) return;
+        const res = await fetch(`/api/books/${encodeURIComponent(id)}/rename`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: nextTitle.trim() }),
+        }).catch(() => null);
+        if (res && res.ok) {
+          cur.title = nextTitle.trim();
+          saveLocalBookMeta(cur);
+          await refreshBooksList(id);
+        }
       });
       document.getElementById('br-delete-book-btn')?.addEventListener('click', async () => {
         const sel = document.getElementById('br-book-select');

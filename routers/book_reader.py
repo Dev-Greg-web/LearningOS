@@ -71,8 +71,13 @@ class BookRegisterPayload(BaseModel):
 class BookLocalRegisterPayload(BaseModel):
     book_id: str
     title: str
+    filename: str | None = None
     total_pages: int = 0
     file_size: int = 0
+
+
+class BookRenamePayload(BaseModel):
+    title: str
 
 
 class BookNotePayload(BaseModel):
@@ -178,6 +183,19 @@ async def register_local_pdf(request: Request, payload: BookLocalRegisterPayload
     return {"book": _public_book(book)}
 
 
+@router.patch("/{book_id}/rename")
+async def rename_book_endpoint(book_id: str, payload: BookRenamePayload, request: Request) -> dict:
+    user_id = int(_reader_user(request)["id"])
+    new_title = payload.title.strip()
+    if not new_title:
+        raise HTTPException(status_code=400, detail="Nazwa książki nie może być pusta")
+    existing = _REPO.get_book(book_id, user_id=user_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Nie znaleziono książki")
+    updated = _REPO.upsert_book({**existing, "title": new_title}, user_id=user_id)
+    return {"book": _public_book(updated)}
+
+
 @router.delete("/{book_id}")
 async def delete_book_endpoint(book_id: str, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
@@ -220,6 +238,19 @@ async def update_book_bookmark(book_id: str, payload: BookBookmarkPayload, reque
         bookmark_page=payload.bookmark_page,
         user_id=user_id,
     )
+    return {"book": _public_book(updated)}
+
+
+@router.patch("/{book_id}/rename")
+async def rename_book_endpoint(book_id: str, payload: BookRenamePayload, request: Request) -> dict:
+    user_id = int(_reader_user(request)["id"])
+    new_title = payload.title.strip()
+    if not new_title:
+        raise HTTPException(status_code=400, detail="Nazwa książki nie może być pusta")
+    existing = _REPO.get_book(book_id, user_id=user_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Nie znaleziono książki")
+    updated = _REPO.upsert_book({**existing, "title": new_title}, user_id=user_id)
     return {"book": _public_book(updated)}
 
 
