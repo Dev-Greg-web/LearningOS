@@ -48,18 +48,54 @@ window.loadHealth = loadHealth;
 
     SoundFX.syncControls();
     refreshIcons();
-    fetch('/api/system/status', { signal: AbortSignal.timeout(2500) })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((st) => {
-        if (!st) return;
+
+    function applyUserPermissionsUI(user) {
+      if (!user || typeof user !== 'object') return;
+      window.LEARNING_OS_USER = user;
+      const adminBtn = document.getElementById('sidebar-admin-btn');
+      if (adminBtn) adminBtn.classList.toggle('hidden', user.role !== 'admin');
+    }
+
+    try {
+      const cachedUser = sessionStorage.getItem('los_user_cache');
+      if (cachedUser) applyUserPermissionsUI(JSON.parse(cachedUser));
+    } catch (_) {}
+
+    async function initAuthAndPermissions() {
+      try {
+        const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+        if (!res.ok) return null;
+        const user = await res.json();
+        applyUserPermissionsUI(user);
+        try { sessionStorage.setItem('los_user_cache', JSON.stringify(user)); } catch (_) {}
+        return user;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function loadSystemStatus() {
+      try {
+        const res = await fetch('/api/system/status', { signal: AbortSignal.timeout(2500) });
+        if (!res.ok) return null;
+        const st = await res.json();
         window.__LEARNING_OS_STATUS = st;
         if (st.is_vercel) {
           document.querySelectorAll('[data-system-status]').forEach((el) => {
             el.textContent = st.status_label || 'Offline (Cloud)';
           });
+          document.getElementById('sidebar-open-chrome-btn')?.classList.add('hidden');
+          document.getElementById('sidebar-reset-bot-btn')?.classList.add('hidden');
         }
-      })
-      .catch(() => {});
-    if (typeof window.loadHealth === 'function') {
-      window.loadHealth().catch(() => {});
+        return st;
+      } catch (_) {
+        return null;
+      }
     }
+
+    Promise.allSettled([
+      initAuthAndPermissions(),
+      typeof window.loadHealth === 'function' ? window.loadHealth() : Promise.resolve(),
+      typeof window.loadGoogleOAuthStatus === 'function' ? window.loadGoogleOAuthStatus() : Promise.resolve(),
+      loadSystemStatus(),
+    ]);

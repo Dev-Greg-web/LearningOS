@@ -1,4 +1,8 @@
     :root { color-scheme: dark; }
+    html, body {
+      overflow-x: hidden;
+      max-width: 100vw;
+    }
     * {
       scrollbar-width: thin;
       scrollbar-color: rgba(156, 163, 175, 0.25) transparent;

@@ -189,9 +189,9 @@
         }
       } catch (_) {}
     };
-    refreshGoogleStatus();
+    window.loadGoogleOAuthStatus = refreshGoogleStatus;
 
-    document.getElementById('sidebar-open-chrome-btn')?.addEventListener('click', async () => {
+    document.getElementById('sidebar-google-oauth-btn')?.addEventListener('click', async () => {
       const hint = document.getElementById('sidebar-chrome-hint');
       if (hint) {
         hint.classList.remove('hidden');
@@ -204,9 +204,22 @@
           window.location.href = data.auth_url;
           return;
         }
-        const fallback = await fetch('/api/open-google-login', { method: 'POST' });
-        const fbData = await fallback.json().catch(() => ({}));
-        if (hint) hint.textContent = fbData.message || data.detail || 'Brak konfiguracji Google OAuth.';
+        if (hint) hint.textContent = data.detail || 'Brak konfiguracji Google OAuth.';
+      } catch (err) {
+        if (hint) hint.textContent = `Błąd: ${err.message}`;
+      }
+    });
+
+    document.getElementById('sidebar-open-chrome-btn')?.addEventListener('click', async () => {
+      const hint = document.getElementById('sidebar-chrome-hint');
+      if (hint) {
+        hint.classList.remove('hidden');
+        hint.textContent = 'Uruchamianie lokalnego bota Edge...';
+      }
+      try {
+        const res = await fetch('/api/open-google-login', { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (hint) hint.textContent = data.message || data.detail || 'Otwarto okno bota Edge.';
       } catch (err) {
         if (hint) hint.textContent = `Błąd: ${err.message}`;
       }

@@ -88,8 +88,8 @@ async def _security_headers_middleware(request, call_next):
     else:
         response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    if request.url.path.startswith("/static/"):
-        response.headers.setdefault("Cache-Control", "public, max-age=3600")
+    if request.url.path.startswith("/static/") or request.url.path.startswith("/fonts/"):
+        response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     if request.url.path in ("/static/sw.js", "/sw.js"):
         response.headers["Service-Worker-Allowed"] = "/"
     return response
