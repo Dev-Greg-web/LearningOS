@@ -20,11 +20,14 @@
     const OS_SOON_MODULES = {};
 
     async function switchOsModule(moduleId) {
-      const currentUser = window.LEARNING_OS_USER;
-      const hasBookAccess = currentUser
-        ? (currentUser.role === 'admin' || (currentUser.permissions || []).includes('book_reader'))
-        : Boolean(document.querySelector('[data-os-module="book-reader"]'));
+      const currentUser = window.LEARNING_OS_USER || {};
+      const sidebarBookBtn = document.querySelector('[data-os-module="book-reader"]');
+      const hasBookAccess =
+        currentUser.role === 'admin' ||
+        (Array.isArray(currentUser.permissions) && currentUser.permissions.includes('book_reader')) ||
+        Boolean(sidebarBookBtn);
       if (moduleId === 'book-reader' && !hasBookAccess) moduleId = 'home';
+
       const validDirect = ['home', 'video-factory', 'fiszki', 'desk-dash', 'canva-bulk', 'notebook-manager', 'book-reader'];
       const targetId =
         validDirect.includes(moduleId) || OS_SOON_MODULES[moduleId]
@@ -204,4 +207,4 @@
       } catch (err) {
         if (hint) hint.textContent = `Błąd: ${err.message}`;
       }
-    }); 
+    });

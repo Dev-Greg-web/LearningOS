@@ -75,12 +75,12 @@
     </main>
   </div>
 
-  {% set viewer = current_user|default({'role': 'guest', 'permissions': []}) %}
+  {% set viewer = current_user if current_user else {'role': 'guest', 'permissions': []} %}
   <script>
-    window.LEARNING_OS_USER = {{ {'role': viewer.role, 'permissions': viewer.permissions}|tojson }};
-  </script>
-  <script>
-    window.LEARNING_OS_USER = {{ current_user | tojson if current_user else 'null' }};
+    window.LEARNING_OS_USER = {
+      role: {{ (viewer.role or 'guest') | tojson }},
+      permissions: {{ (viewer.permissions or []) | tojson }}
+    };
   </script>
   <script defer src="/static/js/core/state.js"></script>
   <script defer src="/static/js/core/sound_fx.js"></script>

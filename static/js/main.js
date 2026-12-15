@@ -1,3 +1,11 @@
+var loadHealth = window.loadHealth || async function loadHealthFallback() {
+  if (typeof window.__safeLoadHealth === 'function') {
+    return window.__safeLoadHealth();
+  }
+  return null;
+};
+window.loadHealth = loadHealth;
+    
     document.getElementById('nm-node-to-quiz-btn')?.addEventListener('click', () => runNmBranchStudy('quiz'));
 
     // Obsługa powrotu z Canva OAuth (?canva=connected / ?canva_error=...)
