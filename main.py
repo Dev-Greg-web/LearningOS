@@ -84,7 +84,10 @@ app = FastAPI(title="AI Video Factory", version="2.0.0")
 async def _security_headers_middleware(request, call_next):
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "DENY")
+    if request.url.path.startswith("/desk-dash-app"):
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    else:
+        response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     if request.url.path.startswith("/static/"):
         response.headers.setdefault("Cache-Control", "public, max-age=3600")

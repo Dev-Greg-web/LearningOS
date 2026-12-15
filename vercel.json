@@ -2,13 +2,22 @@
   "regions": ["fra1"],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index.py" },
-    { "source": "/admin", "destination": "/api/index.py" },
     { "source": "/desk-dash-app/(.*)", "destination": "/api/index.py" },
+    { "source": "/admin", "destination": "/api/index.py" },
     { "source": "/static/(.*)", "destination": "/static/$1" },
     { "source": "/login", "destination": "/public/login.html" },
-    { "source": "/(.*)", "destination": "/public/index.html" }
+    { "source": "/", "destination": "/public/index.html" }
   ],
   "headers": [
+    {
+      "source": "/desk-dash-app/(.*)",
+      "headers": [
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        }
+      ]
+    },
     {
       "source": "/static/(.*)",
       "headers": [

@@ -146,6 +146,9 @@ async def api_health() -> dict[str, Any]:
 @router.post("/api/open-chrome-profile")
 async def api_open_google_login() -> dict[str, Any]:
     """Otwiera widoczne okno Edge/Chrome na profilu bota przez `subprocess.Popen`."""
+    from config_loader import IS_VERCEL
+    if IS_VERCEL:
+        return {"ok": False, "message": "Okno przeglądarki bota można uruchomić tylko lokalnie na PC (python main.py)."}
 
     deps.update_runtime_config(load_config(deps.resolve_dep("BASE_DIR") / "config.json"))
     bot = GeminiWebBot(deps.resolve_dep("CONFIG"))
@@ -158,6 +161,9 @@ async def api_open_google_login() -> dict[str, Any]:
 @router.post("/api/reset-bot")
 async def api_reset_bot() -> dict[str, Any]:
     """Awaryjnie zamyka wiszące procesy bota i zwalnia blokadę kolejki."""
+    from config_loader import IS_VERCEL
+    if IS_VERCEL:
+        return {"ok": False, "message": "Reset procesów bota jest dostępny tylko lokalnie na PC (python main.py)."}
     cancelled = deps.resolve_dep("PIPELINE").cancel_all_running_jobs()
     result = await reset_bot_state()
     result["cancelled_jobs"] = cancelled

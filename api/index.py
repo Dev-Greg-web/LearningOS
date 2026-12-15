@@ -13,6 +13,10 @@ Klucze używane z `config.json`:
     Przekazywane przez `main.py`.
 """
 
+import os
+
+os.environ.setdefault("VERCEL", "1")
+
 from main import app
 
 __all__ = ["app"]
