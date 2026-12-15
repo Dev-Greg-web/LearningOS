@@ -3,20 +3,18 @@
   let _bookId = null;
   let _annotations = [];
   let _tool = 'browse';
-  let _color = '#38bdf8';
-  let _fontSize = 16;
+  let _color = '#0284c7';
+  let _fontSize = 15;
   let _saveTimer = null;
-  let _dragState = null;
+  let _dragBox = null;
+  let _moveItem = null;
   let _focusId = null;
 
-  function cacheKey(id) {
-    return `br_ann_${id}`;
-  }
-
-  function saveLocal() {
+  const cacheKey = (id) => `br_ann_${id}`;
+  const saveLocal = () => {
     if (!_bookId) return;
     try { localStorage.setItem(cacheKey(_bookId), JSON.stringify(_annotations)); } catch (_) {}
-  }
+  };
 
   function scheduleSync() {
     saveLocal();
@@ -28,16 +26,12 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ annotations: _annotations }),
       }).catch(() => {});
-    }, 600);
+    }, 500);
   }
 
   async function loadForBook(bookId) {
     _bookId = bookId;
-    try {
-      _annotations = JSON.parse(localStorage.getItem(cacheKey(bookId)) || '[]');
-    } catch (_) {
-      _annotations = [];
-    }
+    try { _annotations = JSON.parse(localStorage.getItem(cacheKey(bookId)) || '[]'); } catch (_) { _annotations = []; }
     try {
       const res = await fetch(`/api/books/${encodeURIComponent(bookId)}/annotations`);
       if (res.ok) {
@@ -50,44 +44,71 @@
     } catch (_) {}
   }
 
+  function startMovingItem(e, overlay, item, el) {
+    e.stopPropagation();
+    const rect = overlay.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    _moveItem = {
+      overlay,
+      item,
+      el,
+      rect,
+      offsetX: ((e.clientX - rect.left) / rect.width) * 100 - item.x,
+      offsetY: ((e.clientY - rect.top) / rect.height) * 100 - item.y,
+    };
+  }
+
   function renderOverlay(overlayEl, pageNum) {
     if (!overlayEl) return;
     overlayEl.innerHTML = '';
     overlayEl.dataset.page = String(pageNum || 0);
-    const interactive = _tool !== 'browse' && pageNum > 0;
-    overlayEl.style.pointerEvents = interactive ? 'auto' : 'none';
-    overlayEl.style.cursor = _tool === 'text' ? 'text' : (interactive ? 'crosshair' : 'default');
+    const active = _tool !== 'browse' && pageNum > 0;
+    overlayEl.style.pointerEvents = active ? 'auto' : 'none';
+    overlayEl.style.cursor = _tool === 'text' ? 'text' : (active ? 'crosshair' : 'default');
     if (!pageNum) return;
 
     _annotations.filter((a) => a.page === pageNum).forEach((item) => {
       const el = document.createElement('div');
-      el.style.position = 'absolute';
-      el.style.left = `${item.x}%`;
-      el.style.top = `${item.y}%`;
-      el.style.pointerEvents = 'auto';
-      el.style.zIndex = '35';
+      el.style.cssText = `position:absolute;left:${item.x}%;top:${item.y}%;pointer-events:auto;z-index:35;`;
 
       if (item.type === 'text') {
-        el.className = 'group flex items-center gap-0.5 rounded px-1.5 py-0.5 bg-white/95 shadow border border-slate-300';
+        el.className = 'group inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 bg-white/95 shadow-sm border border-sky-400/50 hover:border-amber-400';
+        const grip = document.createElement('span');
+        grip.textContent = '⋮⋮';
+        grip.title = 'Przeciągnij, aby przesunąć';
+        grip.className = 'cursor-grab text-[11px] font-bold text-slate-400 hover:text-slate-700 select-none px-0.5';
+        grip.onpointerdown = (e) => startMovingItem(e, overlayEl, item, el);
+
         const input = document.createElement('input');
         input.type = 'text';
         input.value = item.text || '';
-        input.placeholder = 'Wpisz...';
-        input.className = 'bg-transparent outline-none font-bold min-w-[70px]';
+        input.placeholder = 'Wpisz odpowiedź...';
+        input.className = 'bg-transparent outline-none font-bold min-w-[65px]';
         input.style.color = item.color || '#0284c7';
-        input.style.fontSize = `${item.fontSize || 16}px`;
+        input.style.fontSize = `${item.fontSize || 15}px`;
         input.style.width = `${Math.max(7, (item.text || '').length + 2)}ch`;
         input.onpointerdown = (e) => e.stopPropagation();
         input.oninput = () => {
           item.text = input.value;
           input.style.width = `${Math.max(7, input.value.length + 2)}ch`;
         };
-        input.onblur = () => { item.text = input.value; scheduleSync(); };
-        input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); };
+        input.onblur = () => {
+          item.text = input.value.trim();
+          if (!item.text) {
+            _annotations = _annotations.filter((x) => x.id !== item.id);
+            renderOverlay(overlayEl, pageNum);
+          }
+          scheduleSync();
+        };
+        input.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === 'Escape') input.blur();
+        };
+
         const del = document.createElement('button');
         del.type = 'button';
         del.textContent = '×';
-        del.className = 'text-xs font-bold text-rose-600 px-1 hover:bg-rose-100 rounded';
+        del.title = 'Usuń wpis';
+        del.className = 'text-xs font-bold text-rose-500 opacity-70 hover:opacity-100 px-1 rounded hover:bg-rose-50';
         del.onpointerdown = (e) => e.stopPropagation();
         del.onclick = (e) => {
           e.stopPropagation();
@@ -95,22 +116,27 @@
           scheduleSync();
           renderOverlay(overlayEl, pageNum);
         };
-        el.append(input, del);
+
+        el.append(grip, input, del);
         if (_focusId === item.id) {
           _focusId = null;
-          setTimeout(() => input.focus(), 15);
+          setTimeout(() => input.focus(), 10);
         }
-      } else if (item.type === 'highlight' || item.type === 'mask') {
+      } else {
         el.style.width = `${item.w}%`;
         el.style.height = `${item.h}%`;
         if (item.type === 'highlight') {
           el.style.backgroundColor = item.color || '#facc15';
-          el.style.opacity = '0.38';
+          el.style.opacity = '0.35';
           el.style.borderRadius = '4px';
-          el.title = 'Kliknij dwukrotnie, aby usunąć zakreślenie';
+          el.style.cursor = 'grab';
+          el.title = 'Przeciągnij, aby przesunąć · Kliknij dwukrotnie, aby usunąć';
+          el.onpointerdown = (e) => startMovingItem(e, overlayEl, item, el);
         } else {
-          el.className = 'flex items-center justify-center rounded border-2 border-amber-400 bg-slate-900/95 text-[11px] font-bold text-amber-200 cursor-pointer select-none shadow-md';
-          el.textContent = '👁️ Odsłoń';
+          el.className = 'flex items-center justify-center rounded-md border-2 border-amber-400 bg-slate-900/95 text-[11px] font-bold text-amber-200 cursor-pointer select-none shadow-md';
+          el.textContent = 'Odsłoń';
+          el.title = 'Kliknij, aby odsłonić/zasłonić · Kliknij dwukrotnie, aby usunąć';
+          el.onpointerdown = (e) => e.stopPropagation();
           el.onclick = (e) => {
             e.stopPropagation();
             const revealed = el.dataset.revealed === '1';
@@ -118,7 +144,6 @@
             el.style.opacity = revealed ? '1' : '0.12';
           };
         }
-        el.onpointerdown = (e) => e.stopPropagation();
         el.ondblclick = (e) => {
           e.stopPropagation();
           _annotations = _annotations.filter((x) => x.id !== item.id);
@@ -128,6 +153,20 @@
       }
       overlayEl.appendChild(el);
     });
+  }
+
+  function setTool(toolName) {
+    _tool = toolName || 'browse';
+    document.querySelectorAll('#br-workbook-toolbar .wb-tool-btn').forEach((b) => {
+      const isAct = b.dataset.wbTool === _tool;
+      b.classList.toggle('bg-amber-500/20', isAct);
+      b.classList.toggle('text-amber-200', isAct);
+      b.classList.toggle('border-amber-400/40', isAct);
+    });
+    const leftP = Number(document.getElementById('br-overlay-left')?.dataset.page || document.getElementById('br-num-left')?.textContent || 0);
+    const rightP = Number(document.getElementById('br-overlay-right')?.dataset.page || document.getElementById('br-num-right')?.textContent || 0);
+    renderOverlay(document.getElementById('br-overlay-left'), leftP);
+    renderOverlay(document.getElementById('br-overlay-right'), rightP);
   }
 
   function renderSpreadOverlays(leftPage, rightPage) {
@@ -145,8 +184,8 @@
       if (_tool === 'browse') return;
       const rect = overlay.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const x = Math.max(0, Math.min(96, ((e.clientX - rect.left) / rect.width) * 100));
-      const y = Math.max(0, Math.min(96, ((e.clientY - rect.top) / rect.height) * 100));
+      const x = Math.max(0, Math.min(95, ((e.clientX - rect.left) / rect.width) * 100));
+      const y = Math.max(0, Math.min(95, ((e.clientY - rect.top) / rect.height) * 100));
       const page = Number(overlay.dataset.page || 0);
       if (!page) return;
 
@@ -155,7 +194,6 @@
         const id = `a_${Date.now()}`;
         _focusId = id;
         _annotations.push({ id, page, type: 'text', x, y, text: '', color: _color, fontSize: _fontSize });
-        scheduleSync();
         renderOverlay(overlay, page);
         return;
       }
@@ -164,56 +202,61 @@
       const previewBox = document.createElement('div');
       previewBox.style.cssText = `position:absolute;left:${x}%;top:${y}%;width:0;height:0;border:2px dashed ${_color};background:${_color}33;pointer-events:none;z-index:40;`;
       overlay.appendChild(previewBox);
-      _dragState = { overlay, canvasId, page, startX: x, startY: y, rect, previewBox };
-    });
-
-    window.addEventListener('pointermove', (e) => {
-      if (!_dragState || _dragState.overlay !== overlay) return;
-      const { rect, startX, startY, previewBox } = _dragState;
-      const curX = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-      const curY = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-      previewBox.style.left = `${Math.min(startX, curX)}%`;
-      previewBox.style.top = `${Math.min(startY, curY)}%`;
-      previewBox.style.width = `${Math.abs(curX - startX)}%`;
-      previewBox.style.height = `${Math.abs(curY - startY)}%`;
-    });
-
-    window.addEventListener('pointerup', (e) => {
-      if (!_dragState || _dragState.overlay !== overlay) return;
-      const { rect, startX, startY, page, canvasId: cid, previewBox } = _dragState;
-      previewBox.remove();
-      _dragState = null;
-      const endX = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-      const endY = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-      const x = Math.min(startX, endX);
-      const y = Math.min(startY, endY);
-      const w = Math.max(3, Math.abs(endX - startX));
-      const h = Math.max(2.5, Math.abs(endY - startY));
-
-      if (_tool === 'snip') {
-        openSnipModal(cid, x, y, w, h);
-        return;
-      }
-      _annotations.push({ id: `a_${Date.now()}`, page, type: _tool, x, y, w, h, color: _color });
-      scheduleSync();
-      renderOverlay(overlay, page);
+      _dragBox = { overlay, canvasId, page, startX: x, startY: y, rect, previewBox };
     });
   }
 
-  function openSnipModal(canvasId, x, y, w, h) {
-    const src = document.getElementById(canvasId);
-    const modal = document.getElementById('br-snip-modal');
-    const preview = document.getElementById('br-snip-preview');
-    if (src && preview && src.width > 0 && src.height > 0) {
-      const tmp = document.createElement('canvas');
-      tmp.width = Math.max(40, (w / 100) * src.width);
-      tmp.height = Math.max(40, (h / 100) * src.height);
-      tmp.getContext('2d').drawImage(src, (x / 100) * src.width, (y / 100) * src.height, tmp.width, tmp.height, 0, 0, tmp.width, tmp.height);
-      preview.src = tmp.toDataURL('image/png');
-      preview.classList.remove('hidden');
+  window.addEventListener('pointermove', (e) => {
+    if (_moveItem) {
+      const { rect, item, el, offsetX, offsetY } = _moveItem;
+      item.x = Math.max(0, Math.min(94, ((e.clientX - rect.left) / rect.width) * 100 - offsetX));
+      item.y = Math.max(0, Math.min(95, ((e.clientY - rect.top) / rect.height) * 100 - offsetY));
+      el.style.left = `${item.x}%`;
+      el.style.top = `${item.y}%`;
+      return;
     }
-    modal?.classList.remove('hidden');
-  }
+    if (!_dragBox) return;
+    const { rect, startX, startY, previewBox } = _dragBox;
+    const curX = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    const curY = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+    previewBox.style.left = `${Math.min(startX, curX)}%`;
+    previewBox.style.top = `${Math.min(startY, curY)}%`;
+    previewBox.style.width = `${Math.abs(curX - startX)}%`;
+    previewBox.style.height = `${Math.abs(curY - startY)}%`;
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (_moveItem) {
+      _moveItem = null;
+      scheduleSync();
+      return;
+    }
+    if (!_dragBox) return;
+    const { overlay, rect, startX, startY, page, canvasId, previewBox } = _dragBox;
+    previewBox.remove();
+    _dragBox = null;
+    const endX = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    const endY = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+    const x = Math.min(startX, endX), y = Math.min(startY, endY);
+    const w = Math.max(3, Math.abs(endX - startX)), h = Math.max(2.5, Math.abs(endY - startY));
+    if (_tool === 'snip') {
+      const src = document.getElementById(canvasId);
+      const preview = document.getElementById('br-snip-preview');
+      if (src && preview && src.width > 0) {
+        const tmp = document.createElement('canvas');
+        tmp.width = Math.max(40, (w / 100) * src.width);
+        tmp.height = Math.max(40, (h / 100) * src.height);
+        tmp.getContext('2d').drawImage(src, (x / 100) * src.width, (y / 100) * src.height, tmp.width, tmp.height, 0, 0, tmp.width, tmp.height);
+        preview.src = tmp.toDataURL('image/png');
+        preview.classList.remove('hidden');
+      }
+      document.getElementById('br-snip-modal')?.classList.remove('hidden');
+      return;
+    }
+    _annotations.push({ id: `a_${Date.now()}`, page, type: _tool, x, y, w, h, color: _color });
+    scheduleSync();
+    renderOverlay(overlay, page);
+  });
 
   function exportCurrentPagePng() {
     const src = document.getElementById('br-canvas-current');
@@ -225,30 +268,20 @@
     ctx.drawImage(src, 0, 0);
     const page = Number(document.getElementById('br-overlay-right')?.dataset.page || 1);
     _annotations.filter((a) => a.page === page).forEach((a) => {
-      const px = (a.x / 100) * out.width;
-      const py = (a.y / 100) * out.height;
+      const px = (a.x / 100) * out.width, py = (a.y / 100) * out.height;
       if (a.type === 'highlight') {
-        ctx.save(); ctx.globalAlpha = 0.38; ctx.fillStyle = a.color || '#facc15';
+        ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = a.color || '#facc15';
         ctx.fillRect(px, py, (a.w / 100) * out.width, (a.h / 100) * out.height); ctx.restore();
       } else if (a.type === 'text') {
         ctx.fillStyle = a.color || '#0284c7';
-        ctx.font = `bold ${(a.fontSize || 16) * 1.5}px Inter, sans-serif`;
-        ctx.fillText(a.text || '', px, py + 22);
+        ctx.font = `bold ${(a.fontSize || 15) * 1.5}px Inter, sans-serif`;
+        ctx.fillText(a.text || '', px, py + 20);
       }
     });
     const link = document.createElement('a');
     link.download = `strona-${page}.png`;
     link.href = out.toDataURL('image/png');
     link.click();
-  }
-
-  function resolvePageNum(overlayId, numElId) {
-    const ov = document.getElementById(overlayId);
-    const cur = Number(ov?.dataset.page || 0);
-    if (cur > 0) return cur;
-    const raw = document.getElementById(numElId)?.textContent || '';
-    const parsed = parseInt(raw.replace(/\D+/g, ''), 10);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
   }
 
   function initToolbar() {
@@ -259,29 +292,17 @@
     toolbar.dataset.wbToolbarBound = '1';
 
     toolbar.querySelectorAll('.wb-tool-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        _tool = btn.dataset.wbTool || 'browse';
-        toolbar.querySelectorAll('.wb-tool-btn').forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle('bg-amber-500/20', active);
-          b.classList.toggle('text-amber-200', active);
-          b.classList.toggle('border-amber-400/40', active);
-        });
-        renderSpreadOverlays(
-          resolvePageNum('br-overlay-left', 'br-num-left'),
-          resolvePageNum('br-overlay-right', 'br-num-right') || 1
-        );
-      });
+      btn.addEventListener('click', () => setTool(btn.dataset.wbTool || 'browse'));
     });
     toolbar.querySelectorAll('.wb-color-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        _color = btn.dataset.wbColor || '#38bdf8';
+        _color = btn.dataset.wbColor || '#0284c7';
         toolbar.querySelectorAll('.wb-color-btn').forEach((b) => b.classList.toggle('ring-2', b === btn));
       });
     });
     toolbar.querySelectorAll('.wb-size-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        _fontSize = Number(btn.dataset.wbSize || 16);
+        _fontSize = Number(btn.dataset.wbSize || 15);
         toolbar.querySelectorAll('.wb-size-btn').forEach((b) => b.classList.toggle('bg-white/15', b === btn));
       });
     });
@@ -297,9 +318,16 @@
       }).catch(() => {});
       document.getElementById('br-snip-modal')?.classList.add('hidden');
     });
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName || '')) return;
+      if (document.getElementById('os-module-book-reader')?.classList.contains('hidden')) return;
+      if (e.key === '1' || e.key.toLowerCase() === 'v') setTool('browse');
+      if (e.key === '2' || e.key.toLowerCase() === 't') setTool('text');
+      if (e.key === '3' || e.key.toLowerCase() === 'h') setTool('highlight');
+      if (e.key === '4' || e.key.toLowerCase() === 'm') setTool('mask');
+    });
   }
 
   initToolbar();
-  document.addEventListener('DOMContentLoaded', initToolbar);
   window.BookWorkbook = { loadForBook, renderSpreadOverlays, exportCurrentPagePng };
 })();
