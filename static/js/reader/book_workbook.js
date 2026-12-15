@@ -122,8 +122,9 @@
     const overlay = document.getElementById(overlayId);
     if (!overlay || overlay.dataset.wbBound === '1') return;
     overlay.dataset.wbBound = '1';
+    overlay.addEventListener('click', (e) => { if (_tool !== 'browse') e.stopPropagation(); });
 
-    overlay.addEventListener('pointerdown', (e) => {
+    overlay.addEventListener('pointerdown', async (e) => {
       const page = Number(overlay.dataset.page || 0);
       if (!page || _tool === 'browse') {
         if (_tool === 'browse' && S().getSelectedIds().size) { S().clearSelection(); renderSpread(); }
@@ -137,8 +138,17 @@
       e.preventDefault(); e.stopPropagation();
 
       if (_tool === 'text') {
+        const canvas = document.getElementById(canvasId);
+        const slot = window.WorkbookLineFit
+          ? await window.WorkbookLineFit.detectLineSlot(page, canvas, x, y)
+          : { x, baselineY: y, lineHeightPct: 2.3, maxWidth: Math.max(15, 95 - x) };
         const id = `a_${Date.now()}`; _focusId = id;
-        S().addItem({ id, page, type: 'text', x, y, text: '', color: _color, fontSize: _fontSize, fontFamily: _fontFamily, bold: _bold, italic: _italic, align: _align });
+        const autoPx = Math.max(9, Math.min(28, Math.round((slot.lineHeightPct / 100) * (rect.height || 700) * 0.78)));
+        S().addItem({
+          id, page, type: 'text', x: slot.x, y: slot.baselineY, baselineY: slot.baselineY,
+          lineHeightPct: slot.lineHeightPct, maxWidth: slot.maxWidth, text: '', color: _color,
+          fontSize: autoPx, manualFontSize: false, fontFamily: _fontFamily, bold: _bold, italic: _italic, align: _align,
+        });
         return renderSpread();
       }
       if (_tool === 'note') {
@@ -183,6 +193,7 @@
           if (origPts) it.points = origPts.map(([px, py]) => [px + dx, py + dy]);
           else {
             it.x = Math.max(0, Math.min(95, origX + dx)); it.y = Math.max(0, Math.min(95, origY + dy));
+            if (typeof it.baselineY === 'number') it.baselineY = it.y;
             if (typeof origX1 === 'number') { it.x1 = origX1 + dx; it.y1 = origY1 + dy; it.x2 = origX2 + dx; it.y2 = origY2 + dy; }
           }
         });
@@ -282,12 +293,12 @@
     tb.querySelectorAll('.wb-size-btn').forEach((b) => b.addEventListener('click', () => {
       const v = Number(b.dataset.wbSize || 15);
       _fontSize = v; _strokeWidth = v === 12 ? 2 : (v === 20 ? 5 : 3); _hlWidth = v === 12 ? 10 : (v === 20 ? 22 : 14);
-      if (!applyPropToSelected((it) => { if (it.type === 'text') it.fontSize = v; else it.strokeWidth = it.type === 'highlight' ? _hlWidth : _strokeWidth; })) syncPropsBar();
+      if (!applyPropToSelected((it) => { if (it.type === 'text') { it.fontSize = v; it.manualFontSize = true; } else it.strokeWidth = it.type === 'highlight' ? _hlWidth : _strokeWidth; })) syncPropsBar();
     }));
     document.getElementById('br-wb-size-range')?.addEventListener('input', (e) => {
       const v = Number(e.target.value);
       if (_tool === 'text') _fontSize = v; else if (_tool === 'highlight') _hlWidth = v; else _strokeWidth = v;
-      if (!applyPropToSelected((it) => { if (it.type === 'text') it.fontSize = v; else it.strokeWidth = v; })) syncPropsBar();
+      if (!applyPropToSelected((it) => { if (it.type === 'text') { it.fontSize = v; it.manualFontSize = true; } else it.strokeWidth = v; })) syncPropsBar();
     });
     document.getElementById('br-wb-opacity-range')?.addEventListener('input', (e) => { _opacity = Number(e.target.value) / 100; if (!applyPropToSelected((it) => { it.opacity = _opacity; })) syncPropsBar(); });
     document.getElementById('br-wb-font-select')?.addEventListener('change', (e) => { _fontFamily = e.target.value; if (!applyPropToSelected((it) => { if (it.type === 'text') it.fontFamily = _fontFamily; })) syncPropsBar(); });
@@ -327,7 +338,8 @@
 
   initToolbar();
   window.BookWorkbook = {
-    loadForBook: (id) => S().loadForBook(id),
+    getTool: () => _tool,
+    loadForBook: (id) => { window.WorkbookLineFit?.clearCache(); return S().loadForBook(id); },
     renderSpreadOverlays: (l, r) => {
       initToolbar();
       const opts = { tool: _tool, focusId: _focusId, handlers };

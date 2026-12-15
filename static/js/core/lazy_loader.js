@@ -48,9 +48,9 @@
     ],
     'book-reader': [
       '/static/js/reader/pdf_bridge.js?v=5',
-      '/static/js/reader/page_flip_3d.js?v=5',
+      '/static/js/reader/page_flip_3d.js?v=6',
       '/static/js/reader/notes_panel.js?v=5',
-      '/static/js/reader/book_reader.js?v=5',
+      '/static/js/reader/book_reader.js?v=6',
     ],
   };
 

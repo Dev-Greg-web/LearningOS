@@ -124,13 +124,17 @@
   function buildTextNode(item, selected, isEraser, focusId, handlers, overlayEl, el) {
     el.className = 'wb-text-wrap';
     if (item.w) el.style.width = `${item.w}%`;
-    if (item.rotation) el.style.transform = `rotate(${item.rotation}deg)`;
+    if (item.maxWidth) el.style.maxWidth = `${item.maxWidth}%`;
+    const baseTrans = item.baselineY ? 'translateY(-86%)' : '';
+    el.style.transform = `${baseTrans}${item.rotation ? ` rotate(${item.rotation}deg)` : ''}`.trim();
 
     const ed = document.createElement('div');
     ed.className = 'wb-text-input';
     ed.textContent = item.text || '';
-    ed.style.cssText = `color:${item.color || '#1d4ed8'};font-size:${item.fontSize || 15}px;font-family:${item.fontFamily || 'Inter, sans-serif'};font-weight:${item.bold === false ? '400' : '700'};font-style:${item.italic ? 'italic' : 'normal'};text-align:${item.align || 'left'};white-space:pre-wrap;word-break:break-word;`;
+    const ovH = overlayEl.clientHeight || 700;
+    ed.style.cssText = `color:${item.color || '#1d4ed8'};font-size:${item.fontSize || 15}px;font-family:${item.fontFamily || 'Inter, sans-serif'};font-weight:${item.bold === false ? '400' : '700'};font-style:${item.italic ? 'italic' : 'normal'};text-align:${item.align || 'left'};white-space:pre-wrap;word-break:break-word;overflow:hidden;`;
     el.appendChild(ed);
+    if (window.WorkbookLineFit) window.WorkbookLineFit.fitElementToLine(ed, ovH, item);
 
     const startEdit = () => {
       if (isEraser) return;
@@ -145,7 +149,10 @@
       }
     };
 
-    ed.oninput = () => { item.text = ed.innerText; };
+    ed.oninput = () => {
+      item.text = ed.innerText;
+      if (window.WorkbookLineFit) window.WorkbookLineFit.fitElementToLine(ed, overlayEl.clientHeight || 700, item);
+    };
     ed.onblur = () => {
       ed.contentEditable = 'false';
       el.classList.remove('wb-editing');
@@ -155,7 +162,7 @@
       handlers.onSave();
     };
     ed.onkeydown = (e) => {
-      if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); ed.blur(); }
+      if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); ed.blur(); }
     };
 
     if (selected && !isEraser) {
@@ -262,8 +269,9 @@
         } else ctx.strokeRect(px, py, pw, ph);
       } else if (a.type === 'text') {
         ctx.fillStyle = a.color || '#1d4ed8';
-        ctx.font = `${a.italic ? 'italic ' : ''}${a.bold === false ? '400' : '700'} ${(a.fontSize || 15) * 1.4}px ${a.fontFamily || 'Inter, sans-serif'}`;
-        ctx.fillText(a.text || '', (a.x / 100) * w, (a.y / 100) * h + 18);
+        const pxSize = a.manualFontSize ? (a.fontSize || 15) * (h / 700) : Math.max(9, ((a.lineHeightPct || 2.3) / 100) * h * 0.78);
+        ctx.font = `${a.italic ? 'italic ' : ''}${a.bold === false ? '400' : '700'} ${pxSize}px ${a.fontFamily || 'Inter, sans-serif'}`;
+        ctx.fillText(a.text || '', (a.x / 100) * w, ((a.baselineY ?? a.y) / 100) * h);
       }
       ctx.restore();
     });

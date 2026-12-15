@@ -160,10 +160,12 @@
     stage.dataset.swipeBound = '1';
 
     stage.addEventListener('touchstart', (e) => {
+      if (window.BookWorkbook?.getTool?.() !== 'browse' || e.target?.closest?.('[data-wb-id], .wb-editing')) return;
       _touchStartX = e.changedTouches[0]?.clientX || 0;
     }, { passive: true });
 
     stage.addEventListener('touchend', (e) => {
+      if (window.BookWorkbook?.getTool?.() !== 'browse' || e.target?.closest?.('[data-wb-id], .wb-editing')) return;
       const dx = (e.changedTouches[0]?.clientX || 0) - _touchStartX;
       if (Math.abs(dx) < 40) return;
       if (dx < 0) onNext();
@@ -171,6 +173,8 @@
     }, { passive: true });
 
     document.getElementById('br-book-3d')?.addEventListener('click', (e) => {
+      if (window.BookWorkbook?.getTool?.() !== 'browse') return;
+      if (e.target?.closest?.('[data-wb-id], .wb-editing, .wb-handle, .wb-handle-rotate')) return;
       const rect = e.currentTarget.getBoundingClientRect();
       const relX = (e.clientX - rect.left) / rect.width;
       if (relX < 0.25) onPrev();
