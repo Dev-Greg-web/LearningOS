@@ -139,6 +139,7 @@ VideoFactory/
 │       │   ├── pdf_bridge.js             # Leniwe ładowanie PDF.js + cache IndexedDB
 │       │   ├── page_flip_3d.js           # Silnik przewracania 3D + wirtualizacja Canvas (3 strony)
 │       │   ├── notes_panel.js            # Notatki per strona, spis stron i eksport do Fiszek
+│       │   ├── book_workbook.js          # Warstwa Smart Workbook (wpisy papierowe, S/M/L, marker, zasłona, gumka)
 │       │   └── book_reader.js            # Kontroler główny, zakładka i pasek postępu
 │       └── nm/                           # Logika Notebook Managera v4–v7
 │           ├── state.js
@@ -372,4 +373,4 @@ Plik `batch.json` stanowi standardowy kontrakt wejściowy dla silników opartych
 - **`database/audit_log.py`**: repozytorium `AuditLogRepository` (`admin_audit_logs`) rejestrujące operacje na kontach i logowania.
 - **`templates/admin.html` + `static/css/admin.css` + `static/js/admin_console.js`**: pełnoekranowe centrum dowodzenia (KPI, kreator kont z generatorem haseł i kafelkami modułów, wyszukiwarka/filtry kont, dziennik bezpieczeństwa).
 - **Moduły uprawnień**: `ai_video_factory`, `fiszki`, `desk_dash`, `canva_bulk`, `notebook_manager` oraz `book_reader` (Book Reader 3D); administrator przydziela je przy tworzeniu i edycji konta. API czytnika wymaga sesji i uprawnienia, a książki oraz notatki są filtrowane po `user_id`.
-- **Book Reader 3D**: `routers/book_reader.py`, `database/book_repository.py`, `database/book_schema.py`, `templates/partials/book_reader.html` i `static/js/reader/` obsługują PDF.js, zapis zakładki i notatki. Tymczasowe pliki PDF na Vercel trafiają do `/tmp/books/`.
+- **Book Reader 3D**: `routers/book_reader.py`, `database/book_repository.py`, `database/book_schema.py`, `templates/partials/book_reader.html` i `static/js/reader/` obsługują PDF.js, zapis zakładki, notatki oraz interaktywny Smart Workbook (`book_workbook.js`: czyste wpisy tekstowe na papierze, rozmiary S/M/L, paleta kolorów, marker, zasłona, gumka, wycinek do fiszek i eksport PNG). Tymczasowe pliki PDF na Vercel trafiają do `/tmp/books/`.
