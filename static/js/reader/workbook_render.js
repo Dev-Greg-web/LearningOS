@@ -1,6 +1,7 @@
-// Renderer SVG + HTML dla adnotacji Smart Workbook (skalowanie procentowe 0-100%)
+// Renderer SVG + HTML + High-DPI Text Layer dla adnotacji Smart Workbook
 (function () {
   const SVG_NS = 'http://www.w3.org/2000/svg';
+  let _editingId = null;
 
   function smoothPath(pts) {
     if (!pts || pts.length < 2) return '';
@@ -147,25 +148,29 @@
     return svgEl;
   }
 
-  function buildTextNode(item, selected, isEraser, focusId, handlers, overlayEl, el, tool) {
+  function buildTextNode(item, selected, isEraser, focusId, handlers, overlayEl, el, tool, pdfCanvasId, pageNum) {
+    const ovW = overlayEl.clientWidth || 500, ovH = overlayEl.clientHeight || 700;
+    const T = window.WorkbookTypography;
+    const layout = T ? T.fitTextLayout(item, ovW, ovH) : { fontPx: 14, fontStr: '400 14px Georgia, serif', lines: [''], lineHeightPx: 18, ascent: 11, descent: 3, width: 60, maxW: 200 };
     el.className = 'wb-text-wrap';
-    if (item.w) el.style.width = `${item.w}%`;
-    if (item.maxWidth && item.lineMode !== 'normal') el.style.maxWidth = `${item.maxWidth}%`;
-    const baseTrans = item.baselineY ? 'translateY(-86%)' : '';
-    el.style.transform = `${baseTrans}${item.rotation ? ` rotate(${item.rotation}deg)` : ''}`.trim();
+    el.style.top = `calc(${item.baselineY ?? item.y}% - ${layout.ascent.toFixed(1)}px)`;
+    el.style.minWidth = `${Math.max(24, layout.width).toFixed(1)}px`;
+    el.style.minHeight = `${Math.max(16, layout.lines.length * layout.lineHeightPx + layout.descent).toFixed(1)}px`;
+    if (item.lineMode !== 'normal' && item.maxWidth) el.style.maxWidth = `${item.maxWidth}%`;
+    if (item.rotation) el.style.transform = `rotate(${item.rotation}deg)`;
 
     const ed = document.createElement('div');
-    ed.className = 'wb-text-input';
+    ed.className = 'wb-text-input hidden';
     ed.textContent = item.text || '';
-    const ovH = overlayEl.clientHeight || 700;
-    const fontFam = item.fontFamily || "Georgia, 'Times New Roman', serif";
-    const scaledPx = Math.max(9, (item.fontSize || 15) * (ovH / 700));
-    ed.style.cssText = `color:${item.color || '#0f172a'};font-size:${scaledPx.toFixed(1)}px;font-family:${fontFam};font-weight:${item.bold === false ? '400' : '600'};font-style:${item.italic ? 'italic' : 'normal'};text-align:${item.align || 'left'};white-space:pre-wrap;word-break:break-word;overflow:hidden;`;
+    ed.style.cssText = `color:${item.color || '#1e293b'};font:${layout.fontStr};line-height:${layout.lineHeightPx.toFixed(1)}px;text-align:${item.align || 'left'};white-space:pre-wrap;word-break:break-word;`;
+    if (item.letterSpacing) ed.style.letterSpacing = `${item.letterSpacing}px`;
     el.appendChild(ed);
-    if (item.lineMode !== 'normal' && window.WorkbookLineFit) window.WorkbookLineFit.fitElementToLine(ed, ovH, item);
 
     const startEdit = () => {
       if (isEraser) return;
+      _editingId = item.id;
+      T?.renderTextLayer(overlayEl, pdfCanvasId, pageNum, window.WorkbookStore.getByPage(pageNum), _editingId);
+      ed.classList.remove('hidden');
       ed.contentEditable = 'true';
       el.classList.add('wb-editing');
       el.classList.remove('wb-selected-ring');
@@ -179,15 +184,22 @@
 
     ed.oninput = () => {
       item.text = ed.innerText;
-      if (item.lineMode !== 'normal' && window.WorkbookLineFit) window.WorkbookLineFit.fitElementToLine(ed, overlayEl.clientHeight || 700, item);
+      if (T) {
+        const nextL = T.fitTextLayout(item, overlayEl.clientWidth || 500, overlayEl.clientHeight || 700);
+        ed.style.fontSize = `${nextL.fontPx.toFixed(1)}px`;
+        ed.style.lineHeight = `${nextL.lineHeightPx.toFixed(1)}px`;
+      }
     };
     ed.onblur = () => {
+      _editingId = null;
       ed.contentEditable = 'false';
+      ed.classList.add('hidden');
       el.classList.remove('wb-editing');
       const txt = ed.innerText.trim();
       if (!txt) return handlers.onRemoveEmpty(item.id);
       item.text = ed.innerText;
       handlers.onSave();
+      handlers.onRefresh();
     };
     ed.onkeydown = (e) => {
       if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); ed.blur(); }
@@ -223,8 +235,12 @@
     svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:32;overflow:visible;';
     overlayEl.appendChild(svg);
 
+    const pdfCanvasId = overlayEl.id === 'br-overlay-left' ? 'br-canvas-left' : 'br-canvas-current';
+    const pageItems = window.WorkbookStore.getByPage(pageNum);
+    window.WorkbookTypography?.renderTextLayer(overlayEl, pdfCanvasId, pageNum, pageItems, _editingId);
+
     const selectedIds = window.WorkbookStore.getSelectedIds();
-    window.WorkbookStore.getByPage(pageNum).forEach((item) => {
+    pageItems.forEach((item) => {
       const sel = selectedIds.has(item.id);
       if (item.type === 'pen' || item.type === 'shape' || (item.type === 'highlight' && Array.isArray(item.points))) {
         const node = buildSvgNode(item, sel, isEraser, handlers, overlayEl);
@@ -250,7 +266,7 @@
       }
 
       if (item.type === 'text') {
-        buildTextNode(item, sel, isEraser, focusId, handlers, overlayEl, el, tool);
+        buildTextNode(item, sel, isEraser, focusId, handlers, overlayEl, el, tool, pdfCanvasId, pageNum);
       } else if (item.type === 'note') {
         if (window.WorkbookNotesUI) window.WorkbookNotesUI.buildNoteCard(item, sel, isEraser, tool, overlayEl, el, handlers);
         if (sel && !isEraser && tool === 'browse' && !item.collapsed) addResizeHandles(el, item, overlayEl, handlers);
@@ -305,10 +321,7 @@
           ctx.strokeRect(px, py, pw, ph);
         }
       } else if (a.type === 'text') {
-        ctx.fillStyle = a.color || '#1d4ed8';
-        const pxSize = a.manualFontSize ? (a.fontSize || 15) * (h / 700) : Math.max(9, ((a.lineHeightPct || 2.3) / 100) * h * 0.78);
-        ctx.font = `${a.italic ? 'italic ' : ''}${a.bold === false ? '400' : '700'} ${pxSize}px ${a.fontFamily || 'Inter, sans-serif'}`;
-        ctx.fillText(a.text || '', (a.x / 100) * w, ((a.baselineY ?? a.y) / 100) * h);
+        if (window.WorkbookTypography) window.WorkbookTypography.drawTextItem(ctx, a, w, h);
       }
       ctx.restore();
     });

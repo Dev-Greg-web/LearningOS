@@ -46,7 +46,7 @@
     });
     const range = document.getElementById('br-wb-size-range');
     if (range) range.value = String(sz);
-    document.getElementById('br-wb-bold-btn')?.classList.toggle('wb-active', sel ? sel.bold !== false : _bold);
+    document.getElementById('br-wb-bold-btn')?.classList.toggle('wb-active', sel ? !!sel.bold : _bold);
     document.getElementById('br-wb-italic-btn')?.classList.toggle('wb-active', sel ? !!sel.italic : _italic);
     document.querySelectorAll('.wb-align-btn').forEach((b) => b.classList.toggle('wb-active', b.dataset.wbAlign === (sel?.align || _align)));
     document.querySelectorAll('.wb-shape-btn').forEach((b) => b.classList.toggle('wb-active', b.dataset.wbShape === (sel?.shapeType || _shapeType)));
@@ -152,11 +152,11 @@
         const id = `a_${Date.now()}`; _focusId = id;
         if (_textMode === 'smart' && window.WorkbookLineFit) {
           const slot = await window.WorkbookLineFit.detectLineSlot(page, document.getElementById(canvasId), x, y);
-          const autoPx = Math.max(9, Math.min(28, Math.round((slot.lineHeightPct / 100) * (rect.height || 700) * 0.78)));
+          const autoPx = Math.max(9, Math.min(28, Math.round(((slot.matchedHeightPct || slot.lineHeightPct) / 100) * (rect.height || 700) * 0.86)));
           S().addItem({
             id, page, type: 'text', lineMode: 'smart', x: slot.x, y: slot.baselineY, baselineY: slot.baselineY,
-            lineHeightPct: slot.lineHeightPct, maxWidth: slot.maxWidth, text: '', color: _color,
-            fontSize: autoPx, manualFontSize: false, fontFamily: _fontFamily, bold: _bold, italic: _italic, align: _align,
+            lineHeightPct: slot.lineHeightPct, matchedHeightPct: slot.matchedHeightPct, maxWidth: slot.maxWidth, text: '',
+            color: _color, fontSize: autoPx, manualFontSize: false, fontFamily: slot.fontFamily || _fontFamily, bold: _bold, italic: _italic, align: _align,
           });
         } else {
           S().addItem({
@@ -351,7 +351,7 @@
     });
     document.getElementById('br-wb-opacity-range')?.addEventListener('input', (e) => { _opacity = Number(e.target.value) / 100; if (!applyPropToSelected((it) => { it.opacity = _opacity; })) syncPropsBar(); });
     document.getElementById('br-wb-font-select')?.addEventListener('change', (e) => { _fontFamily = e.target.value; if (!applyPropToSelected((it) => { if (it.type === 'text') it.fontFamily = _fontFamily; })) syncPropsBar(); });
-    document.getElementById('br-wb-bold-btn')?.addEventListener('click', () => { _bold = !_bold; if (!applyPropToSelected((it) => { if (it.type === 'text') it.bold = it.bold === false; })) syncPropsBar(); });
+    document.getElementById('br-wb-bold-btn')?.addEventListener('click', () => { _bold = !_bold; if (!applyPropToSelected((it) => { if (it.type === 'text') it.bold = !it.bold; })) syncPropsBar(); });
     document.getElementById('br-wb-italic-btn')?.addEventListener('click', () => { _italic = !_italic; if (!applyPropToSelected((it) => { if (it.type === 'text') it.italic = !it.italic; })) syncPropsBar(); });
     tb.querySelectorAll('.wb-align-btn').forEach((b) => b.addEventListener('click', () => { _align = b.dataset.wbAlign || 'left'; if (!applyPropToSelected((it) => { if (it.type === 'text') it.align = _align; })) syncPropsBar(); }));
     tb.querySelectorAll('.wb-shape-btn').forEach((b) => b.addEventListener('click', () => { _shapeType = b.dataset.wbShape || 'rect'; if (!applyPropToSelected((it) => { if (it.type === 'shape') it.shapeType = _shapeType; })) syncPropsBar(); }));

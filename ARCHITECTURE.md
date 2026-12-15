@@ -140,6 +140,7 @@ VideoFactory/
 │       │   ├── page_flip_3d.js           # Silnik przewracania 3D + wirtualizacja Canvas (3 strony)
 │       │   ├── notes_panel.js            # Notatki per strona, spis stron i eksport do Fiszek
 │       │   ├── workbook_store.js         # Stan adnotacji, historia Undo/Redo, schowek i sync
+│       │   ├── workbook_typography.js    # Silnik typograficzny V3 (metryki, auto-fit, High-DPI text canvas)
 │       │   ├── workbook_line_fit.js      # Wykrywanie linijek (geometria PDF + skan) i auto-fit tekstu
 │       │   ├── workbook_notes_ui.js      # Zaawansowane notatki samoprzylepne (formatowanie, ukrywanie)
 │       │   ├── workbook_flashcards.js    # Fiszki 3D z powtórkami interwałowymi (SM-2) i trybem nauki

@@ -3,6 +3,13 @@
   const _pdfLinesCache = new Map();
   const _scanCache = new Map();
 
+  function inferFontFamily(styleObj) {
+    const fam = String(styleObj?.fontFamily || '').toLowerCase();
+    if (fam.includes('mono') || fam.includes('courier')) return "'JetBrains Mono', monospace";
+    if (fam.includes('sans') || fam.includes('helvetica') || fam.includes('arial')) return "'Inter', system-ui, sans-serif";
+    return "Georgia, 'Times New Roman', serif";
+  }
+
   async function extractPdfLines(pageNum) {
     if (_pdfLinesCache.has(pageNum)) return _pdfLinesCache.get(pageNum);
     const doc = window.BookPageFlip3D?.getPdfDoc?.();
@@ -11,13 +18,14 @@
       const page = await doc.getPage(pageNum);
       const vp = page.getViewport({ scale: 1 });
       const tc = await page.getTextContent();
+      const styles = tc.styles || {};
       const items = (tc.items || []).map((it) => {
         const tx = it.transform || [1, 0, 0, 1, 0, 0];
         const x = (tx[4] / vp.width) * 100;
         const y = ((vp.height - tx[5]) / vp.height) * 100;
         const w = (Math.abs(it.width || 0) / vp.width) * 100;
         const h = (Math.max(Math.abs(it.height || 0), Math.hypot(tx[2], tx[3]) || 10) / vp.height) * 100;
-        return { str: it.str || '', x, y, w, h };
+        return { str: it.str || '', x, y, w, h, fontFamily: inferFontFamily(styles[it.fontName]) };
       }).filter((it) => it.str.trim().length > 0);
       _pdfLinesCache.set(pageNum, items);
       return items;
@@ -90,7 +98,15 @@
     const startX = Math.max(2, ((scanL + lx + 4) / cw) * 100);
     const endX = Math.min(96, ((scanL + rx - 2) / cw) * 100);
     const maxWidth = Math.max(8, endX - startX);
-    const res = { x: Math.max(startX, Math.min(xPct, endX - 6)), baselineY, lineHeightPct: lineH, maxWidth, source: 'scan' };
+    const res = {
+      x: Math.max(startX, Math.min(xPct, endX - 6)),
+      baselineY,
+      lineHeightPct: lineH,
+      matchedHeightPct: Math.max(1.3, Math.min(3.2, lineH * 0.72)),
+      maxWidth,
+      fontFamily: "Georgia, 'Times New Roman', serif",
+      source: 'scan',
+    };
     if (_scanCache.size > 200) _scanCache.clear();
     _scanCache.set(key, res);
     return res;
@@ -106,18 +122,21 @@
         Math.abs(yPct - it.y) <= Math.max(2.2, it.h * 1.6)
       );
       if (blank) {
+        const refText = pdfItems.find((it) => !/^[_\.\-–—\s]{3,}$/.test(it.str) && Math.abs(it.y - blank.y) <= Math.max(2.2, blank.h * 1.8));
         return {
           x: blank.x + 0.4,
-          baselineY: blank.y - 0.15,
-          lineHeightPct: Math.max(1.6, Math.min(4.8, blank.h * 1.25)),
+          baselineY: blank.y - 0.12,
+          lineHeightPct: Math.max(1.6, Math.min(4.8, blank.h * 1.28)),
+          matchedHeightPct: Math.max(1.3, Math.min(3.5, (refText?.h || blank.h) * 1.08)),
           maxWidth: Math.max(8, blank.w - 0.6),
+          fontFamily: refText?.fontFamily || blank.fontFamily,
           source: 'pdf-blank',
         };
       }
       // 2. Sprawdź geometrię sąsiedniego tekstu na tej samej linii
       const sameRow = pdfItems.filter((it) => Math.abs(it.y - yPct) <= Math.max(1.8, it.h * 1.2));
       if (sameRow.length) {
-        const ref = sameRow[0];
+        const ref = sameRow.find((it) => !/^[_\.\-–—\s]{3,}$/.test(it.str)) || sameRow[0];
         const rightNeighbor = sameRow
           .filter((it) => it.x > xPct + 1)
           .sort((a, b) => a.x - b.x)[0];
@@ -125,8 +144,10 @@
         return {
           x: xPct,
           baselineY: ref.y,
-          lineHeightPct: Math.max(1.6, Math.min(4.8, ref.h * 1.25)),
+          lineHeightPct: Math.max(1.6, Math.min(4.8, ref.h * 1.28)),
+          matchedHeightPct: Math.max(1.3, Math.min(3.5, ref.h * 1.08)),
           maxWidth,
+          fontFamily: ref.fontFamily,
           source: 'pdf-row',
         };
       }
