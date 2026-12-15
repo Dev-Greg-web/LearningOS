@@ -1,8 +1,9 @@
-// Silnik 3D Page Turn + wirtualizacja Canvas (okno 3 stron: prev, current, next)
+// Silnik 3D Page Turn + HiDPI Retina + wirtualizacja Canvas (okno 3 stron)
 (function () {
   let _pdfDoc = null;
-  let _renderTasks = new Map();
+  const _renderTasks = new Map();
   let _touchStartX = 0;
+  let _zoomFactor = 1.0;
 
   function isDesktopSpread() {
     return window.innerWidth > 900;
@@ -10,15 +11,12 @@
 
   function releaseCanvas(canvas) {
     if (!canvas) return;
-    const task = _renderTasks.get(canvas.id);
-    if (task) {
-      try { task.cancel(); } catch (_) {}
-      _renderTasks.delete(canvas.id);
-    }
     const ctx = canvas.getContext('2d');
     if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     canvas.width = 0;
     canvas.height = 0;
+    canvas.style.width = '';
+    canvas.style.height = '';
   }
 
   async function renderPageToCanvas(pageNum, canvas) {
@@ -32,15 +30,20 @@
     }
 
     const page = await _pdfDoc.getPage(pageNum);
-    const maxH = Math.max(320, window.innerHeight - 160);
-    const maxW = isDesktopSpread() ? Math.floor((window.innerWidth - 420) / 2) : window.innerWidth - 32;
+    const maxH = Math.max(320, window.innerHeight - 175);
+    const maxW = isDesktopSpread() ? Math.floor((window.innerWidth - 420) / 2) : window.innerWidth - 36;
     const baseVp = page.getViewport({ scale: 1 });
-    const scale = Math.min(maxH / baseVp.height, Math.max(240, maxW) / baseVp.width, 1.75);
-    const vp = page.getViewport({ scale: Math.max(0.5, scale) });
+    const baseScale = Math.min(maxH / baseVp.height, Math.max(240, maxW) / baseVp.width, 1.85);
+    const vp = page.getViewport({ scale: Math.max(0.5, baseScale * _zoomFactor) });
 
-    canvas.width = Math.floor(vp.width);
-    canvas.height = Math.floor(vp.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(vp.width * dpr);
+    canvas.height = Math.floor(vp.height * dpr);
+    canvas.style.width = `${Math.floor(vp.width)}px`;
+    canvas.style.height = `${Math.floor(vp.height)}px`;
+
     const ctx = canvas.getContext('2d', { alpha: false });
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const task = page.render({ canvasContext: ctx, viewport: vp });
     _renderTasks.set(canvas.id, task);
     try {
@@ -52,26 +55,17 @@
 
   function playFlipAnimation(direction) {
     const overlay = document.getElementById('br-page-flip-overlay');
+    const flipCanvas = document.getElementById('br-canvas-flip');
     const curCanvas = document.getElementById('br-canvas-current');
-    const page = document.getElementById('br-page-current');
-    const book = document.getElementById('br-book-3d');
-    const spine = book?.querySelector('.br-spine-shadow');
-    if (!overlay || !page || !book || !curCanvas || curCanvas.width === 0) return;
-    try {
-      const pageRect = page.getBoundingClientRect();
-      const bookRect = book.getBoundingClientRect();
-      overlay.style.left = `${pageRect.left - bookRect.left}px`;
-      overlay.style.top = `${pageRect.top - bookRect.top}px`;
-      overlay.style.right = 'auto';
-      overlay.style.width = `${pageRect.width}px`;
-      overlay.style.height = `${pageRect.height}px`;
-      overlay.style.backgroundImage = `url("${curCanvas.toDataURL('image/png')}")`;
-    } catch (_) {
-      return;
-    }
+    if (!overlay || !flipCanvas || !curCanvas || curCanvas.width === 0) return;
+
+    flipCanvas.width = curCanvas.width;
+    flipCanvas.height = curCanvas.height;
+    flipCanvas.style.width = curCanvas.style.width;
+    flipCanvas.style.height = curCanvas.style.height;
+    flipCanvas.getContext('2d')?.drawImage(curCanvas, 0, 0);
 
     overlay.classList.remove('hidden', 'flip-next', 'flip-prev');
-    spine?.classList.add('is-flipping');
     void overlay.offsetWidth;
     overlay.classList.add(direction === 'next' ? 'flip-next' : 'flip-prev');
 
@@ -81,32 +75,25 @@
     setTimeout(() => {
       overlay.classList.add('hidden');
       overlay.classList.remove('flip-next', 'flip-prev');
-      overlay.style.backgroundImage = '';
-      spine?.classList.remove('is-flipping');
+      releaseCanvas(flipCanvas);
     }, 420);
   }
 
   async function renderSpread(currentPage) {
     if (!_pdfDoc) return;
     const leftWrap = document.getElementById('br-page-left');
-    const rightWrap = document.getElementById('br-page-right');
     const leftCanvas = document.getElementById('br-canvas-left');
     const curCanvas = document.getElementById('br-canvas-current');
-    const rightCanvas = document.getElementById('br-canvas-right');
 
-    if (isDesktopSpread()) {
-      leftWrap?.classList.toggle('hidden', currentPage <= 1);
-      rightWrap?.classList.toggle('hidden', currentPage >= _pdfDoc.numPages);
+    if (isDesktopSpread() && currentPage > 1) {
+      leftWrap?.classList.remove('hidden');
       await Promise.all([
         renderPageToCanvas(currentPage - 1, leftCanvas),
         renderPageToCanvas(currentPage, curCanvas),
-        renderPageToCanvas(currentPage + 1, rightCanvas),
       ]);
     } else {
       leftWrap?.classList.add('hidden');
-      rightWrap?.classList.add('hidden');
       releaseCanvas(leftCanvas);
-      releaseCanvas(rightCanvas);
       await renderPageToCanvas(currentPage, curCanvas);
     }
   }
@@ -126,11 +113,23 @@
       if (dx < 0) onNext();
       else onPrev();
     }, { passive: true });
+
+    // Kliknięcie w lewy lub prawy brzeg kartki przewraca stronę
+    document.getElementById('br-book-3d')?.addEventListener('click', (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const relX = (e.clientX - rect.left) / rect.width;
+      if (relX < 0.22) onPrev();
+      else if (relX > 0.78) onNext();
+    });
   }
 
   window.BookPageFlip3D = {
     setPdfDoc(doc) { _pdfDoc = doc; },
     getPdfDoc() { return _pdfDoc; },
+    toggleZoom() {
+      _zoomFactor = _zoomFactor > 1.05 ? 1.0 : 1.3;
+      return _zoomFactor;
+    },
     renderSpread,
     playFlipAnimation,
     bindSwipeGestures,

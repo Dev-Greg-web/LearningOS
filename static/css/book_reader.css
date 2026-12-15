@@ -1,11 +1,16 @@
-/* Book Reader 3D — scena książki, przewracanie 3D i responsywny panel notatek */
+/* Book Reader 3D — oprawa książki, rozkładówka 2-stronicowa, obrót 3D i HiDPI */
 .br-book-3d {
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   perspective: 1800px;
   transform-style: preserve-3d;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #1b2232, #0f141f);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   max-width: 100%;
   max-height: 100%;
 }
@@ -13,76 +18,72 @@
 .br-page {
   position: relative;
   background: #f8fafc;
-  border-radius: 4px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  border-radius: 3px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+.br-page-left {
+  border-right: 1px solid rgba(15, 23, 42, 0.15);
+  box-shadow: -4px 0 0 #e2e8f0, -7px 0 0 #cbd5e1, 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+
+.br-page-current {
+  box-shadow: 4px 0 0 #e2e8f0, 7px 0 0 #cbd5e1, 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+
 .br-page canvas {
   display: block;
   max-width: 100%;
-  max-height: calc(100vh - 150px);
-  width: auto;
-  height: auto;
+  max-height: calc(100vh - 165px);
+  object-fit: contain;
 }
 
 .br-spine-shadow {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 10px;
+  bottom: 10px;
   left: 50%;
-  width: 24px;
+  width: 28px;
   transform: translateX(-50%);
-  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.18), transparent);
+  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.24), transparent);
   pointer-events: none;
-  z-index: 5;
-}
-
-.br-spine-shadow.is-flipping {
-  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.42), transparent);
-  animation: brSpinePulse 0.42s ease-in-out;
-}
-
-@keyframes brSpinePulse {
-  50% { opacity: 0.45; transform: translateX(-50%) scaleX(1.7); }
+  z-index: 6;
 }
 
 .br-page-flip-overlay {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  top: 10px;
+  right: 14px;
+  bottom: 10px;
   transform-origin: left center;
   backface-visibility: hidden;
   z-index: 15;
   pointer-events: none;
-  background-color: #f8fafc;
-  background-position: center;
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-  transition: transform 0.42s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.42s ease;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s ease;
   will-change: transform;
 }
 
 .br-page-flip-overlay.flip-next {
-  transform: rotateY(-165deg);
+  transform: rotateY(-180deg);
   opacity: 0.15;
 }
 
 .br-page-flip-overlay.flip-prev {
+  right: auto;
+  left: 14px;
   transform-origin: right center;
-  transform: rotateY(165deg);
+  transform: rotateY(180deg);
   opacity: 0.15;
 }
 
 .br-flip-shadow {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.25), transparent 40%);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.3), transparent 45%);
   pointer-events: none;
 }
 
@@ -98,8 +99,15 @@
 }
 
 @media (max-width: 900px) {
+  .br-book-3d {
+    padding: 4px;
+    border-radius: 6px;
+  }
   .br-spine-shadow {
     display: none;
+  }
+  .br-page-current {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   }
   .br-notes-panel {
     position: fixed;
