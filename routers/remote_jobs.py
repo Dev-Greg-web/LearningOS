@@ -59,3 +59,11 @@ async def get_worker_status() -> dict:
         "pc_worker": worker,
         "google_cloud_session": cloud_client.has_session(),
     }
+
+
+@router.get("/{job_id}")
+async def get_remote_job(job_id: int) -> dict:
+    for job in _REPO.list_remote_jobs(limit=100):
+        if job.get("id") == job_id:
+            return {"job": job}
+    return {"job": None}

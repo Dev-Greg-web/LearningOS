@@ -27,7 +27,8 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from pydantic import BaseModel, Field, ValidationError
 from starlette.background import BackgroundTask
 
-from config_loader import load_config, save_config
+from config_loader import IS_VERCEL, load_config, save_config
+from database import CloudRepository
 from engines.audio.voices_catalog import VoiceCatalogService
 from engines.audio.voicestudio_engine import DEFAULT_POLISH_VOICE_ID, VoiceStudioAudioEngine
 from engines.canva import CanvaApiError, CanvaAutofillService, CanvaClient, format_canva_error_message
@@ -159,8 +160,7 @@ async def api_start(payload: StartFactoryRequest) -> dict[str, Any]:
             detail="Błąd walidacji stylu napisów: " + "; ".join(err_parts),
         ) from exc
 
-    job = deps.resolve_dep("PIPELINE").create_auto_job(
-        config=deps.resolve_dep("CONFIG"),
+    job_kwargs = dict(
         topics=clean_topics,
         visual_engine_id=engine_id,
         audio_engine_id=payload.audio_engine,
@@ -190,6 +190,14 @@ async def api_start(payload: StartFactoryRequest) -> dict[str, Any]:
         subtitle_style=validated_style.model_dump(),
         comic_project=payload.comic_project,
         comic_voice_cast=payload.comic_voice_cast,
+    )
+    if IS_VERCEL:
+        remote_job = CloudRepository().enqueue_remote_job("video_render", {"job_kwargs": job_kwargs}, user_id=1)
+        return {"queued": True, "job_id": remote_job["id"], "status": remote_job.get("status", "queued")}
+
+    job = deps.resolve_dep("PIPELINE").create_auto_job(
+        config=deps.resolve_dep("CONFIG"),
+        **job_kwargs,
     )
     return {"job_id": job.job_id, "job": job.model_dump()}
 

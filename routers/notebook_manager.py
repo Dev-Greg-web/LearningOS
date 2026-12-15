@@ -27,7 +27,8 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from pydantic import BaseModel, Field, ValidationError
 from starlette.background import BackgroundTask
 
-from config_loader import load_config, save_config
+from config_loader import IS_VERCEL, load_config, save_config
+from database import CloudRepository
 from engines.audio.voices_catalog import VoiceCatalogService
 from engines.audio.voicestudio_engine import DEFAULT_POLISH_VOICE_ID, VoiceStudioAudioEngine
 from engines.canva import CanvaApiError, CanvaAutofillService, CanvaClient, format_canva_error_message
@@ -132,10 +133,21 @@ async def api_extract_notebooklm_brief(payload: NotebookBriefRequest) -> dict[st
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
+def _enqueue_cloud_job(job_type: str, payload: dict[str, Any]) -> dict[str, Any]:
+    job = CloudRepository().enqueue_remote_job(job_type, payload, user_id=1)
+    return {"queued": True, "job_id": job["id"], "status": job.get("status", "queued")}
+
+
 @router.get("/api/notebook-manager/notebooks")
 async def api_notebook_manager_list_notebooks(force_refresh: bool = False) -> dict[str, Any]:
     """Zwraca listę notatników z trwałego cache `data/notebooks_cache.json` lub z Google (gdy `force_refresh=true`)."""
     cache_path = deps.resolve_dep("NOTEBOOKS_CACHE_PATH")
+    if IS_VERCEL:
+        if force_refresh:
+            return _enqueue_cloud_job("nlm_list", {})
+        kv = CloudRepository().get_kv("notebooks_cache")
+        if isinstance(kv, dict) and kv.get("notebooks") is not None:
+            return {"notebooks": kv["notebooks"], "studio_types": STUDIO_ARTIFACT_TYPES, "source": "cloud_cache", "updated_at": kv.get("updated_at")}
     if not force_refresh:
         cached = load_notebooks_list_cache(cache_path)
         if cached is not None:
@@ -162,6 +174,8 @@ async def api_notebook_manager_list_notebooks(force_refresh: bool = False) -> di
 @router.post("/api/notebook-manager/open-topic")
 async def api_notebook_manager_open_topic(payload: NotebookTopicPayload) -> dict[str, Any]:
     """Tworzy nowy notatnik z tematu i uruchamia Fast Research (Discover / Web search)."""
+    if IS_VERCEL:
+        return _enqueue_cloud_job("nlm_create_topic", {"topic": payload.topic})
     try:
         return await deps.resolve_dep("NOTEBOOK_MANAGER_SERVICE").create_from_topic(payload.topic)
     except ValueError as exc:
@@ -220,6 +234,8 @@ async def api_notebook_manager_open_sources(
 @router.post("/api/notebook-manager/open-existing")
 async def api_notebook_manager_open_existing(payload: NotebookExistingPayload) -> dict[str, Any]:
     """Otwiera istniejący notatnik z konta Google bez tworzenia nowego."""
+    if IS_VERCEL:
+        return _enqueue_cloud_job("nlm_open", {"notebook_url": payload.notebook_url, "title": payload.title})
     try:
         return await deps.resolve_dep("NOTEBOOK_MANAGER_SERVICE").open_existing_notebook(payload.notebook_url, payload.title)
     except ValueError as exc:
@@ -252,6 +268,8 @@ async def api_notebook_manager_toggle_source(payload: NotebookToggleSourcePayloa
 @router.post("/api/notebook-manager/chat")
 async def api_notebook_manager_chat(payload: NotebookChatPayload) -> dict[str, Any]:
     """Wysyła prompt przez Playwright do aktywnego czatu NLM i zwraca odpowiedź z cytowaniami."""
+    if IS_VERCEL:
+        return _enqueue_cloud_job("nlm_chat", {"notebook_url": payload.notebook_url, "prompt": payload.prompt, "mode_chip": payload.mode_chip})
     try:
         return await deps.resolve_dep("NOTEBOOK_MANAGER_SERVICE").send_chat_message(
             payload.notebook_url, payload.prompt, mode_chip=payload.mode_chip
@@ -284,6 +302,8 @@ async def api_notebook_manager_chat_to_mindmap(payload: NotebookPinChatPayload) 
 @router.post("/api/notebook-manager/studio/generate")
 async def api_notebook_manager_studio_generate(payload: NotebookStudioGeneratePayload) -> dict[str, Any]:
     """Zleca generowanie artefaktu Studio w trybie `notebooklm` lub `custom` (Wersja własna)."""
+    if IS_VERCEL and payload.mode == "notebooklm":
+        return _enqueue_cloud_job("nlm_artifact", {"notebook_url": payload.notebook_url, "artifact_type": payload.artifact_type, "mode": payload.mode, "options": payload.options})
     try:
         res = deps.resolve_dep("NOTEBOOK_MANAGER_SERVICE").start_studio_generation(
             payload.notebook_url, payload.artifact_type, mode=payload.mode, options=payload.options

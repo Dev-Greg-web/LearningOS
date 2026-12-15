@@ -42,12 +42,24 @@ async def api_system_status() -> dict[str, Any]:
 
     db_status = "neon_connected" if is_postgres_enabled() else ("sqlite_tmp" if IS_VERCEL else "sqlite_local")
     if IS_VERCEL:
+        pc_worker_online = False
+        try:
+            from datetime import datetime, timezone
+            from database import CloudRepository
+            st = CloudRepository().get_kv("pc_worker_status", {}) or {}
+            last_seen = st.get("last_seen")
+            if last_seen:
+                dt = datetime.fromisoformat(str(last_seen))
+                pc_worker_online = (datetime.now(timezone.utc) - dt).total_seconds() <= 15
+        except Exception:
+            pc_worker_online = False
         return {
             "ok": True,
             "mode": "cloud",
             "is_vercel": True,
+            "pc_worker_online": pc_worker_online,
             "database": db_status,
-            "status_label": "Offline (Cloud)",
+            "status_label": "PC Worker Online" if pc_worker_online else "Offline (Cloud)",
             "services": {
                 "comfyui": "cloud_disabled",
                 "nvenc": "cloud_disabled",
