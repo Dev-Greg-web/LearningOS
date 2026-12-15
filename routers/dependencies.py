@@ -19,39 +19,37 @@ from __future__ import annotations
 import shutil
 import socket
 import sys
-import os
 from pathlib import Path
 from typing import Any
 
 from fastapi.templating import Jinja2Templates
 
-from config_loader import load_config
+from config_loader import IS_VERCEL, PROJECT_ROOT, load_config, resolve_project_path
 from engines.canva import CanvaClient
 from engines.engine_registry import EngineRegistry
 from engines.learning_os import CanvaBulkService, DeskDashService, NotebookManagerService
 from pipeline import VideoPipelineManager
 
-BASE_DIR = Path(__file__).resolve().parents[1]
-CONFIG = load_config(BASE_DIR / "config.json")
-IS_VERCEL = bool(os.getenv("VERCEL"))
-RUNTIME_ROOT = Path("/tmp/learningos") if IS_VERCEL else BASE_DIR
+BASE_DIR = PROJECT_ROOT
+CONFIG = load_config(resolve_project_path("config.json"))
+RUNTIME_ROOT = resolve_project_path("data/runtime")
 if IS_VERCEL:
     CONFIG.setdefault("paths", {}).update(
         {
-            "output_dir": str(RUNTIME_ROOT / "output"),
-            "temp_dir": str(RUNTIME_ROOT / "temp"),
-            "music_dir": str(RUNTIME_ROOT / "music"),
-            "sample_data_dir": str(RUNTIME_ROOT / "sample_data"),
-            "data_dir": str(RUNTIME_ROOT / "data"),
+            "output_dir": str(resolve_project_path("output")),
+            "temp_dir": str(resolve_project_path("temp")),
+            "music_dir": str(resolve_project_path("music")),
+            "data_dir": str(resolve_project_path("data")),
         }
     )
-RUNTIME_DATA_DIR = Path(CONFIG["paths"].get("data_dir", "data"))
-if not RUNTIME_DATA_DIR.is_absolute():
-    RUNTIME_DATA_DIR = BASE_DIR / RUNTIME_DATA_DIR
+RUNTIME_DATA_DIR = resolve_project_path(CONFIG["paths"].get("data_dir", "data"))
 RUNTIME_DATA_DIR.mkdir(parents=True, exist_ok=True)
 REGISTRY = EngineRegistry().discover()
 PIPELINE = VideoPipelineManager(BASE_DIR, REGISTRY)
-CANVA_CLIENT = CanvaClient(BASE_DIR)
+CANVA_CLIENT = CanvaClient(
+    BASE_DIR,
+    tokens_path=RUNTIME_ROOT / "canva_tokens.json" if IS_VERCEL else None,
+)
 DESK_DASH_SERVICE = DeskDashService(BASE_DIR, data_dir=RUNTIME_DATA_DIR)
 
 for _dir_key, _default_name in (
@@ -60,10 +58,9 @@ for _dir_key, _default_name in (
     ("music_dir", "music"),
     ("sample_data_dir", "sample_data"),
 ):
-    _target = Path(CONFIG.get("paths", {}).get(_dir_key, _default_name))
-    if not _target.is_absolute():
-        _target = BASE_DIR / _target
-    _target.mkdir(parents=True, exist_ok=True)
+    _target = resolve_project_path(CONFIG.get("paths", {}).get(_dir_key, _default_name))
+    if not IS_VERCEL or _dir_key != "sample_data_dir":
+        _target.mkdir(parents=True, exist_ok=True)
 
 STATIC_DIR = BASE_DIR / "static"
 if not STATIC_DIR.is_dir() and not IS_VERCEL:
@@ -81,8 +78,7 @@ if _legacy_voice_previews.is_dir():
 NOTEBOOKS_CACHE_PATH = RUNTIME_DATA_DIR / "notebooks_cache.json"
 NOTEBOOKS_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
 def _configured_path(key: str) -> Path:
-    path = Path(CONFIG["paths"][key])
-    return (path if path.is_absolute() else BASE_DIR / path).resolve()
+    return resolve_project_path(CONFIG["paths"][key])
 
 
 OUTPUT_DIR = _configured_path("output_dir")
@@ -98,7 +94,9 @@ CANVA_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 CANVA_BULK_SERVICE = CanvaBulkService(BASE_DIR, OUTPUT_DIR / "canva_bulk_clips", temp_dir=TEMP_DIR)
 NOTEBOOK_MANAGER_SERVICE = NotebookManagerService(BASE_DIR, CONFIG)
 LOCAL_SOURCE_SESSIONS: dict[str, list[dict[str, Any]]] = {}
-SUBTITLE_PRESETS_PATH = BASE_DIR / "config" / "subtitle_presets.json"
+SUBTITLE_PRESETS_PATH = (
+    RUNTIME_ROOT / "subtitle_presets.json" if IS_VERCEL else BASE_DIR / "config" / "subtitle_presets.json"
+)
 
 
 def resolve_dep(name: str) -> Any:

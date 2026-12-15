@@ -14,7 +14,6 @@ Klucze używane z `config.json`:
 
 from __future__ import annotations
 
-import os
 import shutil
 import sqlite3
 from datetime import datetime
@@ -22,8 +21,9 @@ from pathlib import Path
 
 import config_loader
 from database.pg_adapter import PgConnection, get_pg_connection, is_postgres_enabled
+from database.book_schema import initialize_book_schema
 
-PROJECT_ROOT = getattr(config_loader, "PROJECT_ROOT", Path(__file__).resolve().parent.parent)
+PROJECT_ROOT = config_loader.PROJECT_ROOT
 
 MAX_BACKUPS = 7
 
@@ -32,8 +32,8 @@ def get_db_path(db_path: Path | None = None) -> Path:
     """Zwraca ścieżkę do pliku bazy danych SQLite (na Vercel używa /tmp)."""
     if db_path is not None:
         return Path(db_path)
-    if os.getenv("VERCEL"):
-        return Path("/tmp/learning_os.db")
+    if config_loader.IS_VERCEL:
+        return config_loader.resolve_project_path("data/learning_os.db")
     return PROJECT_ROOT / "data" / "learning_os.db"
 
 
@@ -140,10 +140,27 @@ def _init_postgres() -> None:
             created_at TEXT NOT NULL
         )""",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TEXT NOT NULL DEFAULT ''",
+        """CREATE TABLE IF NOT EXISTS cloud_kv (
+            key TEXT PRIMARY KEY,
+            value_json TEXT NOT NULL DEFAULT '{}',
+            updated_at TEXT NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS remote_jobs (
+            id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL DEFAULT 1,
+            job_type TEXT NOT NULL,
+            payload_json TEXT NOT NULL DEFAULT '{}',
+            status TEXT NOT NULL DEFAULT 'queued',
+            result_json TEXT NOT NULL DEFAULT '{}',
+            error_text TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )""",
     ]
     with get_pg_connection() as conn:
         for stmt in ddl_statements:
             conn.execute(stmt)
+        initialize_book_schema(conn, postgres=True)
         conn.commit()
 
 
@@ -153,7 +170,7 @@ def init_db(db_path: Path | None = None) -> Path:
         _init_postgres()
         return Path("neon://postgresql")
     target = get_db_path(db_path)
-    if not os.getenv("VERCEL"):
+    if not config_loader.IS_VERCEL:
         _backup_database(target)
 
     with get_connection(target) as conn:
@@ -222,8 +239,27 @@ def init_db(db_path: Path | None = None) -> Path:
                 status TEXT NOT NULL DEFAULT 'info',
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS cloud_kv (
+                key TEXT PRIMARY KEY,
+                value_json TEXT NOT NULL DEFAULT '{}',
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS remote_jobs (
+                id TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL DEFAULT 1,
+                job_type TEXT NOT NULL,
+                payload_json TEXT NOT NULL DEFAULT '{}',
+                status TEXT NOT NULL DEFAULT 'queued',
+                result_json TEXT NOT NULL DEFAULT '{}',
+                error_text TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
             """
         )
+        initialize_book_schema(conn)
         _ensure_column(conn, "users", "last_login_at", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "flashcard_decks", "user_id", "INTEGER NOT NULL DEFAULT 1")
         _ensure_column(conn, "desk_dash_decks", "user_id", "INTEGER NOT NULL DEFAULT 1")

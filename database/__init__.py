@@ -12,6 +12,8 @@ Klucze używane z `config.json`:
     Brak.
 """
 
+from database.book_repository import BookRepository
+from database.cloud_repository import CloudRepository
 from database.connection import get_connection, get_db_path, init_db
 from database.migrations import run_migrations
 from database.repositories import (
@@ -27,6 +29,8 @@ __all__ = [
     "init_db",
     "run_migrations",
     "FlashcardRepository",
+    "BookRepository",
+    "CloudRepository",
     "DeskDashRepository",
     "CanvaQueueRepository",
     "UserRepository",

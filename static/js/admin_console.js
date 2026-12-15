@@ -5,6 +5,7 @@
     { id: 'desk_dash', label: 'Desk Dash', desc: 'Zestawy i Ghost Run', icon: '🎮', color: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200' },
     { id: 'canva_bulk', label: 'Canva Bulk Create', desc: 'Paczki ZIP i kolejka YT', icon: '🎨', color: 'border-amber-400/40 bg-orange-500/15 text-orange-200' },
     { id: 'notebook_manager', label: 'Notebook Manager', desc: 'Studio, Czat i Mapa Myśli', icon: '📓', color: 'border-sky-400/40 bg-sky-500/15 text-sky-200' },
+    { id: 'book_reader', label: 'Book Reader 3D', desc: 'PDF, zakładki i notatki', icon: '📖', color: 'border-amber-400/40 bg-amber-500/15 text-amber-200' },
   ];
 
   let allUsers = [];

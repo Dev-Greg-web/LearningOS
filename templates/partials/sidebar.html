@@ -87,6 +87,16 @@
               <span class="truncate">Notebook Manager</span>
             </span>
           </button>
+
+          {% if current_user and (current_user.role == 'admin' or 'book_reader' in current_user.permissions) %}
+          <button type="button" data-os-module="book-reader"
+                  class="os-module-btn os-module-btn-idle flex w-full items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-[13px] transition-all duration-150">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <i data-lucide="book-open-check" class="h-4 w-4 shrink-0"></i>
+              <span class="truncate">Book Reader 3D</span>
+            </span>
+          </button>
+          {% endif %}
         </nav>
 
         <div class="border-t hairline pt-4 space-y-2">

@@ -29,7 +29,7 @@ STUDIO_ARTIFACT_TYPES: list[dict[str, str]] = [
     {"id": "infographic", "label": "Infographic", "icon": "bar-chart-2", "nlm_selector_text": "Infographic|Infografika"},
     {"id": "timeline", "label": "Oś czasu", "icon": "clock", "nlm_selector_text": ""},
     {"id": "cause_effect", "label": "Przyczyna → Skutek", "icon": "workflow", "nlm_selector_text": ""},
-    {"id": "comic", "label": "Komiks", "icon": "book-open", "nlm_selector_text": ""},
+    {"id": "comic", "label": "Komiks", "icon": "book-open", "nlm_selector_text": "Comic|Komiks"},
 ]
 
 IGNORED_MATERIAL_ICONS: set[str] = {

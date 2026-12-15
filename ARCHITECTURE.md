@@ -31,6 +31,7 @@ VideoFactory/
 ├── database/                             # Centralna trwała baza danych SQLite (data/learning_os.db, WAL)
 │   ├── __init__.py                       # Cienka fasada pakietu database/ (34 L)
 │   ├── connection.py                     # Połączenie WAL, init_db(), dzienny backup do data/backups/ (102 L)
+│   ├── book_repository.py                # Repozytorium CRUD: książki PDF i notatki per strona (127 L)
 │   ├── repositories.py                   # Repozytoria CRUD: Flashcard, DeskDash, CanvaQueue (156 L)
 │   └── migrations.py                     # Idempotentny importer z JSON do SQLite przy starcie (72 L)
 ├── routers/                              # Modułowe routery FastAPI
@@ -46,6 +47,7 @@ VideoFactory/
 │   ├── canva_bulk.py                     # /api/canva-bulk/* (auto-unzip .zip, kolejka YouTube 18:00)
 │   ├── desk_dash.py                      # /api/desk-dash/* (konfiguracja, zestawy, Ghost Run)
 │   ├── fiszki.py                         # /api/fiszki/* (talie fiszek i postęp Spaced Repetition w SQLite) (89 L)
+│   ├── book_reader.py                    # /api/books/* (upload PDF, zakładka postępu, notatki per strona) (155 L)
 │   ├── learning_tts.py                   # /api/learning/tts (edge-tts + cache SHA-256 MP3) (57 L)
 │   ├── notebook_manager.py               # /api/notebook-manager/* (notatniki, czat, Mapa Myśli v2)
 │   └── notebook_manager_artifacts.py     # /api/notebook-manager/artifacts/* (Studio, kosz, MP4, Magic Layers)
@@ -86,6 +88,7 @@ VideoFactory/
 │       ├── nm_modals.html                # Modale tworzenia notatnika, konfiguratory Studio i Magic Layers
 │       ├── desk_dash.html                # Integracja i panel konfiguracyjny Desk Dash
 │       ├── canva_bulk.html               # Moduł Canva Bulk Create + kolejka YouTube 18:00
+│       ├── book_reader.html              # Moduł Book Reader 3D (PDF.js + przewracanie 3D + notatki)
 │       └── soon_module.html              # Ekran modułów planowanych (Flashcards / VoiceStudio)
 │
 ├── static/
@@ -94,12 +97,15 @@ VideoFactory/
 │   │   ├── login.css                     # Style ekranu logowania (Ambient Mesh Glow, gradient border, shimmer) (130 L)
 │   │   ├── theme_cosmic.css              # Motyw Luminous Neon Aurora + Obsidian Glass (260 L)
 │   │   ├── theme_aurora_views.css        # Nadpisania Neon Aurora dla zakładek poza Desk Dash (114 L)
-│   │   └── fiszki.css                    # Style 3D Flip (backface-visibility), Shock Stepper (120 L)
+│   │   ├── fiszki.css                    # Style 3D Flip (backface-visibility), Shock Stepper (120 L)
+│   │   ├── mobile_perf.css               # Optymalizacja GPU dla urządzeń mobilnych (<= 768px)
+│   │   └── book_reader.css               # Style sceny 3D książki, animacji przewracania i panelu notatek
 │   └── js/
 │       ├── main.js                       # Punkt startowy inicjalizujący wszystkie moduły po DOMContentLoaded
 │       ├── core/                         # Stan globalny, nawigacja, efekty dźwiękowe, SSE Drawer
 │       │   ├── state.js
-│       │   ├── navigation.js             # Nawigacja modułów Learning OS i zakładek (191 L)
+│       │   ├── lazy_loader.js            # Leniwe ładowanie skryptów modułów na żądanie z cache
+│       │   ├── navigation.js             # Nawigacja modułów Learning OS i zakładek (182 L)
 │       │   ├── sound_fx.js
 │       │   └── sse_drawer.js
 │       ├── vf/                           # Logika AI Video Factory
@@ -126,6 +132,11 @@ VideoFactory/
 │       │   ├── fiszki_decks_ui.js        # Lista talii, upload CSV i modal promptu AI (130 L)
 │       │   ├── fiszki_shock_ui.js        # Renderer i zdarzenia Shock Learning + TTS + timer (164 L)
 │       │   └── fiszki_ui.js              # Kontroler UI Fiszek, 3D Flip, Podsumowanie i skróty (283 L)
+│       ├── reader/                       # Moduł Book Reader 3D (PDF.js + 3D Page Turn + notatki)
+│       │   ├── pdf_bridge.js             # Leniwe ładowanie PDF.js + cache IndexedDB
+│       │   ├── page_flip_3d.js           # Silnik przewracania 3D + wirtualizacja Canvas (3 strony)
+│       │   ├── notes_panel.js            # Notatki per strona, spis stron i eksport do Fiszek
+│       │   └── book_reader.js            # Kontroler główny, zakładka i pasek postępu
 │       └── nm/                           # Logika Notebook Managera v4–v7
 │           ├── state.js
 │           ├── workspace.js              # Lista notatników, źródeł, synchronizacja i czat NLM
@@ -357,3 +368,5 @@ Plik `batch.json` stanowi standardowy kontrakt wejściowy dla silników opartych
 - **`routers/admin.py`**: chroniony serwerowo widok `GET /admin` oraz API `/api/admin/overview`, `/api/admin/users`, `/api/admin/users/{id}/reset-password`, `/api/admin/logs` z ochroną konta `id=1`.
 - **`database/audit_log.py`**: repozytorium `AuditLogRepository` (`admin_audit_logs`) rejestrujące operacje na kontach i logowania.
 - **`templates/admin.html` + `static/css/admin.css` + `static/js/admin_console.js`**: pełnoekranowe centrum dowodzenia (KPI, kreator kont z generatorem haseł i kafelkami modułów, wyszukiwarka/filtry kont, dziennik bezpieczeństwa).
+- **Moduły uprawnień**: `ai_video_factory`, `fiszki`, `desk_dash`, `canva_bulk`, `notebook_manager` oraz `book_reader` (Book Reader 3D); administrator przydziela je przy tworzeniu i edycji konta. API czytnika wymaga sesji i uprawnienia, a książki oraz notatki są filtrowane po `user_id`.
+- **Book Reader 3D**: `routers/book_reader.py`, `database/book_repository.py`, `database/book_schema.py`, `templates/partials/book_reader.html` i `static/js/reader/` obsługują PDF.js, zapis zakładki i notatki. Tymczasowe pliki PDF na Vercel trafiają do `/tmp/books/`.

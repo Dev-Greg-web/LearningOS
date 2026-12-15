@@ -38,6 +38,8 @@
   <link rel="stylesheet" href="/static/css/theme_cosmic.css" />
   <link rel="stylesheet" href="/static/css/theme_aurora_views.css" />
   <link rel="stylesheet" href="/static/css/fiszki.css" />
+  <link rel="stylesheet" href="/static/css/mobile_perf.css" />
+  <link rel="stylesheet" href="/static/css/book_reader.css" />
 </head>
 <body class="flex flex-col h-screen w-full bg-canvas text-ink antialiased overflow-hidden">
 
@@ -68,50 +70,23 @@
 {% include "partials/canva_bulk.html" %}
 {% include "partials/notebook_manager.html" %}
 {% include "partials/fiszki.html" %}
+{% include "partials/book_reader.html" %}
 {% include "partials/soon_module.html" %}
     </main>
   </div>
 
+  {% set viewer = current_user|default({'role': 'guest', 'permissions': []}) %}
+  <script>
+    window.LEARNING_OS_USER = {{ {'role': viewer.role, 'permissions': viewer.permissions}|tojson }};
+  </script>
+  <script>
+    window.LEARNING_OS_USER = {{ current_user | tojson if current_user else 'null' }};
+  </script>
   <script defer src="/static/js/core/state.js"></script>
   <script defer src="/static/js/core/sound_fx.js"></script>
+  <script defer src="/static/js/core/lazy_loader.js"></script>
   <script defer src="/static/js/core/navigation.js"></script>
   <script defer src="/static/js/core/sse_drawer.js"></script>
-  <script defer src="/static/js/vf/project_sources.js"></script>
-  <script defer src="/static/js/vf/styles_config.js"></script>
-  <script defer src="/static/js/vf/voices.js"></script>
-  <script defer src="/static/js/vf/voices_actions.js"></script>
-  <script defer src="/static/js/vf/comic_cast.js"></script>
-  <script defer src="/static/js/vf/transitions.js"></script>
-  <script defer src="/static/js/vf/music_audio.js"></script>
-  <script defer src="/static/js/vf/subtitles_presets.js"></script>
-  <script defer src="/static/js/vf/subtitles_spline.js"></script>
-  <script defer src="/static/js/vf/subtitles_controls.js"></script>
-  <script defer src="/static/js/vf/subtitles_preview.js"></script>
-  <script defer src="/static/js/vf/subtitles_init.js"></script>
-  <script defer src="/static/js/vf/gallery_settings.js"></script>
-  <script defer src="/static/js/vf/elevenlabs_settings.js"></script>
-  <script defer src="/static/js/modules/desk_dash.js"></script>
-  <script defer src="/static/js/modules/canva_bulk.js"></script>
-  <script defer src="/static/js/modules/fiszki_csv.js"></script>
-  <script defer src="/static/js/modules/fiszki_history.js"></script>
-  <script defer src="/static/js/modules/fiszki_engine.js"></script>
-  <script defer src="/static/js/modules/fiszki_tts.js"></script>
-  <script defer src="/static/js/modules/fiszki_decks_ui.js"></script>
-  <script defer src="/static/js/modules/fiszki_shock_ui.js"></script>
-  <script defer src="/static/js/modules/fiszki_ui.js"></script>
-  <script defer src="/static/js/nm/viewer_audio_video.js"></script>
-  <script defer src="/static/js/nm/viewer_timeline_quiz.js"></script>
-  <script defer src="/static/js/nm/viewer_slide_deck.js"></script>
-  <script defer src="/static/js/nm/viewer_infographic_report.js"></script>
-  <script defer src="/static/js/nm/viewer_comic.js"></script>
-  <script defer src="/static/js/nm/artifact_viewers.js"></script>
-  <script defer src="/static/js/nm/state.js"></script>
-  <script defer src="/static/js/nm/workspace.js"></script>
-  <script defer src="/static/js/nm/mindmap_v2.js"></script>
-  <script defer src="/static/js/nm/studio_config.js"></script>
-  <script defer src="/static/js/nm/studio_events.js"></script>
-  <script defer src="/static/js/nm/node_actions.js"></script>
-  <script defer src="/static/js/flashcards_typing.js"></script>
   <script defer src="/static/js/admin_panel.js"></script>
   <script defer src="/static/js/main.js"></script>
 </body>

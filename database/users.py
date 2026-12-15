@@ -30,6 +30,7 @@ ALL_MODULES = [
     "desk_dash",
     "canva_bulk",
     "notebook_manager",
+    "book_reader",
 ]
 
 

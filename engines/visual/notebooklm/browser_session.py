@@ -21,7 +21,10 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Callable
 
-from playwright.async_api import async_playwright
+try:
+    from playwright.async_api import async_playwright
+except ImportError:
+    async_playwright = None
 
 from config_loader import resolve_project_path
 from engines.gemini_web_bot import CHROME_PROFILE_LOCK, launch_visible_chrome

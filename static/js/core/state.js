@@ -56,3 +56,79 @@
       }
     }
 
+    function setStatusPill(id, label, online = null) {
+      const pill = document.getElementById(id);
+      if (!pill) return;
+      const text = pill.querySelector('span:last-child');
+      const dot = pill.querySelector('span:first-child');
+      if (text) text.textContent = label || 'Niedostępny';
+      if (dot) {
+        const color = online === true ? 'bg-emerald-400' : online === false ? 'bg-red-400' : 'bg-slate-500';
+        dot.className = `h-1.5 w-1.5 rounded-full shrink-0 ${color}`;
+      }
+    }
+
+    function healthSignal(timeout) {
+      return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(timeout)
+        : undefined;
+    }
+
+    function applySystemHealth(system) {
+      if (!system) return;
+      const label = system.status_label || 'Status systemu';
+      const online = !system.is_vercel;
+      ['status-google', 'status-nvenc', 'status-voicestudio', 'status-comfyui', 'dash-status-voicestudio', 'dash-status-canva', 'dash-status-vf']
+        .forEach((id) => setStatusPill(id, label, online));
+      setStatusPill('status-canva', system.is_vercel ? 'Cloud — lokalnie niedostępne' : label, online);
+      const mobilePill = document.getElementById('mobile-nvenc-pill');
+      if (mobilePill) mobilePill.textContent = system.is_vercel ? 'Cloud' : 'GPU...';
+    }
+
+    window.loadHealth = async function loadHealth() {
+      let systemStatus = null;
+      try {
+        const statusRes = await fetch('/api/system/status', { signal: healthSignal(2500) });
+        if (statusRes.ok) {
+          systemStatus = await statusRes.json();
+          if (systemStatus.is_vercel) {
+            applySystemHealth(systemStatus);
+            return systemStatus;
+          }
+        }
+      } catch (_) {}
+
+      try {
+        const res = await fetch('/api/health', { signal: healthSignal(3000) });
+        if (!res.ok) {
+          applySystemHealth(systemStatus);
+          return null;
+        }
+        const data = await res.json();
+        const google = data.google_session || {};
+        const voice = data.voicestudio_status || {};
+        const comfy = data.comfyui_status || {};
+        const canva = data.canva_status || {};
+        const online = (item) => Boolean(item.online ?? item.connected);
+        setStatusPill('status-google', google.label || (online(google) ? 'Zalogowany' : 'Brak sesji'), online(google));
+        setStatusPill('status-nvenc', data.nvenc_available ? 'NVENC OK' : 'CPU', Boolean(data.nvenc_available));
+        setStatusPill('status-voicestudio', voice.label || 'Niedostępny', online(voice));
+        setStatusPill('status-comfyui', comfy.label || 'Niedostępny', online(comfy));
+        setStatusPill('status-canva', canva.label || (online(canva) ? 'Połączono' : 'Niepołączono'), online(canva));
+        setStatusPill('dash-status-voicestudio', voice.label || 'Niedostępny', online(voice));
+        setStatusPill('dash-status-canva', canva.label || (online(canva) ? 'Połączono' : 'Niepołączono'), online(canva));
+        if (!state.activeEventSource) setStatusPill('dash-status-vf', 'Gotowe', true);
+        const mobilePill = document.getElementById('mobile-nvenc-pill');
+        if (mobilePill) mobilePill.textContent = data.nvenc_available ? 'NVENC OK' : 'CPU';
+        ['studio-lan-url', 'settings-lan-url'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = data.lan_url || '';
+        });
+        return data;
+      } catch (_) {
+        applySystemHealth(systemStatus);
+        return null;
+      }
+    };
+    window.__safeLoadHealth = window.loadHealth;
+

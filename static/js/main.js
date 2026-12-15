@@ -25,7 +25,20 @@
       }
     })();
 
-    // Inicjalizacja
+    // Inicjalizacja lekkiego rdzenia (ciężkie moduły i ich endpointy ładują się na żądanie)
+    window.initVideoFactoryModule = function initVideoFactoryModule() {
+      if (window.__vfInitialized) return;
+      window.__vfInitialized = true;
+      Promise.all([
+        typeof loadEngines === 'function' ? loadEngines() : Promise.resolve(),
+        typeof loadMusicAndConfig === 'function'
+          ? loadMusicAndConfig().then(() => (typeof loadVoiceStudioSelect === 'function' ? loadVoiceStudioSelect() : null))
+          : Promise.resolve(),
+        typeof loadVoices === 'function' ? loadVoices() : Promise.resolve(),
+        typeof loadSubtitlePresets === 'function' ? loadSubtitlePresets() : Promise.resolve(),
+      ]).catch(() => {});
+    };
+
     SoundFX.syncControls();
     refreshIcons();
     fetch('/api/system/status', { signal: AbortSignal.timeout(2500) })
@@ -40,4 +53,6 @@
         }
       })
       .catch(() => {});
-    Promise.all([loadHealth(), loadEngines(), loadMusicAndConfig().then(() => loadVoiceStudioSelect()), loadVoices(), loadSubtitlePresets()]);
+    if (typeof window.loadHealth === 'function') {
+      window.loadHealth().catch(() => {});
+    }

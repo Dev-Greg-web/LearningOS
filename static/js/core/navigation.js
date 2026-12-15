@@ -19,8 +19,13 @@
 
     const OS_SOON_MODULES = {};
 
-    function switchOsModule(moduleId) {
-      const validDirect = ['home', 'video-factory', 'fiszki', 'desk-dash', 'canva-bulk', 'notebook-manager'];
+    async function switchOsModule(moduleId) {
+      const currentUser = window.LEARNING_OS_USER;
+      const hasBookAccess = currentUser
+        ? (currentUser.role === 'admin' || (currentUser.permissions || []).includes('book_reader'))
+        : Boolean(document.querySelector('[data-os-module="book-reader"]'));
+      if (moduleId === 'book-reader' && !hasBookAccess) moduleId = 'home';
+      const validDirect = ['home', 'video-factory', 'fiszki', 'desk-dash', 'canva-bulk', 'notebook-manager', 'book-reader'];
       const targetId =
         validDirect.includes(moduleId) || OS_SOON_MODULES[moduleId]
           ? moduleId
@@ -33,6 +38,7 @@
       const fkContainer = document.getElementById('os-module-fiszki');
       const cbContainer = document.getElementById('os-module-canva-bulk');
       const nmContainer = document.getElementById('os-module-notebook-manager');
+      const brContainer = document.getElementById('os-module-book-reader');
       const soonContainer = document.getElementById('os-module-soon');
 
       const isHome = targetId === 'home';
@@ -41,6 +47,7 @@
       const isFiszki = targetId === 'fiszki';
       const isCanvaBulk = targetId === 'canva-bulk';
       const isNotebookManager = targetId === 'notebook-manager';
+      const isBookReader = targetId === 'book-reader';
       const isSoon = Boolean(OS_SOON_MODULES[targetId]);
 
       homeContainer?.classList.toggle('hidden', !isHome);
@@ -49,6 +56,7 @@
       fkContainer?.classList.toggle('hidden', !isFiszki);
       cbContainer?.classList.toggle('hidden', !isCanvaBulk);
       nmContainer?.classList.toggle('hidden', !isNotebookManager);
+      brContainer?.classList.toggle('hidden', !isBookReader);
       soonContainer?.classList.toggle('hidden', !isSoon);
 
       document.querySelectorAll('.os-module-btn').forEach((btn) => {
@@ -72,6 +80,8 @@
           activeLabel.textContent = 'Aktywny: Canva Bulk Create';
         } else if (isNotebookManager) {
           activeLabel.textContent = 'Aktywny: Notebook Manager';
+        } else if (isBookReader) {
+          activeLabel.textContent = 'Aktywny: Book Reader 3D';
         } else {
           activeLabel.textContent = `Podgląd: ${OS_SOON_MODULES[targetId].title} (soon)`;
         }
@@ -87,6 +97,9 @@
         if (iconWrap) iconWrap.innerHTML = `<i data-lucide="${escapeHtml(meta.icon)}" class="h-5 w-5"></i>`;
         refreshIcons();
       }
+      if (typeof window.ensureModuleLoaded === 'function' && targetId !== 'home' && !isSoon) {
+        await window.ensureModuleLoaded(targetId).catch((err) => console.error('[LazyLoader]', err));
+      }
       if (isNotebookManager && !state.nmNotebooksAutoLoaded && typeof window.loadNmNotebooksList === 'function') {
         state.nmNotebooksAutoLoaded = true;
         window.loadNmNotebooksList(false);
@@ -97,6 +110,9 @@
       if (isFiszki && typeof loadFiszkiModule === 'function') {
         loadFiszkiModule();
       }
+      if (isBookReader && typeof window.initBookReader === 'function') {
+        await window.initBookReader().catch((err) => console.error('[BookReader]', err));
+      }
       if (isCanvaBulk && typeof loadCanvaBulkState === 'function') {
         loadCanvaBulkState();
       } else if (!isCanvaBulk && typeof stopCanvaBulkPolling === 'function') {
@@ -105,9 +121,9 @@
       setSidebarOpen(false);
     }
 
-    function switchView(viewName) {
+    async function switchView(viewName) {
       if (state.activeModule !== 'video-factory') {
-        switchOsModule('video-factory');
+        await switchOsModule('video-factory');
       }
       state.activeView = viewName;
       document.querySelectorAll('.view-panel').forEach((panel) => {
@@ -184,7 +200,7 @@
           throw new Error(data.detail || `Błąd serwera (${res.status})`);
         }
         if (hint) hint.textContent = data.message || 'Zresetowano bota.';
-        await loadHealth();
+        if (typeof window.loadHealth === 'function') await window.loadHealth();
       } catch (err) {
         if (hint) hint.textContent = `Błąd: ${err.message}`;
       }

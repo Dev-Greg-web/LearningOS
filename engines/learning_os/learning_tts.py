@@ -19,18 +19,13 @@ Klucze używane z `config.json`:
 from __future__ import annotations
 
 import hashlib
-import os
 import re
 from pathlib import Path
 from typing import Any
 
-from config_loader import PROJECT_ROOT
+from config_loader import resolve_project_path
 
-TTS_CACHE_DIR: Path = (
-    Path("/tmp/learningos/data/tts_cache")
-    if os.getenv("VERCEL")
-    else PROJECT_ROOT / "data" / "tts_cache"
-)
+TTS_CACHE_DIR: Path = resolve_project_path("data/tts_cache")
 TTS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 ALLOWED_VOICES: dict[str, str] = {

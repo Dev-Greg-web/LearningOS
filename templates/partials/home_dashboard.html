@@ -217,6 +217,22 @@
                   <p class="text-xs text-muted leading-relaxed mt-1.5">3-kolumnowe Studio NotebookLM: źródła, most czatu, 8 generatorów Studio oraz interaktywne mapy myśli TapNote.</p>
                 </div>
               </button>
+
+              {% if current_user and (current_user.role == 'admin' or 'book_reader' in current_user.permissions) %}
+              <button type="button" data-os-launch="book-reader"
+                      class="saas-card neon-card-amber cosmic-module-card group text-left p-5 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="neon-icon-amber flex h-11 w-11 items-center justify-center rounded-xl transition-transform group-hover:scale-105">
+                    <i data-lucide="book-open-check" class="h-5 w-5"></i>
+                  </div>
+                  <span class="cosmic-badge-emerald rounded-full px-2.5 py-0.5 text-[10px] font-semibold">Nowość 3D</span>
+                </div>
+                <div>
+                  <h3 class="font-display text-base font-bold text-ink group-hover:text-amber-200 transition-colors">Book Reader 3D</h3>
+                  <p class="text-xs text-muted leading-relaxed mt-1.5">Czytnik PDF z realistycznym przewracaniem stron 3D, automatyczną zakładką, notatkami per strona i eksportem do Fiszek.</p>
+                </div>
+              </button>
+              {% endif %}
             </div>
           </div>
 

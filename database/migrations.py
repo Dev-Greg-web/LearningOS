@@ -21,7 +21,7 @@ from typing import Any
 
 import config_loader
 
-PROJECT_ROOT = getattr(config_loader, "PROJECT_ROOT", Path(__file__).resolve().parent.parent)
+PROJECT_ROOT = config_loader.PROJECT_ROOT
 from database.connection import get_connection
 from database.repositories import CanvaQueueRepository, DeskDashRepository
 

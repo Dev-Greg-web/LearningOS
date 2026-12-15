@@ -19,17 +19,41 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 from pathlib import Path
 from typing import Any
 
 PROJECT_ROOT: Path = Path(__file__).resolve().parent
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.json"
+IS_VERCEL: bool = (
+    os.getenv("VERCEL") == "1"
+    or os.getenv("IS_VERCEL") == "1"
+    or bool(os.getenv("VERCEL_ENV"))
+    or not os.access(PROJECT_ROOT, os.W_OK)
+)
+
+_WRITABLE_ROOT_PREFIXES = (
+    "temp",
+    "temp_assets",
+    "data",
+    "books",
+    "output",
+    "music",
+    "chrome_nlm_profile",
+    "chrome_profile",
+    "logs",
+)
 
 
 def resolve_project_path(raw_path: str | Path) -> Path:
-    """Rozwiązuje ścieżkę względem głównego katalogu projektu (`PROJECT_ROOT`), chyba że jest bezwzględna."""
+    """Rozwiązuje ścieżkę względem `PROJECT_ROOT` lub `/tmp` w środowisku read-only (Vercel)."""
     path = Path(raw_path)
-    return path if path.is_absolute() else (PROJECT_ROOT / path).resolve()
+    if path.is_absolute():
+        return path
+    clean = str(raw_path).lstrip("./\\").replace("\\", "/")
+    if IS_VERCEL and any(clean == p or clean.startswith(f"{p}/") for p in _WRITABLE_ROOT_PREFIXES):
+        return (Path("/tmp") / clean).resolve()
+    return (PROJECT_ROOT / path).resolve()
 
 
 DEFAULT_CONFIG: dict[str, Any] = {
@@ -110,7 +134,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "learning_os": {
         "desk_dash": {
             "app_url": "/desk-dash-app/",
-            "local_dir": r"d:\FullStackRoad\DeskDash",
+            "local_dir": "../DeskDash",
         },
         "canva_bulk": {
             "downloads_dir": "",
@@ -134,9 +158,12 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
 
 def load_config(config_path: Path | str = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
     """Wczytuje `config.json` i uzupełnia brakujące klucze wartościami domyślnymi."""
-    path = Path(config_path)
+    requested_path = Path(config_path)
+    runtime_path = resolve_project_path(f"data/{requested_path.name}") if IS_VERCEL else requested_path
+    path = runtime_path if runtime_path.is_file() else requested_path
     if not path.exists():
-        save_config(DEFAULT_CONFIG, path)
+        if not IS_VERCEL:
+            save_config(DEFAULT_CONFIG, path)
         return copy.deepcopy(DEFAULT_CONFIG)
 
     with path.open("r", encoding="utf-8") as handle:
@@ -150,6 +177,8 @@ def load_config(config_path: Path | str = DEFAULT_CONFIG_PATH) -> dict[str, Any]
 def save_config(config: dict[str, Any], config_path: Path | str = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
     """Zapisuje pełny słownik konfiguracji do pliku JSON na dysku."""
     path = Path(config_path)
+    if IS_VERCEL:
+        path = resolve_project_path(f"data/{path.name}")
     merged = deep_merge(DEFAULT_CONFIG, config)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as handle:

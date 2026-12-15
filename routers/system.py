@@ -41,7 +41,7 @@ from engines.subtitles.ass_generator import SubtitlePresetStore, SubtitleStyleCo
 from engines.subtitles.pro_renderer import ProSubtitleRenderer
 from engines.visual.notebooklm_engine import NotebookLMVisualEngine
 from routers import dependencies as deps
-from routers.auth import is_authenticated
+from routers.auth import get_current_user, is_authenticated
 router = APIRouter()
 IS_VERCEL = os.getenv("VERCEL") == "1" or bool(os.getenv("VERCEL_ENV"))
 
@@ -85,13 +85,14 @@ async def serve_index(request: Request) -> Response:
     """Serwuje główny pełnoekranowy interfejs dashboardu (Jinja2 lub fallback static)."""
     if not is_authenticated(request):
         return RedirectResponse(url="/login", status_code=302)
+    current_user = get_current_user(request) or {"role": "guest", "permissions": []}
     templates_dir = deps.resolve_dep("BASE_DIR") / "templates"
     if (templates_dir / "index.html").is_file():
         tpl = deps.resolve_dep("TEMPLATES")
         if tpl is None:
             from fastapi.templating import Jinja2Templates
             tpl = Jinja2Templates(directory=str(templates_dir))
-        return tpl.TemplateResponse(request, "index.html")
+        return tpl.TemplateResponse(request, "index.html", {"current_user": current_user})
     index_path = deps.resolve_dep("STATIC_DIR") / "index.html"
     if not index_path.exists():
         raise HTTPException(status_code=404, detail="Brak pliku index.html")
