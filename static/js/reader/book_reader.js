@@ -204,6 +204,16 @@
 
       // Otwórz od razu bez czekania na upload przez sieć
       await openBook(book, buffer);
+      await fetch('/api/books/register-local', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          book_id: book.id,
+          title: file.name,
+          total_pages: _totalPages,
+          file_size: file.size,
+        }),
+      }).catch(() => {});
       await refreshBooksList(book.id);
 
       // Jeśli plik < 3.8 MB, zsynchronizuj też plik z backendem w tle
@@ -238,6 +248,18 @@
       document.getElementById('br-book-select')?.addEventListener('change', (e) => {
         const b = _books.find((x) => x.id === e.target.value);
         if (b) openBook(b).catch((err) => alert(err.message));
+      });
+      document.getElementById('br-delete-book-btn')?.addEventListener('click', async () => {
+        const sel = document.getElementById('br-book-select');
+        const id = sel?.value || _activeBook?.id;
+        if (!id) return;
+        await fetch(`/api/books/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+        try {
+          const list = getLocalBooks().filter((b) => b.id !== id);
+          localStorage.setItem(localBooksKey(), JSON.stringify(list));
+        } catch (_) {}
+        if (_activeBook?.id === id) _activeBook = null;
+        await refreshBooksList(null);
       });
       document.getElementById('br-prev-btn')?.addEventListener('click', () => stepPage(-1));
       document.getElementById('br-next-btn')?.addEventListener('click', () => stepPage(1));

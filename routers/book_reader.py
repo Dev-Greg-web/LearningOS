@@ -68,6 +68,13 @@ class BookRegisterPayload(BaseModel):
     current_page: int = 1
 
 
+class BookLocalRegisterPayload(BaseModel):
+    book_id: str
+    title: str
+    total_pages: int = 0
+    file_size: int = 0
+
+
 class BookNotePayload(BaseModel):
     note_text: str
     highlight_quote: str = ""
@@ -96,7 +103,17 @@ async def save_book_annotations(book_id: str, payload: BookAnnotationsPayload, r
 @router.get("")
 async def list_books(request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
-    return {"books": [_public_book(book) for book in _REPO.list_books(user_id=user_id)]}
+    raw = _REPO.list_books(user_id=user_id)
+    by_title: dict[str, dict] = {}
+    for b in raw:
+        title = str(b.get("title") or "").strip()
+        if not title or (title == "Lokalny PDF" and int(b.get("total_pages") or 0) == 0 and int(b.get("current_page") or 1) <= 1):
+            continue
+        key = title.lower()
+        prev = by_title.get(key)
+        if not prev or int(b.get("total_pages") or 0) > int(prev.get("total_pages") or 0):
+            by_title[key] = b
+    return {"books": [_public_book(book) for book in by_title.values()]}
 
 
 @router.post("/upload")
@@ -142,6 +159,30 @@ async def register_local_book(request: Request, payload: BookRegisterPayload) ->
         user_id=user_id,
     )
     return {"book": _public_book(book)}
+
+
+@router.post("/register-local")
+async def register_local_pdf(request: Request, payload: BookLocalRegisterPayload) -> dict:
+    """Rejestruje lokalny plik PDF w bazie bez przesyłania pliku binarnego na serwer."""
+    user_id = int(_reader_user(request)["id"])
+    book = _REPO.upsert_book(
+        {
+            "id": payload.book_id,
+            "title": payload.title,
+            "file_path": "",
+            "total_pages": payload.total_pages,
+            "current_page": 1,
+        },
+        user_id=user_id,
+    )
+    return {"book": _public_book(book)}
+
+
+@router.delete("/{book_id}")
+async def delete_book_endpoint(book_id: str, request: Request) -> dict:
+    user_id = int(_reader_user(request)["id"])
+    deleted = _REPO.delete_book(book_id, user_id=user_id)
+    return {"ok": True, "deleted": deleted}
 
 
 @router.get("/{book_id}/file")
