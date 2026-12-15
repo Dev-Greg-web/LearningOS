@@ -1,240 +1,248 @@
-// Warstwa interaktywnego zeszytu ćwiczeń (Smart Workbook) dla Book Reader 3D
+// Kontroler Smart Workbook Pro (GoodNotes / Notability / Acrobat UX)
 (function () {
-  let _bookId = null, _annotations = [], _tool = 'browse', _color = '#1d4ed8', _fontSize = 15;
-  let _saveTimer = null, _dragBox = null, _moveItem = null, _focusId = null, _selectedId = null;
+  const S = () => window.WorkbookStore;
+  const R = () => window.WorkbookRender;
+  let _tool = 'browse', _color = '#1d4ed8', _fontSize = 15, _fontFamily = 'Inter, sans-serif';
+  let _bold = true, _italic = false, _align = 'left', _strokeWidth = 3, _hlWidth = 14, _opacity = 0.36;
+  let _shapeType = 'rect', _eraserSize = 24, _focusId = null;
+  let _drag = null, _action = null, _erasingDrag = false;
 
-  const cacheKey = (id) => `br_ann_${id}`;
-  const saveLocal = () => { if (_bookId) try { localStorage.setItem(cacheKey(_bookId), JSON.stringify(_annotations)); } catch (_) {} };
-  const getOpenPages = () => ({
+  const getPages = () => ({
     left: Number(document.getElementById('br-overlay-left')?.dataset.page || 0),
     right: Number(document.getElementById('br-overlay-right')?.dataset.page || 0),
   });
 
-  function scheduleSync() {
-    saveLocal(); if (!_bookId) return; clearTimeout(_saveTimer);
-    _saveTimer = setTimeout(() => {
-      fetch(`/api/books/${encodeURIComponent(_bookId)}/annotations`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ annotations: _annotations }) }).catch(() => {});
-    }, 500);
-  }
-  async function loadForBook(bookId) {
-    _bookId = bookId; _selectedId = null;
-    try { _annotations = JSON.parse(localStorage.getItem(cacheKey(bookId)) || '[]'); } catch (_) { _annotations = []; }
-    try {
-      const res = await fetch(`/api/books/${encodeURIComponent(bookId)}/annotations`);
-      if (res.ok) { const d = await res.json(); if (Array.isArray(d.annotations) && d.annotations.length > _annotations.length) { _annotations = d.annotations; saveLocal(); } }
-    } catch (_) {}
-  }
-  function renderCurrentSpread() {
-    const { left, right } = getOpenPages();
-    renderOverlay(document.getElementById('br-overlay-left'), left); renderOverlay(document.getElementById('br-overlay-right'), right);
-  }
-  function removeAnnotation(id) {
-    _annotations = _annotations.filter((x) => x.id !== id); if (_selectedId === id) _selectedId = null;
-    scheduleSync(); renderCurrentSpread();
+  function syncHistoryBtns() {
+    const u = document.getElementById('br-wb-undo-btn'), r = document.getElementById('br-wb-redo-btn');
+    const d = document.getElementById('br-wb-dup-btn'), del = document.getElementById('br-wb-del-btn');
+    if (u) u.disabled = !S().canUndo();
+    if (r) r.disabled = !S().canRedo();
+    const hasSel = S().getSelectedIds().size > 0;
+    if (d) d.disabled = !hasSel;
+    if (del) del.disabled = !hasSel;
   }
 
-  function startMovingItem(e, overlay, item, el) {
-    e.stopPropagation();
-    const rect = overlay.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    _moveItem = {
-      overlay, item, el, rect, moved: false, startClientX: e.clientX, startClientY: e.clientY,
-      offsetX: ((e.clientX - rect.left) / rect.width) * 100 - item.x,
-      offsetY: ((e.clientY - rect.top) / rect.height) * 100 - item.y,
-    };
-  }
-
-  function attachEraser(el, item) {
-    el.style.cursor = 'not-allowed'; el.title = 'Kliknij, aby usunąć';
-    el.onmouseenter = () => { el.style.outline = '2px solid #f43f5e'; };
-    el.onmouseleave = () => { el.style.outline = ''; };
-    el.onpointerdown = (e) => { e.stopPropagation(); e.preventDefault(); removeAnnotation(item.id); };
-  }
-
-  function setPaperState(el, grip, del, active) {
-    el.style.background = active ? 'rgba(255, 255, 255, 0.88)' : 'transparent';
-    el.style.border = 'none';
-    if (active) el.style.borderBottom = '2px solid #0ea5e9';
-    grip.style.opacity = del.style.opacity = active ? '1' : '0';
-  }
-
-  function buildTextItem(overlayEl, item, el) {
-    el.className = 'inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors';
-    const grip = document.createElement('span');
-    grip.textContent = '⋮⋮'; grip.title = 'Przeciągnij (lub z Alt)';
-    grip.className = 'cursor-grab text-[11px] font-bold text-slate-400 hover:text-slate-700 select-none px-0.5 transition-opacity';
-    const input = document.createElement('input');
-    input.type = 'text'; input.value = item.text || ''; input.placeholder = 'Wpisz...';
-    input.className = 'bg-transparent outline-none font-bold min-w-[55px]';
-    input.style.cssText = `color:${item.color || '#1d4ed8'};font-size:${item.fontSize || 15}px;width:${Math.max(6, (item.text || '').length + 2)}ch;`;
-    const del = document.createElement('button');
-    del.type = 'button'; del.textContent = '×'; del.title = 'Usuń wpis';
-    del.className = 'text-xs font-bold text-rose-500 hover:text-rose-700 px-1 rounded hover:bg-rose-50 transition-opacity';
-
-    setPaperState(el, grip, del, false);
-    el.append(grip, input, del);
-    if (_tool === 'eraser') {
-      input.style.pointerEvents = grip.style.pointerEvents = del.style.pointerEvents = 'none';
-      return attachEraser(el, item);
-    }
-    el.onmouseenter = () => setPaperState(el, grip, del, true);
-    el.onmouseleave = () => { if (document.activeElement !== input) setPaperState(el, grip, del, false); };
-    grip.onpointerdown = (e) => { _selectedId = item.id; startMovingItem(e, overlayEl, item, el); };
-    input.onpointerdown = (e) => {
-      _selectedId = item.id;
-      if (e.altKey) { e.preventDefault(); startMovingItem(e, overlayEl, item, el); } else e.stopPropagation();
-    };
-    input.onfocus = () => { _selectedId = item.id; setPaperState(el, grip, del, true); };
-    input.oninput = () => { item.text = input.value; input.style.width = `${Math.max(6, input.value.length + 2)}ch`; };
-    input.onblur = () => {
-      item.text = input.value.trim();
-      if (!item.text) return removeAnnotation(item.id);
-      setPaperState(el, grip, del, false); scheduleSync();
-    };
-    input.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') input.blur(); };
-    del.onpointerdown = (e) => e.stopPropagation();
-    del.onclick = (e) => { e.stopPropagation(); removeAnnotation(item.id); };
-    if (_focusId === item.id) { _focusId = null; setTimeout(() => input.focus(), 10); }
-  }
-
-  function renderOverlay(overlayEl, pageNum) {
-    if (!overlayEl) return;
-    overlayEl.innerHTML = ''; overlayEl.dataset.page = String(pageNum || 0);
-    const active = _tool !== 'browse' && pageNum > 0;
-    overlayEl.style.pointerEvents = active ? 'auto' : 'none';
-    overlayEl.style.cursor = _tool === 'text' ? 'text' : (_tool === 'eraser' ? 'not-allowed' : (active ? 'crosshair' : 'default'));
-    if (!pageNum) return;
-
-    _annotations.filter((a) => a.page === pageNum).forEach((item) => {
-      const el = document.createElement('div'); el.dataset.wbId = item.id;
-      el.style.cssText = `position:absolute;left:${item.x}%;top:${item.y}%;pointer-events:auto;z-index:35;`;
-      if (item.type === 'text') buildTextItem(overlayEl, item, el);
-      else {
-        el.style.width = `${item.w}%`; el.style.height = `${item.h}%`;
-        if (item.type === 'highlight') {
-          el.style.cssText += `background:${item.color || '#facc15'};opacity:0.35;border-radius:4px;`;
-          if (_selectedId === item.id && _tool !== 'eraser') el.style.outline = '1.5px dashed rgba(245,158,11,0.85)';
-          if (_tool === 'eraser') attachEraser(el, item);
-          else { el.style.cursor = 'grab'; el.title = 'Przeciągnij lub kliknij dwukrotnie, aby usunąć'; el.onpointerdown = (e) => { _selectedId = item.id; startMovingItem(e, overlayEl, item, el); }; el.ondblclick = (e) => { e.stopPropagation(); removeAnnotation(item.id); }; }
-        } else {
-          el.className = 'flex items-center justify-center rounded-md border-2 border-amber-400 bg-slate-900/95 text-[11px] font-bold text-amber-200 cursor-pointer select-none shadow-md';
-          el.textContent = 'Odsłoń';
-          if (_tool === 'eraser') attachEraser(el, item);
-          else {
-            el.title = 'Kliknij, aby odsłonić · Przeciągnij lub kliknij dwukrotnie, aby usunąć';
-            el.onpointerdown = (e) => { _selectedId = item.id; startMovingItem(e, overlayEl, item, el); };
-            el.onclick = (e) => { e.stopPropagation(); if (el.dataset.justMoved === '1') { el.dataset.justMoved = '0'; return; } const rev = el.dataset.revealed === '1'; el.dataset.revealed = rev ? '0' : '1'; el.style.opacity = rev ? '1' : '0.12'; };
-            el.ondblclick = (e) => { e.stopPropagation(); removeAnnotation(item.id); };
-          }
-        }
-      }
-      overlayEl.appendChild(el);
-    });
-  }
-
-  function setColor(color) {
-    _color = color || '#1d4ed8';
+  function syncPropsBar() {
+    const sel = S().getSelectedItems()[0];
+    const mode = sel ? sel.type : _tool;
+    document.getElementById('br-wb-text-props')?.classList.toggle('hidden', mode !== 'text');
+    document.getElementById('br-wb-shape-props')?.classList.toggle('hidden', mode !== 'shape');
+    document.getElementById('br-wb-opacity-wrap')?.classList.toggle('hidden', mode !== 'highlight' && mode !== 'pen');
+    const c = sel?.color || _color;
     document.querySelectorAll('#br-workbook-toolbar .wb-color-btn').forEach((b) => {
-      const act = (b.dataset.wbColor || '').toLowerCase() === _color.toLowerCase();
-      ['ring-2', 'ring-amber-400', 'scale-110'].forEach((c) => b.classList.toggle(c, act));
+      b.classList.toggle('wb-active', (b.dataset.wbColor || '').toLowerCase() === c.toLowerCase());
     });
-    const item = _selectedId && _annotations.find((a) => a.id === _selectedId);
-    if (!item || (item.type !== 'text' && item.type !== 'highlight')) return;
-    item.color = _color;
-    const dom = document.querySelector(`[data-wb-id="${_selectedId}"]`);
-    if (dom) {
-      if (item.type === 'text') { const inp = dom.querySelector('input'); if (inp) inp.style.color = _color; }
-      else dom.style.backgroundColor = _color;
-    }
-    scheduleSync();
-  }
-  function setFontSize(size) {
-    _fontSize = Number(size) || 15;
+    const sz = sel?.fontSize || (mode === 'highlight' ? _hlWidth : (mode === 'pen' || mode === 'shape' ? _strokeWidth : _fontSize));
     document.querySelectorAll('#br-workbook-toolbar .wb-size-btn').forEach((b) => {
-      const act = Number(b.dataset.wbSize) === _fontSize;
-      ['bg-amber-500/25', 'text-amber-200', 'border-amber-400/40', 'font-bold'].forEach((c) => b.classList.toggle(c, act));
-      ['text-muted', 'border-transparent'].forEach((c) => b.classList.toggle(c, !act));
+      b.classList.toggle('wb-active', Number(b.dataset.wbSize) === Number(sz));
     });
-    const item = _selectedId && _annotations.find((a) => a.id === _selectedId);
-    if (!item || item.type !== 'text') return;
-    item.fontSize = _fontSize;
-    const inp = document.querySelector(`[data-wb-id="${_selectedId}"] input`);
-    if (inp) inp.style.fontSize = `${_fontSize}px`;
-    scheduleSync();
-  }
-  function setTool(toolName) {
-    _tool = toolName || 'browse';
-    if (_tool === 'text' && _color.toLowerCase() === '#facc15') setColor('#1d4ed8');
-    document.querySelectorAll('#br-workbook-toolbar .wb-tool-btn').forEach((b) => {
-      const act = b.dataset.wbTool === _tool;
-      ['bg-amber-500/20', 'text-amber-200', 'border-amber-400/40'].forEach((c) => b.classList.toggle(c, act));
-      ['text-muted', 'border-transparent'].forEach((c) => b.classList.toggle(c, !act));
-    });
-    renderCurrentSpread();
-  }
-  function clearCurrentPages() {
-    const { left, right } = getOpenPages(), pages = new Set([left, right].filter((p) => p > 0));
-    if (!pages.size || !_annotations.some((a) => pages.has(a.page))) return;
-    if (!confirm('Wyczyścić wszystkie adnotacje z aktualnie otwartych stron?')) return;
-    _annotations = _annotations.filter((a) => !pages.has(a.page));
-    _selectedId = null; scheduleSync(); renderCurrentSpread();
+    const range = document.getElementById('br-wb-size-range');
+    if (range) range.value = String(sz);
+    document.getElementById('br-wb-bold-btn')?.classList.toggle('wb-active', sel ? sel.bold !== false : _bold);
+    document.getElementById('br-wb-italic-btn')?.classList.toggle('wb-active', sel ? !!sel.italic : _italic);
+    document.querySelectorAll('.wb-align-btn').forEach((b) => b.classList.toggle('wb-active', b.dataset.wbAlign === (sel?.align || _align)));
+    document.querySelectorAll('.wb-shape-btn').forEach((b) => b.classList.toggle('wb-active', b.dataset.wbShape === (sel?.shapeType || _shapeType)));
+    const fontSel = document.getElementById('br-wb-font-select');
+    if (fontSel) fontSel.value = sel?.fontFamily || _fontFamily;
+    syncHistoryBtns();
   }
 
-  function bindOverlayEvents(overlayId, canvasId) {
+  function renderSpread() {
+    const { left, right } = getPages();
+    const opts = { tool: _tool, focusId: _focusId, handlers };
+    _focusId = null;
+    R().renderPageOverlay(document.getElementById('br-overlay-left'), left, opts);
+    R().renderPageOverlay(document.getElementById('br-overlay-right'), right, opts);
+    syncPropsBar();
+  }
+
+  const handlers = {
+    onSave: () => { S().scheduleSync(); syncHistoryBtns(); },
+    onRemoveEmpty: (id) => { S().removeIds([id]); renderSpread(); },
+    onOpenNote: (item) => {
+      const next = prompt('Treść notatki (Zapisz lub wyślij do Fiszek):', item.text || '');
+      if (next === null) return;
+      S().pushHistory(); item.text = next.trim(); S().scheduleSync(); renderSpread();
+    },
+    onItemPointerDown: (e, overlay, item, el) => {
+      e.stopPropagation();
+      if (_tool === 'eraser') { S().removeIds([item.id]); return renderSpread(); }
+      if (e.shiftKey || e.ctrlKey || e.metaKey) S().toggleSelect(item.id);
+      else if (!S().getSelectedIds().has(item.id)) S().select(item.id, false);
+      const rect = overlay.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      S().pushHistory();
+      const items = S().getSelectedItems().map((it) => ({
+        it, origX: it.x, origY: it.y, origX1: it.x1, origY1: it.y1, origX2: it.x2, origY2: it.y2,
+        origPts: Array.isArray(it.points) ? it.points.map((p) => [...p]) : null,
+      }));
+      _action = { kind: 'move', rect, startX: e.clientX, startY: e.clientY, moved: false, items, el };
+      renderSpread();
+    },
+    onResizeStart: (e, overlay, item, dir) => {
+      const rect = overlay.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      S().pushHistory();
+      _action = { kind: 'resize', rect, item, dir, startX: e.clientX, startY: e.clientY, orig: { x: item.x, y: item.y, w: item.w || 14, h: item.h || 6 } };
+    },
+    onRotateStart: (e, overlay, item, el) => {
+      const box = el.getBoundingClientRect();
+      S().pushHistory();
+      _action = { kind: 'rotate', item, cx: box.left + box.width / 2, cy: box.top + box.height / 2 };
+    },
+  };
+
+  function applyPropToSelected(mutator) {
+    const items = S().getSelectedItems();
+    if (!items.length) return false;
+    S().pushHistory();
+    items.forEach(mutator);
+    S().scheduleSync();
+    renderSpread();
+    return true;
+  }
+
+  function setTool(name) {
+    _tool = name || 'browse';
+    if (_tool === 'text' && _color.toLowerCase() === '#facc15') _color = '#1d4ed8';
+    if (_tool === 'highlight' && _color.toLowerCase() === '#0f172a') _color = '#facc15';
+    document.querySelectorAll('#br-workbook-toolbar .wb-tool-btn').forEach((b) => b.classList.toggle('wb-active', b.dataset.wbTool === _tool));
+    const ring = document.getElementById('wb-eraser-ring');
+    if (ring && _tool !== 'eraser') ring.style.display = 'none';
+    renderSpread();
+  }
+
+  function eraseAtPoint(clientX, clientY) {
+    const hit = document.elementsFromPoint(clientX, clientY).find((n) => n.dataset?.wbId || n.closest?.('[data-wb-id]'));
+    const node = hit?.dataset?.wbId ? hit : hit?.closest?.('[data-wb-id]');
+    if (node?.dataset?.wbId) { S().removeIds([node.dataset.wbId]); renderSpread(); }
+  }
+
+  function bindOverlay(overlayId, canvasId) {
     const overlay = document.getElementById(overlayId);
     if (!overlay || overlay.dataset.wbBound === '1') return;
     overlay.dataset.wbBound = '1';
+
     overlay.addEventListener('pointerdown', (e) => {
-      if (_tool === 'browse' || _tool === 'eraser') return;
-      const rect = overlay.getBoundingClientRect(), page = Number(overlay.dataset.page || 0);
-      if (!rect.width || !rect.height || !page) return;
-      const x = Math.max(0, Math.min(95, ((e.clientX - rect.left) / rect.width) * 100));
-      const y = Math.max(0, Math.min(95, ((e.clientY - rect.top) / rect.height) * 100));
-      e.preventDefault();
-      if (_tool === 'text') {
-        const id = `a_${Date.now()}`; _focusId = _selectedId = id;
-        _annotations.push({ id, page, type: 'text', x, y, text: '', color: _color, fontSize: _fontSize });
-        return renderOverlay(overlay, page);
+      const page = Number(overlay.dataset.page || 0);
+      if (!page || _tool === 'browse') {
+        if (_tool === 'browse' && S().getSelectedIds().size) { S().clearSelection(); renderSpread(); }
+        return;
       }
-      const previewBox = document.createElement('div');
-      previewBox.style.cssText = `position:absolute;left:${x}%;top:${y}%;width:0;height:0;border:2px dashed ${_color};background:${_color}33;pointer-events:none;z-index:40;`;
-      overlay.appendChild(previewBox);
-      _dragBox = { overlay, canvasId, page, startX: x, startY: y, rect, previewBox };
+      if (_tool === 'eraser') { _erasingDrag = true; eraseAtPoint(e.clientX, e.clientY); return; }
+      const rect = overlay.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = Math.max(0, Math.min(98, ((e.clientX - rect.left) / rect.width) * 100));
+      const y = Math.max(0, Math.min(98, ((e.clientY - rect.top) / rect.height) * 100));
+      e.preventDefault(); e.stopPropagation();
+
+      if (_tool === 'text') {
+        const id = `a_${Date.now()}`; _focusId = id;
+        S().addItem({ id, page, type: 'text', x, y, text: '', color: _color, fontSize: _fontSize, fontFamily: _fontFamily, bold: _bold, italic: _italic, align: _align });
+        return renderSpread();
+      }
+      if (_tool === 'note') {
+        const txt = prompt('Treść notatki samoprzylepnej:', '');
+        if (!txt || !txt.trim()) return;
+        S().addItem({ id: `a_${Date.now()}`, page, type: 'note', x, y, text: txt.trim() });
+        return renderSpread();
+      }
+      if (_tool === 'pen' || _tool === 'highlight') {
+        const svg = overlay.querySelector('svg');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        const sw = _tool === 'highlight' ? (_hlWidth * 0.18).toFixed(2) : (_strokeWidth * 0.16).toFixed(2);
+        path.setAttribute('fill', 'none'); path.setAttribute('stroke', _color);
+        path.setAttribute('stroke-width', sw); path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-opacity', _tool === 'highlight' ? String(_opacity) : '1');
+        svg?.appendChild(path);
+        _drag = { kind: 'stroke', overlay, page, points: [[x, y]], path, rect };
+        return;
+      }
+      const box = document.createElement('div');
+      box.style.cssText = `position:absolute;left:${x}%;top:${y}%;width:0;height:0;border:2px dashed ${_color};background:${_color}26;pointer-events:none;z-index:45;`;
+      overlay.appendChild(box);
+      _drag = { kind: 'box', overlay, canvasId, page, startX: x, startY: y, rect, box };
     });
   }
 
   window.addEventListener('pointermove', (e) => {
-    if (_moveItem) {
-      const { rect, item, el, offsetX, offsetY, startClientX, startClientY } = _moveItem;
-      if (Math.hypot(e.clientX - startClientX, e.clientY - startClientY) > 4) _moveItem.moved = true;
-      item.x = Math.max(0, Math.min(94, ((e.clientX - rect.left) / rect.width) * 100 - offsetX));
-      item.y = Math.max(0, Math.min(95, ((e.clientY - rect.top) / rect.height) * 100 - offsetY));
-      el.style.left = `${item.x}%`; el.style.top = `${item.y}%`;
+    const ring = document.getElementById('wb-eraser-ring');
+    if (ring && _tool === 'eraser') {
+      const over = e.target?.closest?.('.br-wb-overlay');
+      ring.style.display = over ? 'block' : 'none';
+      ring.style.left = `${e.clientX}px`; ring.style.top = `${e.clientY}px`;
+      ring.style.width = `${_eraserSize}px`; ring.style.height = `${_eraserSize}px`;
+      if (_erasingDrag && over) eraseAtPoint(e.clientX, e.clientY);
+    }
+    if (_action) {
+      if (_action.kind === 'move') {
+        const dx = ((e.clientX - _action.startX) / _action.rect.width) * 100;
+        const dy = ((e.clientY - _action.startY) / _action.rect.height) * 100;
+        if (Math.hypot(e.clientX - _action.startX, e.clientY - _action.startY) > 3) _action.moved = true;
+        _action.items.forEach(({ it, origX, origY, origX1, origY1, origX2, origY2, origPts }) => {
+          if (origPts) it.points = origPts.map(([px, py]) => [px + dx, py + dy]);
+          else {
+            it.x = Math.max(0, Math.min(95, origX + dx)); it.y = Math.max(0, Math.min(95, origY + dy));
+            if (typeof origX1 === 'number') { it.x1 = origX1 + dx; it.y1 = origY1 + dy; it.x2 = origX2 + dx; it.y2 = origY2 + dy; }
+          }
+        });
+        renderSpread();
+      } else if (_action.kind === 'resize') {
+        const dx = ((e.clientX - _action.startX) / _action.rect.width) * 100;
+        const dy = ((e.clientY - _action.startY) / _action.rect.height) * 100;
+        const { item, dir, orig } = _action;
+        if (dir.includes('e')) item.w = Math.max(4, orig.w + dx);
+        if (dir.includes('s')) item.h = Math.max(2.5, orig.h + dy);
+        if (dir.includes('w')) { item.x = Math.min(orig.x + orig.w - 4, orig.x + dx); item.w = Math.max(4, orig.w - dx); }
+        if (dir.includes('n')) { item.y = Math.min(orig.y + orig.h - 2.5, orig.y + dy); item.h = Math.max(2.5, orig.h - dy); }
+        renderSpread();
+      } else if (_action.kind === 'rotate') {
+        _action.item.rotation = Math.round((Math.atan2(e.clientY - _action.cy, e.clientX - _action.cx) * 180) / Math.PI + 90);
+        renderSpread();
+      }
       return;
     }
-    if (!_dragBox) return;
-    const { rect, startX, startY, previewBox } = _dragBox;
+    if (!_drag) return;
+    const { rect } = _drag;
     const cx = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
     const cy = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-    previewBox.style.left = `${Math.min(startX, cx)}%`; previewBox.style.top = `${Math.min(startY, cy)}%`;
-    previewBox.style.width = `${Math.abs(cx - startX)}%`; previewBox.style.height = `${Math.abs(cy - startY)}%`;
+    if (_drag.kind === 'stroke') {
+      const last = _drag.points[_drag.points.length - 1];
+      if (Math.hypot(cx - last[0], cy - last[1]) > 0.35) {
+        _drag.points.push([cx, cy]);
+        _drag.path.setAttribute('d', _drag.points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join(' '));
+      }
+    } else {
+      const { startX, startY, box } = _drag;
+      box.style.left = `${Math.min(startX, cx)}%`; box.style.top = `${Math.min(startY, cy)}%`;
+      box.style.width = `${Math.abs(cx - startX)}%`; box.style.height = `${Math.abs(cy - startY)}%`;
+    }
   });
 
   window.addEventListener('pointerup', (e) => {
-    if (_moveItem) {
-      if (_moveItem.moved && _moveItem.item.type === 'mask') _moveItem.el.dataset.justMoved = '1';
-      const didMove = _moveItem.moved; _moveItem = null;
-      if (didMove) scheduleSync();
+    _erasingDrag = false;
+    if (_action) {
+      if (_action.kind === 'move' && _action.moved && _action.el) _action.el.dataset.justMoved = '1';
+      _action = null; S().scheduleSync(); syncHistoryBtns();
       return;
     }
-    if (!_dragBox) return;
-    const { overlay, rect, startX, startY, page, canvasId, previewBox } = _dragBox;
-    previewBox.remove(); _dragBox = null;
-    const ex = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-    const ey = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-    const x = Math.min(startX, ex), y = Math.min(startY, ey), w = Math.max(3, Math.abs(ex - startX)), h = Math.max(2.5, Math.abs(ey - startY));
+    if (!_drag) return;
+    const d = _drag; _drag = null;
+    if (d.kind === 'stroke') {
+      d.path?.remove();
+      if (d.points.length < 2) return;
+      S().addItem({
+        id: `a_${Date.now()}`, page: d.page, type: _tool, points: d.points, color: _color,
+        strokeWidth: _tool === 'highlight' ? _hlWidth : _strokeWidth, opacity: _tool === 'highlight' ? _opacity : 1,
+      });
+      return renderSpread();
+    }
+    d.box.remove();
+    const ex = Math.max(0, Math.min(100, ((e.clientX - d.rect.left) / d.rect.width) * 100));
+    const ey = Math.max(0, Math.min(100, ((e.clientY - d.rect.top) / d.rect.height) * 100));
+    const x = Math.min(d.startX, ex), y = Math.min(d.startY, ey), w = Math.max(2.5, Math.abs(ex - d.startX)), h = Math.max(2, Math.abs(ey - d.startY));
     if (_tool === 'snip') {
-      const src = document.getElementById(canvasId), preview = document.getElementById('br-snip-preview');
+      const src = document.getElementById(d.canvasId), preview = document.getElementById('br-snip-preview');
       if (src && preview && src.width > 0) {
         const tmp = document.createElement('canvas');
         tmp.width = Math.max(40, (w / 100) * src.width); tmp.height = Math.max(40, (h / 100) * src.height);
@@ -243,9 +251,12 @@
       }
       return document.getElementById('br-snip-modal')?.classList.remove('hidden');
     }
-    const id = `a_${Date.now()}`; _selectedId = id;
-    _annotations.push({ id, page, type: _tool, x, y, w, h, color: _color });
-    scheduleSync(); renderOverlay(overlay, page);
+    if (_tool === 'shape') {
+      S().addItem({ id: `a_${Date.now()}`, page: d.page, type: 'shape', shapeType: _shapeType, x, y, w, h, x1: d.startX, y1: d.startY, x2: ex, y2: ey, color: _color, strokeWidth: _strokeWidth });
+    } else {
+      S().addItem({ id: `a_${Date.now()}`, page: d.page, type: _tool, x, y, w, h, color: _color });
+    }
+    renderSpread();
   });
 
   function exportCurrentPagePng() {
@@ -254,24 +265,42 @@
     const out = document.createElement('canvas'); out.width = src.width; out.height = src.height;
     const ctx = out.getContext('2d'); ctx.drawImage(src, 0, 0);
     const page = Number(document.getElementById('br-overlay-right')?.dataset.page || 1);
-    _annotations.filter((a) => a.page === page).forEach((a) => {
-      const px = (a.x / 100) * out.width, py = (a.y / 100) * out.height;
-      if (a.type === 'highlight') { ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = a.color || '#facc15'; ctx.fillRect(px, py, (a.w / 100) * out.width, (a.h / 100) * out.height); ctx.restore(); }
-      else if (a.type === 'text') { ctx.fillStyle = a.color || '#1d4ed8'; ctx.font = `bold ${(a.fontSize || 15) * 1.5}px Inter, sans-serif`; ctx.fillText(a.text || '', px, py + 20); }
-    });
+    R().renderToCanvas(ctx, page, out.width, out.height);
     const link = document.createElement('a'); link.download = `strona-${page}.png`; link.href = out.toDataURL('image/png'); link.click();
   }
 
   function initToolbar() {
-    bindOverlayEvents('br-overlay-left', 'br-canvas-left'); bindOverlayEvents('br-overlay-right', 'br-canvas-current');
-    const toolbar = document.getElementById('br-workbook-toolbar');
-    if (!toolbar || toolbar.dataset.wbToolbarBound === '1') return;
-    toolbar.dataset.wbToolbarBound = '1';
-    toolbar.querySelectorAll('.wb-tool-btn').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.wbTool || 'browse')));
-    toolbar.querySelectorAll('.wb-color-btn').forEach((b) => b.addEventListener('click', () => setColor(b.dataset.wbColor || '#1d4ed8')));
-    toolbar.querySelectorAll('.wb-size-btn').forEach((b) => b.addEventListener('click', () => setFontSize(b.dataset.wbSize || 15)));
+    bindOverlay('br-overlay-left', 'br-canvas-left'); bindOverlay('br-overlay-right', 'br-canvas-current');
+    const tb = document.getElementById('br-workbook-toolbar');
+    if (!tb || tb.dataset.wbBound === '1') return;
+    tb.dataset.wbBound = '1';
+    if (!document.getElementById('wb-eraser-ring')) {
+      const ring = document.createElement('div'); ring.id = 'wb-eraser-ring'; ring.className = 'wb-eraser-ring'; document.body.appendChild(ring);
+    }
+    tb.querySelectorAll('.wb-tool-btn').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.wbTool)));
+    tb.querySelectorAll('.wb-color-btn').forEach((b) => b.addEventListener('click', () => { _color = b.dataset.wbColor || '#1d4ed8'; if (!applyPropToSelected((it) => { it.color = _color; })) syncPropsBar(); }));
+    tb.querySelectorAll('.wb-size-btn').forEach((b) => b.addEventListener('click', () => {
+      const v = Number(b.dataset.wbSize || 15);
+      _fontSize = v; _strokeWidth = v === 12 ? 2 : (v === 20 ? 5 : 3); _hlWidth = v === 12 ? 10 : (v === 20 ? 22 : 14);
+      if (!applyPropToSelected((it) => { if (it.type === 'text') it.fontSize = v; else it.strokeWidth = it.type === 'highlight' ? _hlWidth : _strokeWidth; })) syncPropsBar();
+    }));
+    document.getElementById('br-wb-size-range')?.addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      if (_tool === 'text') _fontSize = v; else if (_tool === 'highlight') _hlWidth = v; else _strokeWidth = v;
+      if (!applyPropToSelected((it) => { if (it.type === 'text') it.fontSize = v; else it.strokeWidth = v; })) syncPropsBar();
+    });
+    document.getElementById('br-wb-opacity-range')?.addEventListener('input', (e) => { _opacity = Number(e.target.value) / 100; if (!applyPropToSelected((it) => { it.opacity = _opacity; })) syncPropsBar(); });
+    document.getElementById('br-wb-font-select')?.addEventListener('change', (e) => { _fontFamily = e.target.value; if (!applyPropToSelected((it) => { if (it.type === 'text') it.fontFamily = _fontFamily; })) syncPropsBar(); });
+    document.getElementById('br-wb-bold-btn')?.addEventListener('click', () => { _bold = !_bold; if (!applyPropToSelected((it) => { if (it.type === 'text') it.bold = it.bold === false; })) syncPropsBar(); });
+    document.getElementById('br-wb-italic-btn')?.addEventListener('click', () => { _italic = !_italic; if (!applyPropToSelected((it) => { if (it.type === 'text') it.italic = !it.italic; })) syncPropsBar(); });
+    tb.querySelectorAll('.wb-align-btn').forEach((b) => b.addEventListener('click', () => { _align = b.dataset.wbAlign || 'left'; if (!applyPropToSelected((it) => { if (it.type === 'text') it.align = _align; })) syncPropsBar(); }));
+    tb.querySelectorAll('.wb-shape-btn').forEach((b) => b.addEventListener('click', () => { _shapeType = b.dataset.wbShape || 'rect'; if (!applyPropToSelected((it) => { if (it.type === 'shape') it.shapeType = _shapeType; })) syncPropsBar(); }));
+    document.getElementById('br-wb-undo-btn')?.addEventListener('click', () => { if (S().undo()) renderSpread(); });
+    document.getElementById('br-wb-redo-btn')?.addEventListener('click', () => { if (S().redo()) renderSpread(); });
+    document.getElementById('br-wb-dup-btn')?.addEventListener('click', () => { if (S().duplicateSelected().length) renderSpread(); });
+    document.getElementById('br-wb-del-btn')?.addEventListener('click', () => { if (S().removeIds([...S().getSelectedIds()])) renderSpread(); });
+    document.getElementById('br-wb-clear-page-btn')?.addEventListener('click', () => { const { left, right } = getPages(); if (confirm('Wyczyścić wszystkie adnotacje z aktualnie otwartych stron?') && S().clearPages([left, right])) renderSpread(); });
     document.getElementById('br-wb-export-btn')?.addEventListener('click', exportCurrentPagePng);
-    document.getElementById('br-wb-clear-page-btn')?.addEventListener('click', clearCurrentPages);
     document.getElementById('br-snip-close-btn')?.addEventListener('click', () => document.getElementById('br-snip-modal')?.classList.add('hidden'));
     document.getElementById('br-snip-save-btn')?.addEventListener('click', async () => {
       const front = document.getElementById('br-snip-front')?.value.trim(), back = document.getElementById('br-snip-back')?.value.trim();
@@ -280,15 +309,33 @@
       document.getElementById('br-snip-modal')?.classList.add('hidden');
     });
     window.addEventListener('keydown', (e) => {
-      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName || '')) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
       if (document.getElementById('os-module-book-reader')?.classList.contains('hidden')) return;
-      const k = e.key.toLowerCase(), map = { '1': 'browse', v: 'browse', '2': 'text', t: 'text', '3': 'highlight', h: 'highlight', '4': 'mask', m: 'mask', '5': 'eraser', e: 'eraser' };
-      if (map[k]) setTool(map[k]);
-      else if ((e.key === 'Delete' || e.key === 'Backspace') && _selectedId) { e.preventDefault(); removeAnnotation(_selectedId); }
+      const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+      if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey ? S().redo() : S().undo()) renderSpread(); }
+      else if (mod && k === 'y') { e.preventDefault(); if (S().redo()) renderSpread(); }
+      else if (mod && k === 'c') { if (S().copySelected()) e.preventDefault(); }
+      else if (mod && k === 'v') { if (S().pasteClipboard(getPages().right || getPages().left).length) { e.preventDefault(); renderSpread(); } }
+      else if (mod && k === 'd') { e.preventDefault(); if (S().duplicateSelected().length) renderSpread(); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && S().getSelectedIds().size) { e.preventDefault(); S().removeIds([...S().getSelectedIds()]); renderSpread(); }
+      else if (e.key === 'Escape') { S().clearSelection(); setTool('browse'); }
+      else if (!mod) { const map = { '1': 'browse', v: 'browse', '2': 'text', t: 'text', '3': 'highlight', h: 'highlight', '4': 'pen', p: 'pen', '5': 'shape', s: 'shape', '6': 'mask', m: 'mask', '7': 'eraser', e: 'eraser', '8': 'note', n: 'note' }; if (map[k]) setTool(map[k]); }
     });
+    syncPropsBar();
     if (typeof refreshIcons === 'function') refreshIcons();
   }
 
   initToolbar();
-  window.BookWorkbook = { loadForBook, renderSpreadOverlays: (l, r) => { initToolbar(); renderOverlay(document.getElementById('br-overlay-left'), l); renderOverlay(document.getElementById('br-overlay-right'), r); }, exportCurrentPagePng };
+  window.BookWorkbook = {
+    loadForBook: (id) => S().loadForBook(id),
+    renderSpreadOverlays: (l, r) => {
+      initToolbar();
+      const opts = { tool: _tool, focusId: _focusId, handlers };
+      _focusId = null;
+      R().renderPageOverlay(document.getElementById('br-overlay-left'), l, opts);
+      R().renderPageOverlay(document.getElementById('br-overlay-right'), r, opts);
+      syncPropsBar();
+    },
+    exportCurrentPagePng,
+  };
 })();

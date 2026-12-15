@@ -139,7 +139,9 @@ VideoFactory/
 │       │   ├── pdf_bridge.js             # Leniwe ładowanie PDF.js + cache IndexedDB
 │       │   ├── page_flip_3d.js           # Silnik przewracania 3D + wirtualizacja Canvas (3 strony)
 │       │   ├── notes_panel.js            # Notatki per strona, spis stron i eksport do Fiszek
-│       │   ├── book_workbook.js          # Warstwa Smart Workbook (wpisy papierowe, S/M/L, marker, zasłona, gumka)
+│       │   ├── workbook_store.js         # Stan adnotacji, historia Undo/Redo, schowek i sync
+│       │   ├── workbook_render.js        # Renderer SVG/HTML (pióro, kształty, marker, tekst, uchwyty)
+│       │   ├── book_workbook.js          # Kontroler Smart Workbook Pro, pasek kontekstowy, skróty
 │       │   └── book_reader.js            # Kontroler główny, zakładka i pasek postępu
 │       └── nm/                           # Logika Notebook Managera v4–v7
 │           ├── state.js

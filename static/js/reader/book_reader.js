@@ -97,6 +97,17 @@
     }, delay);
   }
 
+  function syncWorkbookOverlays() {
+    if (!window.BookWorkbook) return;
+    if (window.BookPageFlip3D.isDesktopSpread()) {
+      const leftPage = _currentPage % 2 === 1 ? _currentPage : _currentPage - 1;
+      const rightPage = leftPage + 1 <= _totalPages ? leftPage + 1 : 0;
+      window.BookWorkbook.renderSpreadOverlays(leftPage, rightPage);
+    } else {
+      window.BookWorkbook.renderSpreadOverlays(0, _currentPage);
+    }
+  }
+
   async function goToPage(page, animateDir = null) {
     const doc = window.BookPageFlip3D.getPdfDoc();
     if (!doc) return;
@@ -107,10 +118,7 @@
     updateProgressUi();
     window.BookNotesPanel.setPage(_currentPage);
     await window.BookPageFlip3D.renderSpread(_currentPage);
-    if (window.BookWorkbook) {
-      const leftPage = window.BookPageFlip3D.isDesktopSpread() && _currentPage > 1 ? _currentPage - 1 : 0;
-      window.BookWorkbook.renderSpreadOverlays(leftPage, _currentPage);
-    }
+    syncWorkbookOverlays();
     scheduleSaveProgress();
   }
 
@@ -186,14 +194,7 @@
     if (window.BookWorkbook) await window.BookWorkbook.loadForBook(book.id);
     window.BookNotesPanel.setPage(_currentPage);
     await window.BookPageFlip3D.renderSpread(_currentPage);
-    if (window.BookWorkbook) {
-      const leftPage = window.BookPageFlip3D.isDesktopSpread() && _currentPage > 1 ? _currentPage - 1 : 0;
-      window.BookWorkbook.renderSpreadOverlays(leftPage, _currentPage);
-    }
-    if (window.BookWorkbook) {
-      const leftPage = window.BookPageFlip3D.isDesktopSpread() && _currentPage > 1 ? _currentPage - 1 : 0;
-      window.BookWorkbook.renderSpreadOverlays(leftPage, _currentPage);
-    }
+    syncWorkbookOverlays();
     scheduleSaveProgress();
   }
 
@@ -323,8 +324,10 @@
       document.getElementById('br-bookmark-btn')?.addEventListener('click', () => goToPage(_bookmarkPage, 'next'));
       document.getElementById('br-zoom-btn')?.addEventListener('click', async (e) => {
         const z = window.BookPageFlip3D.toggleZoom();
-        e.currentTarget.textContent = `🔍 ${Math.round(z * 100)}%`;
+        e.currentTarget.innerHTML = `<i data-lucide="zoom-in" class="h-3.5 w-3.5"></i><span>${Math.round(z * 100)}%</span>`;
+        if (typeof refreshIcons === 'function') refreshIcons();
         await window.BookPageFlip3D.renderSpread(_currentPage);
+        syncWorkbookOverlays();
       });
       window.BookPageFlip3D.bindSwipeGestures(() => stepPage(-1), () => stepPage(1));
       window.BookNotesPanel.bindEvents((p) => goToPage(p));

@@ -63,29 +63,74 @@
             </div>
 
             <div id="br-book-viewport" class="hidden relative w-full h-full flex flex-col items-center justify-center gap-2">
-              <!-- Pasek narzędzi Smart Workbook -->
-              <div id="br-workbook-toolbar" class="relative z-20 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[#0d111c]/90 backdrop-blur-md px-2.5 py-1.5 text-[11px]">
-                <button type="button" data-wb-tool="browse" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium bg-amber-500/20 text-amber-200 border border-amber-400/40"><i data-lucide="mouse-pointer" class="h-3.5 w-3.5"></i><span>Przeglądaj</span></button>
-                <button type="button" data-wb-tool="text" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-muted hover:text-ink border border-transparent"><i data-lucide="type" class="h-3.5 w-3.5"></i><span>Wpisz</span></button>
-                <button type="button" data-wb-tool="highlight" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-muted hover:text-ink border border-transparent"><i data-lucide="highlighter" class="h-3.5 w-3.5"></i><span>Marker</span></button>
-                <button type="button" data-wb-tool="mask" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-muted hover:text-ink border border-transparent"><i data-lucide="eye-off" class="h-3.5 w-3.5"></i><span>Zasłona</span></button>
-                <button type="button" data-wb-tool="eraser" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-muted hover:text-ink border border-transparent"><i data-lucide="eraser" class="h-3.5 w-3.5"></i><span>Gumka</span></button>
-                <button type="button" data-wb-tool="snip" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-muted hover:text-ink border border-transparent"><i data-lucide="scissors" class="h-3.5 w-3.5"></i><span>+ Fiszka</span></button>
-                <span class="h-4 w-px bg-white/10 mx-0.5"></span>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" data-wb-color="#1d4ed8" class="wb-color-btn h-4 w-4 rounded-full bg-blue-700 ring-2 ring-amber-400 scale-110 transition" title="Niebieski długopis"></button>
-                  <button type="button" data-wb-color="#0f172a" class="wb-color-btn h-4 w-4 rounded-full bg-slate-900 border border-white/30 transition" title="Czarny atrament"></button>
-                  <button type="button" data-wb-color="#059669" class="wb-color-btn h-4 w-4 rounded-full bg-emerald-600 transition" title="Zielony"></button>
-                  <button type="button" data-wb-color="#e11d48" class="wb-color-btn h-4 w-4 rounded-full bg-rose-600 transition" title="Czerwony"></button>
-                  <button type="button" data-wb-color="#facc15" class="wb-color-btn h-4 w-4 rounded-full bg-yellow-400 transition" title="Żółty zakreślacz"></button>
+              <!-- Pasek narzędzi Smart Workbook Pro -->
+              <div id="br-workbook-toolbar" class="wb-toolbar-shell relative z-20 flex flex-col items-center gap-1.5 rounded-2xl px-3 py-2 text-[11px] max-w-full">
+                <div class="flex flex-wrap items-center justify-center gap-1">
+                  <!-- Grupa 1: Narzędzia główne -->
+                  <button type="button" data-wb-tool="browse" title="Zaznacz / Przeglądaj (1 / V)" class="wb-tool-btn wb-active inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium border border-transparent text-muted"><i data-lucide="mouse-pointer" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">Zaznacz</span></button>
+                  <button type="button" data-wb-tool="text" title="Tekst (2 / T)" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium border border-transparent text-muted"><i data-lucide="type" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">Tekst</span></button>
+                  <button type="button" data-wb-tool="highlight" title="Zakreślacz (3 / H)" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium border border-transparent text-muted"><i data-lucide="highlighter" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">Marker</span></button>
+                  <button type="button" data-wb-tool="pen" title="Pióro (4 / P)" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium border border-transparent text-muted"><i data-lucide="pen-tool" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">Pióro</span></button>
+                  <button type="button" data-wb-tool="shape" title="Kształty (5 / S)" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium border border-transparent text-muted"><i data-lucide="shapes" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">Kształt</span></button>
+                  <button type="button" data-wb-tool="mask" title="Zasłona (6 / M)" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium border border-transparent text-muted"><i data-lucide="eye-off" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">Zasłona</span></button>
+                  <button type="button" data-wb-tool="eraser" title="Gumka (7 / E)" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium border border-transparent text-muted"><i data-lucide="eraser" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">Gumka</span></button>
+                  <button type="button" data-wb-tool="note" title="Notatka samoprzylepna (8 / N)" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium border border-transparent text-muted"><i data-lucide="sticky-note" class="h-3.5 w-3.5"></i><span class="hidden md:inline">Notatka</span></button>
+                  <button type="button" data-wb-tool="snip" title="Wytnij fragment do Fiszek" class="wb-tool-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium border border-transparent text-muted"><i data-lucide="scissors" class="h-3.5 w-3.5"></i><span class="hidden md:inline">+ Fiszka</span></button>
+
+                  <span class="h-4 w-px bg-white/10 mx-1"></span>
+
+                  <!-- Grupa 2: Historia i akcje zaznaczenia -->
+                  <button type="button" id="br-wb-undo-btn" title="Cofnij (Ctrl+Z)" class="wb-action-btn rounded-lg p-1.5 text-muted border border-transparent"><i data-lucide="undo-2" class="h-3.5 w-3.5"></i></button>
+                  <button type="button" id="br-wb-redo-btn" title="Ponów (Ctrl+Shift+Z)" class="wb-action-btn rounded-lg p-1.5 text-muted border border-transparent"><i data-lucide="redo-2" class="h-3.5 w-3.5"></i></button>
+                  <button type="button" id="br-wb-dup-btn" title="Duplikuj zaznaczenie (Ctrl+D)" class="wb-action-btn rounded-lg p-1.5 text-muted border border-transparent"><i data-lucide="copy-plus" class="h-3.5 w-3.5"></i></button>
+                  <button type="button" id="br-wb-del-btn" title="Usuń zaznaczone (Del)" class="wb-action-btn rounded-lg p-1.5 text-rose-300 border border-transparent"><i data-lucide="x-circle" class="h-3.5 w-3.5"></i></button>
+
+                  <span class="h-4 w-px bg-white/10 mx-1"></span>
+
+                  <!-- Grupa 3: Strona i eksport -->
+                  <button type="button" id="br-wb-export-btn" title="Eksportuj stronę jako PNG" class="wb-action-btn inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2 py-1 font-medium text-emerald-200"><i data-lucide="download" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">PNG</span></button>
+                  <button type="button" id="br-wb-clear-page-btn" title="Wyczyść adnotacje na otwartych stronach" class="wb-action-btn inline-flex items-center gap-1 rounded-lg border border-rose-400/35 bg-rose-500/15 px-2 py-1 font-medium text-rose-200"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">Wyczyść</span></button>
                 </div>
-                <div class="flex items-center gap-0.5 ml-1">
-                  <button type="button" data-wb-size="12" class="wb-size-btn rounded px-1.5 py-0.5 text-muted hover:text-ink border border-transparent transition">S</button>
-                  <button type="button" data-wb-size="15" class="wb-size-btn rounded px-1.5 py-0.5 bg-amber-500/25 text-amber-200 border border-amber-400/40 font-bold transition">M</button>
-                  <button type="button" data-wb-size="20" class="wb-size-btn rounded px-1.5 py-0.5 text-muted hover:text-ink border border-transparent transition">L</button>
+
+                <!-- Kontekstowy pasek właściwości -->
+                <div id="br-wb-props-bar" class="flex flex-wrap items-center justify-center gap-2 pt-1 border-t border-white/10 w-full">
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" data-wb-color="#1d4ed8" class="wb-color-btn wb-active h-4 w-4 rounded-full bg-blue-700" title="Niebieski długopis"></button>
+                    <button type="button" data-wb-color="#0f172a" class="wb-color-btn h-4 w-4 rounded-full bg-slate-900 border border-white/30" title="Czarny atrament"></button>
+                    <button type="button" data-wb-color="#059669" class="wb-color-btn h-4 w-4 rounded-full bg-emerald-600" title="Zielony"></button>
+                    <button type="button" data-wb-color="#e11d48" class="wb-color-btn h-4 w-4 rounded-full bg-rose-600" title="Czerwony"></button>
+                    <button type="button" data-wb-color="#facc15" class="wb-color-btn h-4 w-4 rounded-full bg-yellow-400" title="Żółty zakreślacz"></button>
+                    <button type="button" data-wb-color="#7c3aed" class="wb-color-btn h-4 w-4 rounded-full bg-violet-600" title="Fioletowy"></button>
+                  </div>
+                  <div class="flex items-center gap-1">
+                    <button type="button" data-wb-size="12" class="wb-size-btn wb-prop-btn rounded px-1.5 py-0.5 border border-transparent text-muted">S</button>
+                    <button type="button" data-wb-size="15" class="wb-size-btn wb-prop-btn wb-active rounded px-1.5 py-0.5 border border-transparent font-bold">M</button>
+                    <button type="button" data-wb-size="20" class="wb-size-btn wb-prop-btn rounded px-1.5 py-0.5 border border-transparent text-muted">L</button>
+                    <input id="br-wb-size-range" type="range" min="1" max="28" value="15" title="Grubość / Rozmiar" class="w-16 accent-amber-400 cursor-pointer" />
+                  </div>
+                  <div id="br-wb-text-props" class="hidden flex items-center gap-1 pl-1 border-l border-white/10">
+                    <select id="br-wb-font-select" title="Czcionka" class="rounded-lg border border-white/10 bg-[#141927] px-1.5 py-0.5 text-[11px] text-ink focus:outline-none">
+                      <option value="Inter, sans-serif">Sans</option>
+                      <option value="Georgia, serif">Serif</option>
+                      <option value="'JetBrains Mono', monospace">Mono</option>
+                    </select>
+                    <button type="button" id="br-wb-bold-btn" title="Pogrubienie" class="wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="bold" class="h-3 w-3"></i></button>
+                    <button type="button" id="br-wb-italic-btn" title="Kursywa" class="wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="italic" class="h-3 w-3"></i></button>
+                    <button type="button" data-wb-align="left" title="Wyrównaj do lewej" class="wb-align-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="align-left" class="h-3 w-3"></i></button>
+                    <button type="button" data-wb-align="center" title="Wyśrodkuj" class="wb-align-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="align-center" class="h-3 w-3"></i></button>
+                    <button type="button" data-wb-align="right" title="Wyrównaj do prawej" class="wb-align-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="align-right" class="h-3 w-3"></i></button>
+                  </div>
+                  <div id="br-wb-shape-props" class="hidden flex items-center gap-1 pl-1 border-l border-white/10">
+                    <button type="button" data-wb-shape="rect" title="Prostokąt" class="wb-shape-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="square" class="h-3 w-3"></i></button>
+                    <button type="button" data-wb-shape="circle" title="Elipsa / Okrąg" class="wb-shape-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="circle" class="h-3 w-3"></i></button>
+                    <button type="button" data-wb-shape="arrow" title="Strzałka" class="wb-shape-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="arrow-up-right" class="h-3 w-3"></i></button>
+                    <button type="button" data-wb-shape="line" title="Linia" class="wb-shape-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="minus" class="h-3 w-3"></i></button>
+                  </div>
+                  <div id="br-wb-opacity-wrap" class="hidden flex items-center gap-1 pl-1 border-l border-white/10">
+                    <span class="text-[10px] text-muted">Krycie</span>
+                    <input id="br-wb-opacity-range" type="range" min="15" max="90" value="36" title="Przezroczystość" class="w-14 accent-sky-400 cursor-pointer" />
+                  </div>
                 </div>
-                <button type="button" id="br-wb-export-btn" class="ml-1 inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2 py-1 font-medium text-emerald-200 hover:bg-emerald-500/25"><i data-lucide="download" class="h-3.5 w-3.5"></i><span>Eksportuj PNG</span></button>
-                <button type="button" id="br-wb-clear-page-btn" class="inline-flex items-center gap-1 rounded-lg border border-rose-400/35 bg-rose-500/15 px-2 py-1 font-medium text-rose-200 hover:bg-rose-500/25"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i><span>Wyczyść stronę</span></button>
               </div>
               <div class="relative flex-1 min-h-0 w-full flex items-center justify-center">
                 <button type="button" id="br-prev-btn" aria-label="Poprzednia strona"

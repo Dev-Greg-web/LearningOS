@@ -1,0 +1,116 @@
+/* Smart Workbook Pro — GoodNotes / Acrobat / Notability UI */
+.wb-toolbar-shell {
+  background: rgba(13, 17, 28, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px);
+}
+
+.wb-tool-btn, .wb-action-btn, .wb-prop-btn {
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+.wb-tool-btn:hover:not(:disabled), .wb-action-btn:hover:not(:disabled), .wb-prop-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+}
+.wb-tool-btn:active:not(:disabled), .wb-action-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.wb-tool-btn.wb-active {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.48);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.18);
+}
+.wb-prop-btn.wb-active {
+  background: rgba(56, 189, 248, 0.2);
+  color: #bae6fd;
+  border-color: rgba(56, 189, 248, 0.48);
+}
+.wb-action-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.wb-color-btn {
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.wb-color-btn.wb-active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px #0d111c, 0 0 0 4px #fbbf24;
+}
+
+.wb-text-wrap {
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+  border-radius: 6px;
+  padding: 2px 6px;
+  transform-origin: center center;
+}
+.wb-text-wrap.wb-editing,
+.wb-text-wrap:hover {
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12), inset 0 -2px 0 #0ea5e9;
+}
+.wb-text-input {
+  background: transparent;
+  outline: none;
+  border: none;
+  min-width: 48px;
+  line-height: 1.3;
+}
+
+.wb-selected-ring {
+  outline: 1.5px solid #0ea5e9;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.18);
+}
+.wb-handle {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: #ffffff;
+  border: 1.5px solid #0ea5e9;
+  border-radius: 2px;
+  z-index: 45;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.wb-handle-rotate {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #0ea5e9;
+  border: 2px solid #ffffff;
+  cursor: grab;
+  z-index: 45;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+.wb-eraser-target {
+  outline: 2px solid #f43f5e !important;
+  outline-offset: 2px;
+  opacity: 0.72 !important;
+}
+.wb-eraser-ring {
+  position: fixed;
+  pointer-events: none;
+  border: 2px solid #f43f5e;
+  background: rgba(244, 63, 94, 0.12);
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  z-index: 90;
+  display: none;
+}
+.wb-sticky-pin {
+  background: linear-gradient(135deg, #fef08a, #fde047);
+  color: #422006;
+  border: 1px solid rgba(202, 138, 4, 0.45);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.wb-sticky-pin:hover {
+  transform: translateY(-1px) scale(1.04);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+}
