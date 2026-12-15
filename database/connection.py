@@ -140,6 +140,7 @@ def _init_postgres() -> None:
             created_at TEXT NOT NULL
         )""",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE books ADD COLUMN IF NOT EXISTS bookmark_page INTEGER NOT NULL DEFAULT 1",
         """CREATE TABLE IF NOT EXISTS cloud_kv (
             key TEXT PRIMARY KEY,
             value_json TEXT NOT NULL DEFAULT '{}',
@@ -264,5 +265,6 @@ def init_db(db_path: Path | None = None) -> Path:
         _ensure_column(conn, "flashcard_decks", "user_id", "INTEGER NOT NULL DEFAULT 1")
         _ensure_column(conn, "desk_dash_decks", "user_id", "INTEGER NOT NULL DEFAULT 1")
         _ensure_column(conn, "canva_queue_items", "user_id", "INTEGER NOT NULL DEFAULT 1")
+        _ensure_column(conn, "books", "bookmark_page", "INTEGER NOT NULL DEFAULT 1")
         conn.commit()
     return target

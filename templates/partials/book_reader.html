@@ -14,11 +14,19 @@
             </label>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span id="br-progress-label" class="text-xs font-medium text-muted tabular">Strona 0 / 0 · 0%</span>
-            <button type="button" id="br-bookmark-btn" title="Wróć do zakładki lub zapisz zakładkę"
+            <button type="button" id="br-zoom-btn" title="Powiększenie 100% / 140%"
+                    class="rounded-lg border hairline bg-surface px-2 py-1.5 text-xs text-muted hover:text-ink">
+              100%
+            </button>
+            <button type="button" id="br-save-bookmark-btn" title="Zapisz zakładkę na tej stronie"
                     class="rounded-lg border hairline bg-surface px-2.5 py-1.5 text-xs text-amber-300 hover:bg-surfaceHover">
-              🔖 Zakładka
+              📌 Zapisz zakładkę (str. <span id="br-save-bm-num">1</span>)
+            </button>
+            <button type="button" id="br-goto-bookmark-btn" title="Przejdź do zapisanej zakładki"
+                    class="rounded-lg border hairline bg-surface px-2.5 py-1.5 text-xs text-emerald-300 hover:bg-surfaceHover">
+              🔖 Idź do zakładki (str. <span id="br-goto-bm-num">1</span>)
             </button>
             <button type="button" id="br-notes-toggle-btn"
                     class="rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/25">

@@ -53,6 +53,10 @@ class BookProgressPayload(BaseModel):
     total_pages: int = 0
 
 
+class BookBookmarkPayload(BaseModel):
+    bookmark_page: int = 1
+
+
 class BookRegisterPayload(BaseModel):
     id: str | None = None
     title: str
@@ -141,6 +145,19 @@ async def update_book_progress(book_id: str, payload: BookProgressPayload, reque
     if not updated:
         raise HTTPException(status_code=404, detail="Nie znaleziono książki")
     return {"book": _public_book(updated)}
+
+
+@router.patch("/{book_id}/bookmark")
+async def update_book_bookmark(book_id: str, payload: BookBookmarkPayload, request: Request) -> dict:
+    user_id = _user_id(request)
+    updated = _REPO.set_bookmark(
+        book_id=book_id,
+        bookmark_page=payload.bookmark_page,
+        user_id=user_id,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Nie znaleziono książki")
+    return {"book": updated}
 
 
 @router.delete("/{book_id}")

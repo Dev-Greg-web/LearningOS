@@ -1,7 +1,9 @@
-// Silnik 3D Page Turn + HiDPI Retina + wirtualizacja Canvas (okno 3 stron)
+// Silnik 3D Page Turn + HiDPI Retina + 5-stronicowy cache LRU w RAM-ie
 (function () {
   let _pdfDoc = null;
   const _renderTasks = new Map();
+  const _pageCache = new Map(); // pageNum -> HTMLCanvasElement (LRU max 5)
+  const MAX_CACHE = 5;
   let _touchStartX = 0;
   let _zoomFactor = 1.0;
 
@@ -19,14 +21,28 @@
     canvas.style.height = '';
   }
 
-  async function renderPageToCanvas(pageNum, canvas) {
-    if (!_pdfDoc || !canvas || pageNum < 1 || pageNum > _pdfDoc.numPages) {
-      releaseCanvas(canvas);
-      return;
+  function clearCache() {
+    _pageCache.forEach((c) => releaseCanvas(c));
+    _pageCache.clear();
+  }
+
+  function touchLru(pageNum, offscreen) {
+    if (_pageCache.has(pageNum)) _pageCache.delete(pageNum);
+    _pageCache.set(pageNum, offscreen);
+    while (_pageCache.size > MAX_CACHE) {
+      const oldestKey = _pageCache.keys().next().value;
+      const oldestCanvas = _pageCache.get(oldestKey);
+      _pageCache.delete(oldestKey);
+      releaseCanvas(oldestCanvas);
     }
-    const prevTask = _renderTasks.get(canvas.id);
-    if (prevTask) {
-      try { prevTask.cancel(); } catch (_) {}
+  }
+
+  async function renderToOffscreen(pageNum) {
+    if (!_pdfDoc || pageNum < 1 || pageNum > _pdfDoc.numPages) return null;
+    if (_pageCache.has(pageNum)) {
+      const cached = _pageCache.get(pageNum);
+      touchLru(pageNum, cached);
+      return cached;
     }
 
     const page = await _pdfDoc.getPage(pageNum);
@@ -35,22 +51,39 @@
     const baseVp = page.getViewport({ scale: 1 });
     const baseScale = Math.min(maxH / baseVp.height, Math.max(240, maxW) / baseVp.width, 1.85);
     const vp = page.getViewport({ scale: Math.max(0.5, baseScale * _zoomFactor) });
-
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.floor(vp.width * dpr);
-    canvas.height = Math.floor(vp.height * dpr);
-    canvas.style.width = `${Math.floor(vp.width)}px`;
-    canvas.style.height = `${Math.floor(vp.height)}px`;
 
-    const ctx = canvas.getContext('2d', { alpha: false });
+    const off = document.createElement('canvas');
+    off.width = Math.floor(vp.width * dpr);
+    off.height = Math.floor(vp.height * dpr);
+    off.style.width = `${Math.floor(vp.width)}px`;
+    off.style.height = `${Math.floor(vp.height)}px`;
+
+    const ctx = off.getContext('2d', { alpha: false });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const task = page.render({ canvasContext: ctx, viewport: vp });
-    _renderTasks.set(canvas.id, task);
-    try {
-      await task.promise;
-    } catch (_) {
-      // Anulowane renderowanie przy szybkim przewracaniu stron
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    touchLru(pageNum, off);
+    return off;
+  }
+
+  async function drawPageToSlot(pageNum, targetCanvas) {
+    if (!_pdfDoc || !targetCanvas || pageNum < 1 || pageNum > _pdfDoc.numPages) {
+      releaseCanvas(targetCanvas);
+      return;
     }
+    const prevTask = _renderTasks.get(targetCanvas.id);
+    if (prevTask) prevTask.cancelled = true;
+    const token = { cancelled: false };
+    _renderTasks.set(targetCanvas.id, token);
+
+    const off = await renderToOffscreen(pageNum);
+    if (token.cancelled || !off) return;
+
+    targetCanvas.width = off.width;
+    targetCanvas.height = off.height;
+    targetCanvas.style.width = off.style.width;
+    targetCanvas.style.height = off.style.height;
+    targetCanvas.getContext('2d', { alpha: false })?.drawImage(off, 0, 0);
   }
 
   function playFlipAnimation(direction) {
@@ -76,25 +109,36 @@
       overlay.classList.add('hidden');
       overlay.classList.remove('flip-next', 'flip-prev');
       releaseCanvas(flipCanvas);
-    }, 420);
+    }, 380);
   }
 
   async function renderSpread(currentPage) {
     if (!_pdfDoc) return;
     const leftWrap = document.getElementById('br-page-left');
     const leftCanvas = document.getElementById('br-canvas-left');
-    const curCanvas = document.getElementById('br-canvas-current');
+    const rightCanvas = document.getElementById('br-canvas-current');
 
-    if (isDesktopSpread() && currentPage > 1) {
+    if (isDesktopSpread()) {
+      const leftPage = currentPage % 2 === 1 ? currentPage : currentPage - 1;
+      const rightPage = leftPage + 1;
       leftWrap?.classList.remove('hidden');
       await Promise.all([
-        renderPageToCanvas(currentPage - 1, leftCanvas),
-        renderPageToCanvas(currentPage, curCanvas),
+        drawPageToSlot(leftPage, leftCanvas),
+        rightPage <= _pdfDoc.numPages ? drawPageToSlot(rightPage, rightCanvas) : Promise.resolve(releaseCanvas(rightCanvas)),
       ]);
+      // Prefetch sąsiednich stron w tle
+      setTimeout(() => {
+        renderToOffscreen(rightPage + 1).catch(() => {});
+        renderToOffscreen(leftPage - 1).catch(() => {});
+      }, 30);
     } else {
       leftWrap?.classList.add('hidden');
       releaseCanvas(leftCanvas);
-      await renderPageToCanvas(currentPage, curCanvas);
+      await drawPageToSlot(currentPage, rightCanvas);
+      setTimeout(() => {
+        renderToOffscreen(currentPage + 1).catch(() => {});
+        renderToOffscreen(currentPage - 1).catch(() => {});
+      }, 30);
     }
   }
 
@@ -114,7 +158,6 @@
       else onPrev();
     }, { passive: true });
 
-    // Kliknięcie w lewy lub prawy brzeg kartki przewraca stronę
     document.getElementById('br-book-3d')?.addEventListener('click', (e) => {
       const rect = e.currentTarget.getBoundingClientRect();
       const relX = (e.clientX - rect.left) / rect.width;
@@ -124,10 +167,12 @@
   }
 
   window.BookPageFlip3D = {
-    setPdfDoc(doc) { _pdfDoc = doc; },
+    isDesktopSpread,
+    setPdfDoc(doc) { clearCache(); _pdfDoc = doc; },
     getPdfDoc() { return _pdfDoc; },
     toggleZoom() {
-      _zoomFactor = _zoomFactor > 1.05 ? 1.0 : 1.3;
+      _zoomFactor = _zoomFactor > 1.05 ? 1.0 : 1.4;
+      clearCache();
       return _zoomFactor;
     },
     renderSpread,

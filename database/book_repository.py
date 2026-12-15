@@ -98,6 +98,16 @@ class BookRepository:
             conn.commit()
         return self.get_book(book_id, user_id)
 
+    def set_bookmark(self, book_id: str, bookmark_page: int, user_id: int = 1) -> dict[str, Any] | None:
+        now = _now_iso()
+        with get_connection(self.db_path) as conn:
+            conn.execute(
+                "UPDATE books SET bookmark_page = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+                (max(1, bookmark_page), now, book_id, user_id),
+            )
+            conn.commit()
+        return self.get_book(book_id, user_id)
+
     def delete_book(self, book_id: str, user_id: int = 1) -> bool:
         with get_connection(self.db_path) as conn:
             cur = conn.execute("DELETE FROM books WHERE id = ? AND user_id = ?", (book_id, user_id))
