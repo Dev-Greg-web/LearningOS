@@ -19,7 +19,9 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from config_loader import PROJECT_ROOT
+import config_loader
+
+PROJECT_ROOT = getattr(config_loader, "PROJECT_ROOT", Path(__file__).resolve().parent.parent)
 from database.connection import get_connection
 from database.repositories import CanvaQueueRepository, DeskDashRepository
 

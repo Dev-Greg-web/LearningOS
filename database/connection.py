@@ -20,7 +20,9 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-from config_loader import PROJECT_ROOT
+import config_loader
+
+PROJECT_ROOT = getattr(config_loader, "PROJECT_ROOT", Path(__file__).resolve().parent.parent)
 
 MAX_BACKUPS = 7
 
