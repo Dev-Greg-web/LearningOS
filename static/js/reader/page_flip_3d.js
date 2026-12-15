@@ -1,9 +1,9 @@
-// Silnik 3D Page Turn + HiDPI Retina + 5-stronicowy cache LRU w RAM-ie
+// Silnik 3D Page Turn + 2-stronicowa rozkładówka + szybki cache stron LRU
 (function () {
   let _pdfDoc = null;
   const _renderTasks = new Map();
-  const _pageCache = new Map(); // pageNum -> HTMLCanvasElement (LRU max 5)
-  const MAX_CACHE = 5;
+  const _pageCache = new Map();
+  const MAX_CACHE = 6;
   let _touchStartX = 0;
   let _zoomFactor = 1.0;
 
@@ -46,12 +46,12 @@
     }
 
     const page = await _pdfDoc.getPage(pageNum);
-    const maxH = Math.max(320, window.innerHeight - 175);
-    const maxW = isDesktopSpread() ? Math.floor((window.innerWidth - 420) / 2) : window.innerWidth - 36;
+    const maxH = Math.max(320, window.innerHeight - 165);
+    const maxW = isDesktopSpread() ? Math.floor((window.innerWidth - 360) / 2) : window.innerWidth - 32;
     const baseVp = page.getViewport({ scale: 1 });
-    const baseScale = Math.min(maxH / baseVp.height, Math.max(240, maxW) / baseVp.width, 1.85);
+    const baseScale = Math.min(maxH / baseVp.height, Math.max(240, maxW) / baseVp.width, 1.75);
     const vp = page.getViewport({ scale: Math.max(0.5, baseScale * _zoomFactor) });
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
 
     const off = document.createElement('canvas');
     off.width = Math.floor(vp.width * dpr);
@@ -109,36 +109,48 @@
       overlay.classList.add('hidden');
       overlay.classList.remove('flip-next', 'flip-prev');
       releaseCanvas(flipCanvas);
-    }, 380);
+    }, 360);
   }
 
   async function renderSpread(currentPage) {
     if (!_pdfDoc) return;
     const leftWrap = document.getElementById('br-page-left');
+    const rightWrap = document.getElementById('br-page-current');
     const leftCanvas = document.getElementById('br-canvas-left');
     const rightCanvas = document.getElementById('br-canvas-current');
+    const numLeft = document.getElementById('br-num-left');
+    const numRight = document.getElementById('br-num-right');
 
     if (isDesktopSpread()) {
       const leftPage = currentPage % 2 === 1 ? currentPage : currentPage - 1;
       const rightPage = leftPage + 1;
       leftWrap?.classList.remove('hidden');
-      await Promise.all([
-        drawPageToSlot(leftPage, leftCanvas),
-        rightPage <= _pdfDoc.numPages ? drawPageToSlot(rightPage, rightCanvas) : Promise.resolve(releaseCanvas(rightCanvas)),
-      ]);
-      // Prefetch sąsiednich stron w tle
+      if (numLeft) numLeft.textContent = `${leftPage}`;
+      await drawPageToSlot(leftPage, leftCanvas);
+
+      if (rightPage <= _pdfDoc.numPages) {
+        rightWrap?.classList.remove('hidden');
+        if (numRight) numRight.textContent = `${rightPage}`;
+        await drawPageToSlot(rightPage, rightCanvas);
+      } else {
+        rightWrap?.classList.add('hidden');
+        releaseCanvas(rightCanvas);
+      }
       setTimeout(() => {
         renderToOffscreen(rightPage + 1).catch(() => {});
+        renderToOffscreen(rightPage + 2).catch(() => {});
         renderToOffscreen(leftPage - 1).catch(() => {});
-      }, 30);
+      }, 20);
     } else {
       leftWrap?.classList.add('hidden');
+      rightWrap?.classList.remove('hidden');
+      if (numRight) numRight.textContent = `${currentPage} / ${_pdfDoc.numPages}`;
       releaseCanvas(leftCanvas);
       await drawPageToSlot(currentPage, rightCanvas);
       setTimeout(() => {
         renderToOffscreen(currentPage + 1).catch(() => {});
         renderToOffscreen(currentPage - 1).catch(() => {});
-      }, 30);
+      }, 20);
     }
   }
 
@@ -153,7 +165,7 @@
 
     stage.addEventListener('touchend', (e) => {
       const dx = (e.changedTouches[0]?.clientX || 0) - _touchStartX;
-      if (Math.abs(dx) < 45) return;
+      if (Math.abs(dx) < 40) return;
       if (dx < 0) onNext();
       else onPrev();
     }, { passive: true });
@@ -161,8 +173,15 @@
     document.getElementById('br-book-3d')?.addEventListener('click', (e) => {
       const rect = e.currentTarget.getBoundingClientRect();
       const relX = (e.clientX - rect.left) / rect.width;
-      if (relX < 0.22) onPrev();
-      else if (relX > 0.78) onNext();
+      if (relX < 0.25) onPrev();
+      else if (relX > 0.75) onNext();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (state?.activeModule !== 'book-reader') return;
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      if (e.key === 'ArrowLeft') onPrev();
+      if (e.key === 'ArrowRight') onNext();
     });
   }
 
@@ -171,7 +190,7 @@
     setPdfDoc(doc) { clearCache(); _pdfDoc = doc; },
     getPdfDoc() { return _pdfDoc; },
     toggleZoom() {
-      _zoomFactor = _zoomFactor > 1.05 ? 1.0 : 1.4;
+      _zoomFactor = _zoomFactor > 1.05 ? 1.0 : 1.35;
       clearCache();
       return _zoomFactor;
     },
