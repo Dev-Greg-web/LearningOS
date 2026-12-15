@@ -38,12 +38,36 @@
       h.onpointerdown = (e) => { e.stopPropagation(); handlers.onResizeStart(e, overlayEl, item, dir); };
       el.appendChild(h);
     });
-    if (item.type === 'text') {
+    if (item.type === 'text' || item.type === 'shape') {
       const rot = document.createElement('div');
       rot.className = 'wb-handle-rotate';
-      rot.title = 'Obróć tekst';
+      rot.title = 'Obróć element';
       rot.onpointerdown = (e) => { e.stopPropagation(); handlers.onRotateStart(e, overlayEl, item, el); };
       el.appendChild(rot);
+    }
+  }
+
+  function dashAttr(style) {
+    if (style === 'dashed') return '1.8 1.2';
+    if (style === 'dotted') return '0.5 0.9';
+    return '';
+  }
+
+  function drawArrowHead(g, x1, y1, x2, y2, color, sw, style) {
+    const ang = Math.atan2(y2 - y1, x2 - x1), len = Math.max(1.8, Number(sw) * 3.5);
+    const p1 = [x2 - len * Math.cos(ang - 0.45), y2 - len * Math.sin(ang - 0.45)];
+    const p2 = [x2 - len * Math.cos(ang + 0.45), y2 - len * Math.sin(ang + 0.45)];
+    if (style === 'open') {
+      const p = document.createElementNS(SVG_NS, 'polyline');
+      p.setAttribute('points', `${p1[0]},${p1[1]} ${x2},${y2} ${p2[0]},${p2[1]}`);
+      p.setAttribute('fill', 'none'); p.setAttribute('stroke', color);
+      p.setAttribute('stroke-width', sw); p.setAttribute('stroke-linecap', 'round');
+      g.appendChild(p);
+    } else {
+      const head = document.createElementNS(SVG_NS, 'polygon');
+      head.setAttribute('points', `${x2},${y2} ${p1[0]},${p1[1]} ${p2[0]},${p2[1]}`);
+      head.setAttribute('fill', color);
+      g.appendChild(head);
     }
   }
 
@@ -53,6 +77,7 @@
     const sw = ((item.strokeWidth || 3) * 0.16).toFixed(2);
     const color = item.color || '#1d4ed8';
     const op = item.opacity ?? (item.type === 'highlight' ? 0.36 : 1);
+    const dash = dashAttr(item.lineStyle);
 
     let shape;
     if (item.type === 'pen' || (item.type === 'highlight' && Array.isArray(item.points))) {
@@ -67,9 +92,11 @@
       if (item.type === 'highlight') shape.style.mixBlendMode = 'multiply';
     } else if (item.type === 'shape') {
       const { x, y, w, h } = item;
+      const cx = x + w / 2, cy = y + h / 2;
+      if (item.rotation) svgEl.setAttribute('transform', `rotate(${item.rotation} ${cx} ${cy})`);
       if (item.shapeType === 'circle') {
         shape = document.createElementNS(SVG_NS, 'ellipse');
-        shape.setAttribute('cx', x + w / 2); shape.setAttribute('cy', y + h / 2);
+        shape.setAttribute('cx', cx); shape.setAttribute('cy', cy);
         shape.setAttribute('rx', Math.max(0.5, w / 2)); shape.setAttribute('ry', Math.max(0.5, h / 2));
       } else if (item.shapeType === 'line' || item.shapeType === 'arrow') {
         const x1 = item.x1 ?? x, y1 = item.y1 ?? y, x2 = item.x2 ?? (x + w), y2 = item.y2 ?? (y + h);
@@ -77,27 +104,26 @@
         const line = document.createElementNS(SVG_NS, 'line');
         line.setAttribute('x1', x1); line.setAttribute('y1', y1); line.setAttribute('x2', x2); line.setAttribute('y2', y2);
         line.setAttribute('stroke', color); line.setAttribute('stroke-width', sw); line.setAttribute('stroke-linecap', 'round');
+        if (dash) line.setAttribute('stroke-dasharray', dash);
         shape.appendChild(line);
         if (item.shapeType === 'arrow') {
-          const ang = Math.atan2(y2 - y1, x2 - x1), len = 2.4;
-          const p1 = `${x2 - len * Math.cos(ang - 0.45)},${y2 - len * Math.sin(ang - 0.45)}`;
-          const p2 = `${x2 - len * Math.cos(ang + 0.45)},${y2 - len * Math.sin(ang + 0.45)}`;
-          const head = document.createElementNS(SVG_NS, 'polygon');
-          head.setAttribute('points', `${x2},${y2} ${p1} ${p2}`);
-          head.setAttribute('fill', color);
-          shape.appendChild(head);
+          drawArrowHead(shape, x1, y1, x2, y2, color, sw, item.arrowStyle);
+          if (item.arrowStyle === 'double') drawArrowHead(shape, x2, y2, x1, y1, color, sw, 'triangle');
         }
       } else {
         shape = document.createElementNS(SVG_NS, 'rect');
         shape.setAttribute('x', x); shape.setAttribute('y', y); shape.setAttribute('width', w); shape.setAttribute('height', h);
-        shape.setAttribute('rx', '0.6');
+        shape.setAttribute('rx', String(item.cornerRadius ?? 0.6));
       }
       if (item.shapeType !== 'line' && item.shapeType !== 'arrow') {
-        shape.setAttribute('fill', item.fill ? color : 'none');
-        shape.setAttribute('fill-opacity', item.fill ? '0.14' : '0');
+        const fillCol = item.fillColor && item.fillColor !== 'none' ? item.fillColor : 'none';
+        shape.setAttribute('fill', fillCol);
+        shape.setAttribute('fill-opacity', fillCol === 'none' ? '0' : String(Math.min(0.85, op * 0.45)));
         shape.setAttribute('stroke', color);
         shape.setAttribute('stroke-width', sw);
+        if (dash) shape.setAttribute('stroke-dasharray', dash);
       }
+      svgEl.setAttribute('opacity', String(op));
     }
     if (!shape) return null;
 
@@ -105,7 +131,7 @@
     svgEl.style.cursor = isEraser ? 'not-allowed' : 'move';
     svgEl.appendChild(shape);
 
-    if (selected && !isEraser) {
+    if (selected && !isEraser && item.type !== 'shape') {
       const b = getBounds(item);
       const box = document.createElementNS(SVG_NS, 'rect');
       box.setAttribute('x', b.x - 0.6); box.setAttribute('y', b.y - 0.6);
@@ -203,6 +229,15 @@
       if (item.type === 'pen' || item.type === 'shape' || (item.type === 'highlight' && Array.isArray(item.points))) {
         const node = buildSvgNode(item, sel, isEraser, handlers, overlayEl);
         if (node) svg.appendChild(node);
+        if (item.type === 'shape' && sel && !isEraser && tool === 'browse') {
+          const b = getBounds(item);
+          const box = document.createElement('div');
+          box.className = 'wb-selected-ring';
+          box.style.cssText = `position:absolute;left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%;pointer-events:none;z-index:34;${item.rotation ? `transform:rotate(${item.rotation}deg);` : ''}`;
+          addResizeHandles(box, item, overlayEl, handlers);
+          box.querySelectorAll('.wb-handle, .wb-handle-rotate').forEach((h) => { h.style.pointerEvents = 'auto'; });
+          overlayEl.appendChild(box);
+        }
         return;
       }
 
@@ -217,11 +252,8 @@
       if (item.type === 'text') {
         buildTextNode(item, sel, isEraser, focusId, handlers, overlayEl, el, tool);
       } else if (item.type === 'note') {
-        el.className = 'wb-sticky-pin inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer select-none';
-        el.innerHTML = `<i data-lucide="sticky-note" class="h-3.5 w-3.5"></i><span>${(item.text || 'Notatka').slice(0, 18)}</span>`;
-        if (sel && !isEraser) el.classList.add('wb-selected-ring');
-        el.onpointerdown = (e) => handlers.onItemPointerDown(e, overlayEl, item, el);
-        el.onclick = (e) => { e.stopPropagation(); if (!isEraser) handlers.onOpenNote(item); };
+        if (window.WorkbookNotesUI) window.WorkbookNotesUI.buildNoteCard(item, sel, isEraser, tool, overlayEl, el, handlers);
+        if (sel && !isEraser && tool === 'browse' && !item.collapsed) addResizeHandles(el, item, overlayEl, handlers);
       } else {
         el.style.width = `${item.w}%`; el.style.height = `${item.h}%`;
         if (item.type === 'highlight') {
@@ -257,14 +289,21 @@
           ctx.stroke();
         }
       } else if (a.type === 'shape') {
+        ctx.globalAlpha = a.opacity ?? 1;
         ctx.strokeStyle = a.color || '#1d4ed8';
         ctx.lineWidth = ((a.strokeWidth || 3) / 100) * w * 0.16;
+        if (a.lineStyle === 'dashed') ctx.setLineDash([8, 6]);
+        else if (a.lineStyle === 'dotted') ctx.setLineDash([2, 4]);
         const px = (a.x / 100) * w, py = (a.y / 100) * h, pw = (a.w / 100) * w, ph = (a.h / 100) * h;
-        if (a.shapeType === 'circle') { ctx.beginPath(); ctx.ellipse(px + pw / 2, py + ph / 2, pw / 2, ph / 2, 0, 0, Math.PI * 2); ctx.stroke(); }
+        if (a.rotation) { ctx.translate(px + pw / 2, py + ph / 2); ctx.rotate((a.rotation * Math.PI) / 180); ctx.translate(-(px + pw / 2), -(py + ph / 2)); }
+        if (a.shapeType === 'circle') { ctx.beginPath(); ctx.ellipse(px + pw / 2, py + ph / 2, pw / 2, ph / 2, 0, 0, Math.PI * 2); if (a.fillColor && a.fillColor !== 'none') { ctx.save(); ctx.globalAlpha *= 0.4; ctx.fillStyle = a.fillColor; ctx.fill(); ctx.restore(); } ctx.stroke(); }
         else if (a.shapeType === 'line' || a.shapeType === 'arrow') {
           ctx.beginPath(); ctx.moveTo(((a.x1 ?? a.x) / 100) * w, ((a.y1 ?? a.y) / 100) * h);
           ctx.lineTo(((a.x2 ?? a.x + a.w) / 100) * w, ((a.y2 ?? a.y + a.h) / 100) * h); ctx.stroke();
-        } else ctx.strokeRect(px, py, pw, ph);
+        } else {
+          if (a.fillColor && a.fillColor !== 'none') { ctx.save(); ctx.globalAlpha *= 0.4; ctx.fillStyle = a.fillColor; ctx.fillRect(px, py, pw, ph); ctx.restore(); }
+          ctx.strokeRect(px, py, pw, ph);
+        }
       } else if (a.type === 'text') {
         ctx.fillStyle = a.color || '#1d4ed8';
         const pxSize = a.manualFontSize ? (a.fontSize || 15) * (h / 700) : Math.max(9, ((a.lineHeightPct || 2.3) / 100) * h * 0.78);

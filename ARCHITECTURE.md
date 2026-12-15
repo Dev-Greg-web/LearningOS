@@ -141,6 +141,8 @@ VideoFactory/
 │       │   ├── notes_panel.js            # Notatki per strona, spis stron i eksport do Fiszek
 │       │   ├── workbook_store.js         # Stan adnotacji, historia Undo/Redo, schowek i sync
 │       │   ├── workbook_line_fit.js      # Wykrywanie linijek (geometria PDF + skan) i auto-fit tekstu
+│       │   ├── workbook_notes_ui.js      # Zaawansowane notatki samoprzylepne (formatowanie, ukrywanie)
+│       │   ├── workbook_flashcards.js    # Fiszki 3D z powtórkami interwałowymi (SM-2) i trybem nauki
 │       │   ├── workbook_render.js        # Renderer SVG/HTML (pióro, kształty, marker, tekst, uchwyty)
 │       │   ├── book_workbook.js          # Kontroler Smart Workbook Pro, pasek kontekstowy, skróty
 │       │   └── book_reader.js            # Kontroler główny, zakładka i pasek postępu

@@ -73,7 +73,9 @@
       return;
     }
     const pct = _totalPages > 0 ? Math.round((_currentPage / _totalPages) * 100) : 0;
-    if (label) label.textContent = `Strona ${_currentPage} / ${_totalPages} · ${pct}%`;
+    const jump = document.getElementById('br-page-jump');
+    if (jump) { jump.max = String(_totalPages || 1); jump.value = String(_currentPage || 1); }
+    if (label) label.textContent = `/ ${_totalPages} · ${pct}%`;
     if (bar) bar.style.width = `${pct}%`;
   }
 
@@ -192,6 +194,7 @@
     updateProgressUi();
     await window.BookNotesPanel.loadAllNotes(book.id);
     if (window.BookWorkbook) await window.BookWorkbook.loadForBook(book.id);
+    if (window.WorkbookFlashcards) window.WorkbookFlashcards.loadForBook(book.id, book.title);
     window.BookNotesPanel.setPage(_currentPage);
     await window.BookPageFlip3D.renderSpread(_currentPage);
     syncWorkbookOverlays();
@@ -320,6 +323,10 @@
       });
       document.getElementById('br-prev-btn')?.addEventListener('click', () => stepPage(-1));
       document.getElementById('br-next-btn')?.addEventListener('click', () => stepPage(1));
+      document.getElementById('br-page-jump')?.addEventListener('change', (e) => {
+        const p = Number(e.target.value);
+        if (p >= 1) goToPage(p, p > _currentPage ? 'next' : 'prev');
+      });
       document.getElementById('br-set-bookmark-btn')?.addEventListener('click', setManualBookmark);
       document.getElementById('br-bookmark-btn')?.addEventListener('click', () => goToPage(_bookmarkPage, 'next'));
       const updateZoomUi = (z) => {

@@ -5,6 +5,7 @@
   let _tool = 'browse', _color = '#0f172a', _fontSize = 15, _fontFamily = "Georgia, 'Times New Roman', serif";
   let _bold = false, _italic = false, _align = 'left', _strokeWidth = 3, _hlWidth = 14, _opacity = 0.36;
   let _shapeType = 'rect', _textMode = 'smart', _eraserSize = 24, _focusId = null;
+  let _fillColor = 'none', _cornerRadius = 0.6, _lineStyle = 'solid', _arrowStyle = 'triangle';
   let _drag = null, _action = null, _erasingDrag = false;
 
   const getPages = () => ({
@@ -28,8 +29,13 @@
     document.getElementById('br-wb-text-props')?.classList.toggle('hidden', mode !== 'text');
     document.getElementById('br-wb-shape-props')?.classList.toggle('hidden', mode !== 'shape');
     document.getElementById('br-wb-mask-props')?.classList.toggle('hidden', mode !== 'mask');
-    document.getElementById('br-wb-opacity-wrap')?.classList.toggle('hidden', mode !== 'highlight' && mode !== 'pen');
+    document.getElementById('br-wb-note-props')?.classList.toggle('hidden', mode !== 'note');
+    document.getElementById('br-wb-opacity-wrap')?.classList.toggle('hidden', mode !== 'highlight' && mode !== 'pen' && mode !== 'shape');
     document.querySelectorAll('.wb-textmode-btn').forEach((b) => b.classList.toggle('wb-active', b.dataset.wbTextmode === _textMode));
+    const ls = document.getElementById('br-wb-linestyle'), as = document.getElementById('br-wb-arrowstyle'), rr = document.getElementById('br-wb-radius-range');
+    if (ls) ls.value = sel?.lineStyle || _lineStyle;
+    if (as) as.value = sel?.arrowStyle || _arrowStyle;
+    if (rr) rr.value = String(sel?.cornerRadius ?? _cornerRadius);
     const c = sel?.color || _color;
     document.querySelectorAll('#br-workbook-toolbar .wb-color-btn').forEach((b) => {
       b.classList.toggle('wb-active', (b.dataset.wbColor || '').toLowerCase() === c.toLowerCase());
@@ -60,6 +66,8 @@
 
   const handlers = {
     onSave: () => { S().scheduleSync(); syncHistoryBtns(); },
+    onRefresh: () => renderSpread(),
+    onDuplicate: (id) => { S().select(id, false); if (S().duplicateSelected().length) renderSpread(); },
     onRemoveEmpty: (id) => { S().removeIds([id]); renderSpread(); },
     onOpenNote: (item) => {
       const next = prompt('Treść notatki (Zapisz lub wyślij do Fiszek):', item.text || '');
@@ -159,9 +167,10 @@
         return renderSpread();
       }
       if (_tool === 'note') {
-        const txt = prompt('Treść notatki samoprzylepnej:', '');
-        if (!txt || !txt.trim()) return;
-        S().addItem({ id: `a_${Date.now()}`, page, type: 'note', x, y, text: txt.trim() });
+        S().addItem({
+          id: `a_${Date.now()}`, page, type: 'note', x, y, w: 24,
+          title: 'Notatka', text: '', bgColor: '#fef9c3', textColor: '#0f172a', collapsed: false,
+        });
         return renderSpread();
       }
       if (_tool === 'pen' || _tool === 'highlight') {
@@ -222,6 +231,9 @@
         if (dir.includes('s')) item.h = Math.max(2.5, orig.h + dy);
         if (dir.includes('w')) { item.x = Math.min(orig.x + orig.w - 4, orig.x + dx); item.w = Math.max(4, orig.w - dx); }
         if (dir.includes('n')) { item.y = Math.min(orig.y + orig.h - 2.5, orig.y + dy); item.h = Math.max(2.5, orig.h - dy); }
+        if (item.type === 'shape' && (item.shapeType === 'arrow' || item.shapeType === 'line')) {
+          item.x1 = item.x; item.y1 = item.y; item.x2 = item.x + item.w; item.y2 = item.y + item.h;
+        }
         renderSpread();
       } else if (_action.kind === 'rotate') {
         _action.item.rotation = Math.round((Math.atan2(e.clientY - _action.cy, e.clientX - _action.cx) * 180) / Math.PI + 90);
@@ -287,20 +299,23 @@
     const ey = Math.max(0, Math.min(100, ((e.clientY - d.rect.top) / d.rect.height) * 100));
     const x = Math.min(d.startX, ex), y = Math.min(d.startY, ey), w = Math.max(2.5, Math.abs(ex - d.startX)), h = Math.max(2, Math.abs(ey - d.startY));
     if (_tool === 'snip') {
-      const src = document.getElementById(d.canvasId), preview = document.getElementById('br-snip-preview');
-      if (src && preview && src.width > 0) {
+      const src = document.getElementById(d.canvasId);
+      let imgData = '';
+      if (src && src.width > 0) {
         const tmp = document.createElement('canvas');
         tmp.width = Math.max(40, (w / 100) * src.width); tmp.height = Math.max(40, (h / 100) * src.height);
         tmp.getContext('2d').drawImage(src, (x / 100) * src.width, (y / 100) * src.height, tmp.width, tmp.height, 0, 0, tmp.width, tmp.height);
-        preview.src = tmp.toDataURL('image/png'); preview.classList.remove('hidden');
+        imgData = tmp.toDataURL('image/png');
       }
-      return document.getElementById('br-snip-modal')?.classList.remove('hidden');
+      return window.WorkbookFlashcards?.openCreateModal(d.page, imgData);
     }
-    if (_tool === 'shape') {
-      S().addItem({ id: `a_${Date.now()}`, page: d.page, type: 'shape', shapeType: _shapeType, x, y, w, h, x1: d.startX, y1: d.startY, x2: ex, y2: ey, color: _color, strokeWidth: _strokeWidth });
-    } else {
-      S().addItem({ id: `a_${Date.now()}`, page: d.page, type: _tool, x, y, w, h, color: _color });
+    if (d.kind === 'shape') {
+      const id = `a_${Date.now()}`;
+      S().addItem({ id, page: d.page, type: 'shape', shapeType: _shapeType, x, y, w, h, x1: d.startX, y1: d.startY, x2: ex, y2: ey, color: _color, fillColor: _fillColor, strokeWidth: _strokeWidth, opacity: _opacity, cornerRadius: _cornerRadius, lineStyle: _lineStyle, arrowStyle: _arrowStyle });
+      S().clearSelection();
+      return renderSpread();
     }
+    S().addItem({ id: `a_${Date.now()}`, page: d.page, type: _tool, x, y, w, h, color: _color });
     renderSpread();
   });
 
@@ -340,6 +355,17 @@
     document.getElementById('br-wb-italic-btn')?.addEventListener('click', () => { _italic = !_italic; if (!applyPropToSelected((it) => { if (it.type === 'text') it.italic = !it.italic; })) syncPropsBar(); });
     tb.querySelectorAll('.wb-align-btn').forEach((b) => b.addEventListener('click', () => { _align = b.dataset.wbAlign || 'left'; if (!applyPropToSelected((it) => { if (it.type === 'text') it.align = _align; })) syncPropsBar(); }));
     tb.querySelectorAll('.wb-shape-btn').forEach((b) => b.addEventListener('click', () => { _shapeType = b.dataset.wbShape || 'rect'; if (!applyPropToSelected((it) => { if (it.type === 'shape') it.shapeType = _shapeType; })) syncPropsBar(); }));
+    document.getElementById('br-wb-fill-color')?.addEventListener('input', (e) => { _fillColor = e.target.value; if (!applyPropToSelected((it) => { if (it.type === 'shape') it.fillColor = _fillColor; })) syncPropsBar(); });
+    document.getElementById('br-wb-fill-none')?.addEventListener('click', () => { _fillColor = 'none'; if (!applyPropToSelected((it) => { if (it.type === 'shape') it.fillColor = 'none'; })) syncPropsBar(); });
+    document.getElementById('br-wb-radius-range')?.addEventListener('input', (e) => { _cornerRadius = Number(e.target.value); if (!applyPropToSelected((it) => { if (it.type === 'shape') it.cornerRadius = _cornerRadius; })) syncPropsBar(); });
+    document.getElementById('br-wb-linestyle')?.addEventListener('change', (e) => { _lineStyle = e.target.value; if (!applyPropToSelected((it) => { if (it.type === 'shape') it.lineStyle = _lineStyle; })) syncPropsBar(); });
+    document.getElementById('br-wb-arrowstyle')?.addEventListener('change', (e) => { _arrowStyle = e.target.value; if (!applyPropToSelected((it) => { if (it.type === 'shape') it.arrowStyle = _arrowStyle; })) syncPropsBar(); });
+    document.getElementById('br-wb-toggle-notes-vis-btn')?.addEventListener('click', (e) => {
+      const hidden = window.WorkbookNotesUI?.toggleHiddenAll();
+      e.currentTarget.classList.toggle('wb-active', !!hidden);
+      renderSpread();
+    });
+    window.WorkbookFlashcards?.bindEvents();
     tb.querySelectorAll('.wb-textmode-btn').forEach((b) => b.addEventListener('click', () => { _textMode = b.dataset.wbTextmode || 'smart'; syncPropsBar(); }));
     document.getElementById('br-wb-clear-masks-btn')?.addEventListener('click', () => {
       const { left, right } = getPages(), pages = new Set([left, right].filter((p) => p > 0));

@@ -129,3 +129,35 @@
   transform: translateY(-1px) scale(1.04);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
 }
+.wb-note-card {
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  transition: box-shadow 150ms ease, opacity 150ms ease;
+}
+.wb-note-card:hover {
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+}
+.wb-fc-scene {
+  perspective: 1400px;
+}
+.wb-fc-card {
+  position: relative;
+  width: 100%;
+  min-height: 240px;
+  transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wb-fc-card.is-flipped {
+  transform: rotateY(180deg);
+}
+.wb-fc-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow-y: auto;
+}
+.wb-fc-back {
+  transform: rotateY(180deg);
+}

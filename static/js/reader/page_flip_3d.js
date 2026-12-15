@@ -160,36 +160,37 @@
     }
   }
 
+  function isTouchDevice() {
+    return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+  }
+
   function bindSwipeGestures(onPrev, onNext) {
     const stage = document.getElementById('br-stage-wrap');
     if (!stage || stage.dataset.swipeBound) return;
     stage.dataset.swipeBound = '1';
 
     stage.addEventListener('touchstart', (e) => {
-      if (window.BookWorkbook?.getTool?.() !== 'browse' || e.target?.closest?.('[data-wb-id], .wb-editing')) return;
+      if (!isTouchDevice() || window.BookWorkbook?.getTool?.() !== 'browse') return;
+      if (e.target?.closest?.('[data-wb-id], .wb-editing, .wb-note-card, .wb-handle, .wb-handle-rotate')) return;
       _touchStartX = e.changedTouches[0]?.clientX || 0;
     }, { passive: true });
 
     stage.addEventListener('touchend', (e) => {
-      if (window.BookWorkbook?.getTool?.() !== 'browse' || e.target?.closest?.('[data-wb-id], .wb-editing')) return;
+      if (!isTouchDevice() || window.BookWorkbook?.getTool?.() !== 'browse' || !_touchStartX) return;
+      if (e.target?.closest?.('[data-wb-id], .wb-editing, .wb-note-card, .wb-handle, .wb-handle-rotate')) { _touchStartX = 0; return; }
       const dx = (e.changedTouches[0]?.clientX || 0) - _touchStartX;
-      if (Math.abs(dx) < 40) return;
+      _touchStartX = 0;
+      if (Math.abs(dx) < 48) return;
       if (dx < 0) onNext();
       else onPrev();
     }, { passive: true });
 
-    document.getElementById('br-book-3d')?.addEventListener('click', (e) => {
-      if (window.BookWorkbook?.getTool?.() !== 'browse') return;
-      if (e.target?.closest?.('[data-wb-id], .wb-editing, .wb-handle, .wb-handle-rotate')) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const relX = (e.clientX - rect.left) / rect.width;
-      if (relX < 0.25) onPrev();
-      else if (relX > 0.75) onNext();
-    });
-
     document.addEventListener('keydown', (e) => {
       if (state?.activeModule !== 'book-reader') return;
-      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      const act = document.activeElement;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(act?.tagName || '') || act?.isContentEditable) return;
+      if (!document.getElementById('br-snip-modal')?.classList.contains('hidden')) return;
+      if (!document.getElementById('br-fc-study-modal')?.classList.contains('hidden')) return;
       if (e.key === 'ArrowLeft') onPrev();
       if (e.key === 'ArrowRight') onNext();
     });
