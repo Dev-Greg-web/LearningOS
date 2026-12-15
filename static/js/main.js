@@ -28,7 +28,6 @@ window.loadHealth = loadHealth;
         }
         window.history.replaceState({}, document.title, window.location.pathname);
       } else {
-        switchView('studio');
         switchOsModule('home');
       }
     })();
