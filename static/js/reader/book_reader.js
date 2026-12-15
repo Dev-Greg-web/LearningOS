@@ -142,7 +142,7 @@
         return;
       }
       const res = await fetch(`/api/books/${encodeURIComponent(book.id)}/file`);
-      if (!res.ok) {
+      if (!res.ok || (res.headers.get('content-type') || '').includes('application/json')) {
         showMissing();
         return;
       }
@@ -192,7 +192,7 @@
 
     const merged = new Map();
     [...serverList, ...localList].forEach((b) => {
-      if (b && b.id && !merged.has(b.id)) merged.set(b.id, b);
+      if (b && b.id && b.title && b.title !== 'Lokalny PDF' && !merged.has(b.id)) merged.set(b.id, b);
     });
     _books = Array.from(merged.values());
 

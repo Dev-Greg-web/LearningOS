@@ -55,6 +55,7 @@
     overlayEl.innerHTML = '';
     overlayEl.dataset.page = String(pageNum || 0);
     overlayEl.style.pointerEvents = _tool === 'browse' ? 'none' : 'auto';
+    overlayEl.style.cursor = _tool === 'text' ? 'text' : (_tool === 'browse' ? 'default' : 'crosshair');
     if (!pageNum) return;
 
     _annotations.filter((a) => a.page === pageNum).forEach((item) => {

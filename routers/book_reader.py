@@ -20,7 +20,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 import config_loader
@@ -112,7 +112,9 @@ async def list_books(request: Request) -> dict:
     by_title: dict[str, dict] = {}
     for b in raw:
         title = str(b.get("title") or "").strip()
-        if not title or (title == "Lokalny PDF" and int(b.get("total_pages") or 0) == 0 and int(b.get("current_page") or 1) <= 1):
+        if not title or title == "Lokalny PDF":
+            if title == "Lokalny PDF" and b.get("id"):
+                _REPO.delete_book(str(b["id"]), user_id=user_id)
             continue
         key = title.lower()
         prev = by_title.get(key)
@@ -204,15 +206,15 @@ async def delete_book_endpoint(book_id: str, request: Request) -> dict:
 
 
 @router.get("/{book_id}/file")
-async def get_book_file(book_id: str, request: Request) -> FileResponse:
+async def get_book_file(book_id: str, request: Request):
     user_id = int(_reader_user(request)["id"])
     book = _REPO.get_book(book_id, user_id=user_id)
     if not book or not book.get("file_path"):
-        raise HTTPException(status_code=404, detail="Nie znaleziono pliku PDF na serwerze")
+        return JSONResponse({"missing_local_file": True}, status_code=200)
     root = _books_dir().resolve()
     path = Path(book["file_path"]).resolve()
     if root not in path.parents or not path.is_file():
-        raise HTTPException(status_code=404, detail="Plik PDF wygasł lub został usunięty")
+        return JSONResponse({"missing_local_file": True}, status_code=200)
     return FileResponse(path, media_type="application/pdf", filename=f"{book['title']}.pdf")
 
 
