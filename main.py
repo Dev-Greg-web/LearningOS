@@ -18,6 +18,8 @@ Klucze używane z `config.json`:
 from __future__ import annotations
 
 import asyncio
+import os
+os.environ.setdefault("VERCEL", "1") if os.getenv("VERCEL_ENV") else None
 
 import uvicorn
 from fastapi import FastAPI
@@ -109,8 +111,9 @@ app.mount("/temp", StaticFiles(directory=str(TEMP_DIR)), name="temp")
 app.mount("/temp_assets", StaticFiles(directory=str(TEMP_ASSETS_DIR)), name="temp_assets")
 app.mount("/fonts", StaticFiles(directory=str(ASSETS_FONTS_DIR)), name="fonts")
 
+_bundled_dd = BASE_DIR / "desk_dash_dist"
 _desk_dash_root = CONFIG.get("learning_os", {}).get("desk_dash", {}).get("local_dir", "../DeskDash")
-_desk_dash_dist = resolve_project_path(_desk_dash_root) / "dist"
+_desk_dash_dist = _bundled_dd if _bundled_dd.is_dir() else (resolve_project_path(_desk_dash_root) / "dist")
 if _desk_dash_dist.is_dir():
     app.mount("/desk-dash-app", StaticFiles(directory=str(_desk_dash_dist), html=True), name="desk_dash_app")
 

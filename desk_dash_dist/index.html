@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#7c72d8" />
+  <meta name="description" content="Desk Dash — 3D edukacyjny endless runner na szkolnym biurku z bohaterem Knowie. 100% offline." />
+  <title>Desk Dash — Szkolny Quiz Runner 3D</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
+  <script type="module" crossorigin src="./assets/index-aOzfsdKm.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/three-vvxOOIq5.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-BGNEKxQO.css">
+</head>
+<body>
+  <!-- 3D WebGL Viewport -->
+  <div id="canvas-container" aria-label="Scena gry Desk Dash 3D"></div>
+
+  <!-- 2D Confetti Layer -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Visual Feedback Overlays -->
+  <div id="damage-flash"></div>
+  <div id="fever-vignette"></div>
+  <canvas id="speed-lines-canvas" aria-hidden="true"></canvas>
+  <div id="popups-layer"></div>
+  <div id="toast-layer"></div>
+
+  <!-- =================================================================== -->
+  <!-- IN-GAME HUD                                                         -->
+  <!-- =================================================================== -->
+  <header id="hud-overlay" class="hidden">
+    <div class="hud-bar">
+      <div class="hud-left">
+        <button id="btn-hud-exit" class="hud-circle-btn" aria-label="Wyjdź do menu" title="Menu główne">✕</button>
+        <div id="hearts-container" class="hud-pill hearts-pill" aria-label="Życia"></div>
+      </div>
+
+      <div class="hud-center">
+        <div id="fever-meter" class="fever-meter" title="Tryb Fever: 3 poprawne z rzędu!">
+          <div class="fever-label">
+            <span id="fever-title">🔥 FEVER 6+</span>
+            <span id="fever-count">0/3</span>
+          </div>
+          <div class="fever-track">
+            <div id="fever-fill" class="fever-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-pill score-pill">
+          <span id="hud-score">0 pkt</span>
+          <span id="hud-stars" class="hud-stars">★ 0</span>
+          <span id="hud-multiplier" class="mult-badge" title="Aktywny mnożnik wyniku">x1</span>
+        </div>
+        <button id="btn-hud-mute" class="hud-circle-btn" aria-label="Dźwięk" title="Wycisz / Włącz dźwięk">🔊</button>
+        <button id="btn-hud-pause" class="hud-circle-btn" aria-label="Pauza" title="Pauza">⏸</button>
+      </div>
+    </div>
+
+    <!-- Personal Best Ghost Progress Bar (Near-Miss Effect!) -->
+    <div id="pb-ghost-bar" class="pb-ghost-bar" aria-live="polite">
+      <div class="pb-ghost-top">
+        <span id="pb-ghost-label" class="pb-ghost-label">👻 Duch PB: wyznacz pierwszy rekord!</span>
+        <span id="pb-ghost-pct" class="pb-ghost-pct">0%</span>
+      </div>
+      <div class="pb-ghost-track">
+        <div id="pb-ghost-fill" class="pb-ghost-fill"></div>
+      </div>
+    </div>
+
+    <div id="hud-mode-chip" class="hud-mode-chip hidden"></div>
+
+    <!-- Study Mode Deck Pass Completed -> "Nie umiem" Option Bar -->
+    <div id="hud-study-dk-bar" class="hud-study-dk-bar hidden" aria-live="polite">
+      <span id="hud-study-dk-text" class="hud-study-dk-text">🎉 Odpowiedziano na wszystkie pytania!</span>
+      <button id="btn-hud-study-dontknow" type="button" class="comic-btn-accent btn-compact hud-study-dk-btn">
+        🎯 Nie umiem (0)
+      </button>
+      <button id="btn-hud-study-summary" type="button" class="comic-btn-secondary btn-compact hud-study-summary-btn">
+        🏁 Podsumowanie
+      </button>
+    </div>
+  </header>
+
+  <!-- Active Boosters Stack -->
+  <aside id="boosters-hud" aria-live="polite"></aside>
+
+  <!-- =================================================================== -->
+  <!-- QUIZ QUESTION CARD (z-index: 1000)                                  -->
+  <!-- =================================================================== -->
+  <section id="quiz-card" role="dialog" aria-live="polite" aria-label="Pytanie quizowe">
+    <div id="quiz-card-inner" class="notebook-card-bg quiz-card-inner">
+      <div class="quiz-card-header">
+        <div class="quiz-badges-left">
+          <span id="quiz-badge" class="pill-badge badge-purple">PYTANIE 1</span>
+          <span id="quiz-status-tag" class="pill-badge hidden"></span>
+          <span id="quiz-mystery-tag" class="pill-badge badge-gold hidden">🎁 SKRZYNKA!</span>
+          <span id="quiz-tempo-tag" class="pill-badge badge-cyan hidden"></span>
+        </div>
+        <div class="quiz-header-right">
+          <button id="btn-quiz-speak" type="button" class="quiz-speak-btn" title="Odtwórz wymowę (offline Web Speech API)" aria-label="Odtwórz wymowę">
+            🔊 Wymowa
+          </button>
+          <span id="quiz-seconds-badge" class="pill-badge badge-yellow">⏱ 6.5s</span>
+        </div>
+      </div>
+
+      <!-- Study Mode Controls: Adjustable Time, Active Recall Typing & Auto-Pronunciation -->
+      <div id="quiz-study-toolbar" class="quiz-study-toolbar hidden">
+        <button id="btn-study-time-mode" type="button" class="study-tool-btn" title="Regulowany czas na odpowiedź w trybie nauki">
+          ⏱ Czas: Spokojny
+        </button>
+        <button id="btn-study-typed-toggle" type="button" class="study-tool-btn" title="Odpowiedź wpisywana z pamięci (Active Recall)">
+          ✍️ Wpisywanie: WYŁ
+        </button>
+        <button id="btn-study-auto-speak" type="button" class="study-tool-btn" title="Automatyczne odtwarzanie wymowy słówek">
+          🔊 Auto: WYŁ
+        </button>
+      </div>
+
+      <h2 id="quiz-question-text" class="quiz-question-text"></h2>
+
+      <!-- Active Recall Typed Answer Box (Study Mode) -->
+      <div id="quiz-typed-panel" class="quiz-typed-panel hidden">
+        <div class="quiz-typed-input-row">
+          <input
+            id="quiz-typed-input"
+            type="text"
+            class="quiz-typed-input"
+            placeholder="Wpisz odpowiedź z pamięci i naciśnij Enter..."
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+          <button id="btn-quiz-typed-submit" type="button" class="comic-btn-primary btn-compact quiz-typed-submit-btn">
+            ✅ Sprawdź
+          </button>
+        </div>
+        <div class="quiz-typed-actions-row">
+          <button id="btn-quiz-typed-peek" type="button" class="link-btn quiz-typed-link">
+            👁️ Pokaż podpowiedź (opcje bramki)
+          </button>
+          <button id="btn-quiz-typed-dontknow" type="button" class="link-btn quiz-typed-link text-danger">
+            ❌ Nie wiem (dodaj do „Nie umiem”)
+          </button>
+        </div>
+      </div>
+
+      <div id="quiz-options-grid" class="quiz-options-grid"></div>
+
+      <div class="quiz-timer-track">
+        <div id="quiz-timer-bar" class="quiz-timer-bar"></div>
+      </div>
+
+      <div class="quiz-hint-row">
+        <span id="quiz-hint-text" class="quiz-hint-text">⬆ Zatwierdź natychmiast (W / ↑ / Spacja / swipe ⬆)</span>
+        <button id="btn-quiz-dash" type="button" class="quiz-dash-btn">⬆ Zatwierdź!</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Wrong Answer / Explanation Banner -->
+  <div id="feedback-banner" role="status" aria-live="polite">
+    <div id="feedback-banner-inner" class="feedback-banner-card">
+      <div class="feedback-top-row">
+        <p id="feedback-banner-title" class="feedback-title"></p>
+        <button id="btn-feedback-speak" type="button" class="quiz-speak-btn btn-feedback-speak" title="Odtwórz wymowę poprawnej odpowiedzi">
+          🔊 Wymowa
+        </button>
+      </div>
+      <p id="feedback-banner-answer" class="feedback-answer"></p>
+      <p id="feedback-banner-explanation" class="feedback-explanation"></p>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- SAVE ME ("DRUGA SZANSA") OVERLAY (Keys 1->2->4 OR Rescue Question)  -->
+  <!-- =================================================================== -->
+  <div id="saveme-overlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Druga szansa Save Me">
+    <div class="comic-card modal-box modal-sm saveme-card">
+      <!-- Decision Panel -->
+      <div id="saveme-decision-panel" class="text-center">
+        <span class="pill-badge badge-red saveme-badge">⚡ SAVE ME • DRUGA SZANSA!</span>
+        <div class="saveme-countdown-row">
+          <div id="saveme-seconds" class="logo-font saveme-seconds">4.0s</div>
+        </div>
+        <div class="saveme-bar-track">
+          <div id="saveme-timer-bar" class="saveme-bar-fill"></div>
+        </div>
+
+        <p id="saveme-pb-callout" class="saveme-pb-callout hidden"></p>
+        <div id="saveme-combo-chip" class="saveme-combo-chip">🔥 Zachowasz serię i mnożnik!</div>
+
+        <div class="modal-stack mt-sm">
+          <button id="btn-saveme-key" type="button" class="comic-btn-accent w-full py-md saveme-key-btn">
+            🔑 Uratuj za 1 klucz
+          </button>
+          <button id="btn-saveme-quiz" type="button" class="comic-btn-primary w-full py-sm">
+            🧠 Pytanie ratunkowe (1× na bieg)
+          </button>
+          <button id="btn-saveme-skip" type="button" class="link-btn">Zakończ bieg</button>
+        </div>
+      </div>
+
+      <!-- Hard Rescue Question Panel -->
+      <div id="saveme-quiz-panel" class="hidden">
+        <div class="quiz-card-header">
+          <span class="pill-badge badge-orange">🧠 PYTANIE RATUNKOWE</span>
+          <span id="saveme-quiz-seconds" class="pill-badge badge-red">⏱ 8.5s</span>
+        </div>
+        <div class="saveme-bar-track mb-xs">
+          <div id="saveme-quiz-bar" class="saveme-bar-fill"></div>
+        </div>
+        <h3 id="saveme-quiz-question" class="saveme-quiz-question"></h3>
+        <div id="saveme-quiz-options" class="saveme-quiz-options"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- START MENU OVERLAY                                                  -->
+  <!-- =================================================================== -->
+  <main id="menu-overlay">
+    <div class="menu-shell">
+      <!-- Top Bar -->
+      <div class="menu-top-row">
+        <div class="menu-top-left">
+          <button id="btn-menu-sound" class="hud-circle-btn" aria-label="Dźwięk" title="Wycisz / Włącz dźwięk">🔊</button>
+          <div class="hud-pill wallet-pill" title="Twoje monety / gwiazdki">
+            <span>★</span>
+            <span id="menu-wallet-stars">0</span>
+          </div>
+          <div class="hud-pill keys-pill" title="Klucze do Save Me">
+            <span>🔑</span>
+            <span id="menu-wallet-keys">0</span>
+          </div>
+          <div class="hud-pill mult-pill" title="Stały mnożnik wyniku za ukończone zestawy misji (do x30)">
+            <span>⚡</span>
+            <span id="menu-perm-mult">x1</span>
+          </div>
+        </div>
+
+        <div class="menu-top-right">
+          <button id="btn-open-mystery-menu" class="comic-chip-btn mystery-chip-btn hidden" title="Otwórz zebrane Mystery Boxy">
+            🎁 <span id="menu-mystery-count">0</span>
+          </button>
+          <button id="btn-open-missions" class="comic-chip-btn" title="Zestawy misji i mnożnik">
+            🎯 Misje <span id="menu-missions-badge" class="notif-dot hidden">!</span>
+          </button>
+          <button id="btn-open-shop" class="comic-chip-btn" title="Sklepik i ulepszenia">
+            🛍️ Sklepik
+          </button>
+        </div>
+      </div>
+
+      <!-- Logo -->
+      <div class="menu-logo-wrap">
+        <div class="menu-logo-tilt">
+          <div class="logo-font sticker-desk">DESK</div>
+          <div class="logo-font sticker-dash">DASH</div>
+          <div class="logo-underline"></div>
+        </div>
+      </div>
+
+      <!-- Open 3D Knowie Showcase Area -->
+      <div class="menu-knowie-spacer"></div>
+
+      <!-- Bottom Deck & Launch Panel -->
+      <div class="menu-bottom-panel">
+        <!-- Deck selector + stats card -->
+        <div class="comic-card deck-selector-card">
+          <div class="deck-card-top">
+            <div class="deck-select-wrap">
+              <label for="menu-deck-select" class="deck-label">AKTYWNY ZESTAW PYTAŃ</label>
+              <select id="menu-deck-select" class="deck-select"></select>
+            </div>
+            <button id="btn-delete-deck" class="icon-danger-btn hidden" title="Usuń własny zestaw" aria-label="Usuń własny zestaw">🗑️</button>
+          </div>
+          <div id="menu-deck-meta" class="deck-meta-row"></div>
+          <label class="ghost-toggle-row" title="Ścigaj się z zapisem swojego najlepszego przejazdu na tym zestawie">
+            <span class="ghost-toggle-left">
+              <input id="toggle-ghost-run" type="checkbox" checked />
+              <span>👻 Ghost Run (Wyścig z rekordem)</span>
+            </span>
+            <span id="menu-ghost-status" class="ghost-status-pill">Brak rekordu</span>
+          </label>
+        </div>
+
+        <!-- Primary Play Buttons -->
+        <div class="menu-play-grid">
+          <button id="btn-play-all" class="comic-btn-primary play-main-btn">
+            <span class="play-btn-title">▶ GRAJ</span>
+            <span class="play-btn-sub">3 ❤️ • Rekord</span>
+          </button>
+          <button id="btn-play-study" class="comic-btn-study play-study-btn" title="Tryb nauki — nieskończona liczba żyć i spokojniejsze tempo pytań!">
+            <span class="play-btn-title">📚 NAUKA</span>
+            <span class="play-btn-sub">♾️ Bez limitu żyć</span>
+          </button>
+          <button id="btn-play-dontknow" class="comic-btn-accent play-dk-btn">
+            <span class="play-btn-title">🎯 POWTÓRKA</span>
+            <span id="btn-play-dk-label" class="play-btn-sub">„Nie umiem” (0)</span>
+          </button>
+        </div>
+
+        <!-- Secondary Action Row -->
+        <div class="menu-actions-row">
+          <button id="btn-open-dontknow" class="comic-btn-secondary menu-sub-btn">
+            ❌ Nie umiem (<span id="menu-dk-count">0</span>)
+          </button>
+          <button id="btn-open-import" class="comic-btn-secondary menu-sub-btn">
+            📥 Dodaj zestaw (AI JSON)
+          </button>
+        </div>
+
+        <!-- Controls Hint -->
+        <div class="controls-legend">
+          <span>⬅➡ Pas</span>
+          <span>⬆ Skok / Zatwierdź</span>
+          <span>⬇ Ślizg / Spadek</span>
+          <span>🏆 Rekord: <strong id="menu-highscore">0</strong></span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- =================================================================== -->
+  <!-- PAUSE MODAL                                                         -->
+  <!-- =================================================================== -->
+  <div id="pause-overlay" class="modal-backdrop hidden">
+    <div class="comic-card modal-box modal-sm text-center">
+      <h3 class="logo-font modal-title-lg">PAUZA</h3>
+      <p class="modal-subtitle">Chwila oddechu na przerwie!</p>
+      <div class="modal-stack">
+        <button id="btn-resume" class="comic-btn-primary w-full py-md">▶ Wznów grę</button>
+        <button id="btn-pause-finish-study" class="comic-btn-study w-full py-sm hidden">🏁 Zakończ naukę (podsumowanie)</button>
+        <div class="volume-row">
+          <label for="pause-volume-slider">🔊 Głośność</label>
+          <input id="pause-volume-slider" type="range" min="0" max="100" value="75" />
+          <button id="btn-pause-mute" class="comic-btn-secondary btn-compact">Wycisz</button>
+        </div>
+        <button id="btn-pause-menu" class="comic-btn-secondary w-full py-sm text-danger">Wróć do menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- GAME OVER / MASTERY MODAL                                           -->
+  <!-- =================================================================== -->
+  <div id="gameover-overlay" class="modal-backdrop hidden">
+    <div class="comic-card modal-box modal-md">
+      <div class="modal-center-header">
+        <span id="go-badge" class="pill-badge badge-yellow">KONIEC BIEGU!</span>
+        <h3 id="go-score-big" class="logo-font go-score-big">0 pkt</h3>
+        <p id="go-record-line" class="go-record-line"></p>
+        <div id="go-nearmiss-box" class="go-nearmiss-box hidden"></div>
+      </div>
+
+      <!-- Interactive Mystery Box Opener (if boxes available!) -->
+      <div id="go-mystery-section" class="go-mystery-section hidden">
+        <button id="btn-go-open-box" type="button" class="mystery-open-btn">
+          <span class="mystery-box-icon">🎁</span>
+          <span id="go-mystery-btn-label">Otwórz Mystery Box!</span>
+        </button>
+        <div id="go-mystery-reveal" class="mystery-reveal-card hidden"></div>
+      </div>
+
+      <div class="go-stats-grid">
+        <div class="stat-tile">
+          <div class="stat-label">Monety ★</div>
+          <div id="go-stars" class="stat-value">★ 0</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-label">Poprawne</div>
+          <div id="go-accuracy" class="stat-value">0/0</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-label">Celność</div>
+          <div id="go-percent" class="stat-value">0%</div>
+        </div>
+      </div>
+
+      <!-- Compact Live Mission Set Strip ("Jeszcze jedna runda!") -->
+      <div id="go-missions-strip" class="go-missions-strip"></div>
+
+      <div id="go-mindmap-sync-banner" class="go-mindmap-sync-banner hidden"></div>
+
+      <div id="go-mistakes-section" class="go-mistakes-section hidden">
+        <div class="section-heading">📝 Pomyłki w tym biegu (dodano do „Nie umiem”):</div>
+        <div id="go-mistakes-list" class="mistakes-scroll"></div>
+      </div>
+
+      <div id="go-perfect-banner" class="perfect-banner hidden">
+        🎉 Zero błędów w tym biegu! Mistrzostwo!
+      </div>
+
+      <div class="modal-stack mt-sm">
+        <button id="btn-go-replay-all" class="comic-btn-primary w-full py-md">🔄 Zagraj ponownie [Spacja / Enter]</button>
+        <button id="btn-go-replay-dk" class="comic-btn-accent w-full py-sm"></button>
+        <button id="btn-go-menu" class="link-btn">Wróć do menu głównego</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- STANDALONE MYSTERY BOX MODAL (Opened from Menu)                     -->
+  <!-- =================================================================== -->
+  <div id="mystery-modal-overlay" class="modal-backdrop hidden">
+    <div class="comic-card modal-box modal-sm text-center">
+      <div class="modal-header-row">
+        <h3 class="logo-font modal-title-md">🎁 Mystery Boxy</h3>
+        <button id="btn-close-mystery" class="modal-close-btn" aria-label="Zamknij">✕</button>
+      </div>
+      <p id="mystery-modal-count" class="modal-subtitle">Masz 0 skrzynek do otwarcia</p>
+      <button id="btn-menu-open-box" type="button" class="mystery-open-btn w-full">
+        <span class="mystery-box-icon">🎁</span>
+        <span>Otwórz skrzynkę!</span>
+      </button>
+      <div id="menu-mystery-reveal" class="mystery-reveal-card hidden mt-sm"></div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- IMPORT CUSTOM DECK MODAL (Prompt + JSON Upload / Paste)             -->
+  <!-- =================================================================== -->
+  <div id="import-modal-overlay" class="modal-backdrop hidden">
+    <div class="comic-card modal-box modal-lg">
+      <div class="modal-header-row">
+        <h3 class="logo-font modal-title-md">📥 Własny zestaw pytań (100% offline)</h3>
+        <button id="btn-close-import" class="modal-close-btn" aria-label="Zamknij">✕</button>
+      </div>
+
+      <!-- Step 1: Copy Prompt -->
+      <div class="import-step-box">
+        <div class="step-title">
+          <span class="step-num">1</span>
+          <span>Skopiuj gotowy prompt i wklej go do ChatGPT / Gemini / Claude</span>
+        </div>
+        <div class="prompt-actions-row">
+          <button id="btn-copy-prompt" class="comic-btn-primary py-sm px-md">📋 Kopiuj prompt dla AI</button>
+          <button id="btn-toggle-prompt-preview" class="comic-btn-secondary py-sm px-sm">👁️ Podgląd promptu</button>
+          <span id="copy-prompt-feedback" class="copy-feedback hidden">✅ Skopiowano!</span>
+        </div>
+        <pre id="prompt-preview-box" class="prompt-preview hidden"></pre>
+      </div>
+
+      <!-- Step 2: Upload / Paste JSON -->
+      <div class="import-step-box">
+        <div class="step-title">
+          <span class="step-num">2</span>
+          <span>Wgraj wygenerowany plik <code>.json</code> lub wklej kod</span>
+        </div>
+
+        <div class="import-tabs">
+          <button id="tab-import-file" class="import-tab active" type="button">📁 Plik .json</button>
+          <button id="tab-import-paste" class="import-tab" type="button">📋 Wklej JSON ręcznie</button>
+        </div>
+
+        <div id="panel-import-file">
+          <div id="json-dropzone" class="json-dropzone" tabindex="0" role="button" aria-label="Przeciągnij plik JSON lub kliknij aby wybrać">
+            <div class="dropzone-icon">📄</div>
+            <div class="dropzone-text">Przeciągnij plik <strong>.json</strong> tutaj lub kliknij, aby wybrać</div>
+            <input id="json-file-input" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+
+        <div id="panel-import-paste" class="hidden">
+          <textarea id="json-paste-textarea" class="json-textarea" rows="6" placeholder='Wklej tutaj wygenerowany JSON zestawu {"schemaVersion": 1, ...}'></textarea>
+          <button id="btn-validate-paste" class="comic-btn-primary w-full py-sm mt-xs">✅ Sprawdź i zapisz zestaw</button>
+        </div>
+
+        <div id="import-feedback-box" class="import-feedback hidden"></div>
+      </div>
+
+      <!-- Step 3: Manage Saved Decks -->
+      <div class="import-step-box">
+        <div class="step-title">
+          <span class="step-num">3</span>
+          <span>Twoje zapisane zestawy</span>
+        </div>
+        <div id="import-decks-list" class="decks-manage-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- "NIE UMIEM" MODAL                                                   -->
+  <!-- =================================================================== -->
+  <div id="dontknow-modal-overlay" class="modal-backdrop hidden">
+    <div class="comic-card modal-box modal-lg">
+      <div class="modal-header-row">
+        <div>
+          <h3 class="logo-font modal-title-md">❌ Sekcja „Nie umiem”</h3>
+          <p id="dk-modal-subtitle" class="modal-subtitle-sm"></p>
+        </div>
+        <button id="btn-close-dontknow" class="modal-close-btn" aria-label="Zamknij">✕</button>
+      </div>
+
+      <div id="dk-modal-list" class="dk-list-scroll"></div>
+
+      <div class="dk-modal-footer">
+        <button id="btn-dk-start-practice" class="comic-btn-accent w-full py-md">▶ Powtórz tylko „Nie umiem”</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- SHOP & 3D FITTING ROOM + POWER-UP UPGRADES MODAL                    -->
+  <!-- =================================================================== -->
+  <div id="shop-modal-overlay" class="modal-backdrop modal-backdrop-shop hidden">
+    <div class="comic-card modal-box modal-shop">
+      <div class="modal-header-row">
+        <div>
+          <h3 class="logo-font modal-title-md">🛍️ Sklepik i Ulepszenia</h3>
+          <div class="shop-wallet-line">
+            Monety: <strong id="shop-wallet-value">★ 0</strong> • Klucze: <strong id="shop-keys-value">🔑 0</strong>
+          </div>
+        </div>
+        <button id="btn-close-shop" class="modal-close-btn" aria-label="Zamknij">✕</button>
+      </div>
+
+      <div class="shop-tabs shop-tabs-3">
+        <button id="tab-shop-upgrades" class="import-tab active" type="button">⚡ Power-upy</button>
+        <button id="tab-shop-accessories" class="import-tab" type="button">🕶️ Akcesoria</button>
+        <button id="tab-shop-skins" class="import-tab" type="button">📓 Zeszyty</button>
+      </div>
+
+      <div id="shop-autotheme-row" class="autotheme-row hidden">
+        <label class="toggle-label">
+          <input id="shop-autotheme-checkbox" type="checkbox" />
+          <span>Auto-zmiana motywu biurka co 5 pytań</span>
+        </label>
+      </div>
+
+      <div id="shop-items-grid" class="shop-items-grid"></div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MISSION SETS (PERMANENT MULTIPLIER x1..x30) & GLOBAL STATS MODAL    -->
+  <!-- =================================================================== -->
+  <div id="missions-modal-overlay" class="modal-backdrop hidden">
+    <div class="comic-card modal-box modal-md">
+      <div class="modal-header-row">
+        <div>
+          <h3 class="logo-font modal-title-md">🎯 Misje i Stały Mnożnik</h3>
+          <p id="missions-reset-note" class="modal-subtitle-sm">Ukończ 3 misje, aby podnieść stały mnożnik (do x30)!</p>
+        </div>
+        <button id="btn-close-missions" class="modal-close-btn" aria-label="Zamknij">✕</button>
+      </div>
+
+      <div id="missions-mult-banner" class="missions-mult-banner"></div>
+
+      <div id="missions-list" class="missions-list"></div>
+
+      <div class="global-stats-box">
+        <div class="section-heading">📊 Statystyki globalne</div>
+        <div id="global-stats-grid" class="go-stats-grid"></div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

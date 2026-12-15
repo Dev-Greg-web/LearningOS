@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="42" fill="#dcebf8"/>
+  <rect x="14" y="14" width="164" height="164" rx="34" fill="#7c72d8" stroke="#1a1638" stroke-width="8"/>
+  <!-- Cute Knowie Horns -->
+  <ellipse cx="66" cy="54" rx="12" ry="18" transform="rotate(-18 66 54)" fill="#a599f4" stroke="#1a1638" stroke-width="6"/>
+  <ellipse cx="126" cy="54" rx="12" ry="18" transform="rotate(18 126 54)" fill="#a599f4" stroke="#1a1638" stroke-width="6"/>
+  <!-- Arms -->
+  <ellipse cx="42" cy="108" rx="14" ry="10" transform="rotate(-25 42 108)" fill="#a599f4" stroke="#1a1638" stroke-width="6"/>
+  <ellipse cx="150" cy="108" rx="14" ry="10" transform="rotate(25 150 108)" fill="#a599f4" stroke="#1a1638" stroke-width="6"/>
+  <!-- Pillowy Body -->
+  <ellipse cx="96" cy="106" rx="46" ry="48" fill="#a599f4" stroke="#1a1638" stroke-width="7"/>
+  <!-- Eyes -->
+  <circle cx="78" cy="96" r="11" fill="#ffffff" stroke="#1a1638" stroke-width="4"/>
+  <circle cx="114" cy="96" r="11" fill="#ffffff" stroke="#1a1638" stroke-width="4"/>
+  <circle cx="80" cy="96" r="6" fill="#1a1638"/>
+  <circle cx="116" cy="96" r="6" fill="#1a1638"/>
+  <circle cx="82" cy="93" r="2.5" fill="#ffffff"/>
+  <circle cx="118" cy="93" r="2.5" fill="#ffffff"/>
+  <!-- Smile -->
+  <path d="M84 116 Q96 128 108 116" fill="none" stroke="#1a1638" stroke-width="5.5" stroke-linecap="round"/>
+  <!-- Star badge -->
+  <polygon points="154,38 159,48 170,50 162,57 164,68 154,63 144,68 146,57 138,50 149,48" fill="#ffd54f" stroke="#1a1638" stroke-width="3.5"/>
+</svg>

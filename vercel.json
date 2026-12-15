@@ -1,46 +1,37 @@
 {
+  "version": 2,
   "regions": ["fra1"],
-  "functions": {
-    "api/index.py": {
-      "maxDuration": 30
+  "builds": [
+    {
+      "src": "main.py",
+      "use": "@vercel/python",
+      "config": {
+        "maxDuration": 30
+      }
+    },
+    {
+      "src": "static/**",
+      "use": "@vercel/static"
     }
-  },
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index.py" },
-    { "source": "/desk-dash-app/(.*)", "destination": "/api/index.py" },
-    { "source": "/desk-dash-app", "destination": "/api/index.py" },
-    { "source": "/admin", "destination": "/api/index.py" },
-    { "source": "/login", "destination": "/api/index.py" },
-    { "source": "/static/(.*)", "destination": "/static/$1" },
-    { "source": "/(.*)", "destination": "/api/index.py" }
   ],
-  "headers": [
+  "routes": [
     {
-      "source": "/desk-dash-app/(.*)",
-      "headers": [
-        {
-          "key": "X-Frame-Options",
-          "value": "SAMEORIGIN"
-        }
-      ]
+      "src": "/static/(.*)",
+      "dest": "/static/$1",
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      }
     },
     {
-      "source": "/static/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ]
+      "src": "/desk-dash-app/(.*)",
+      "dest": "/main.py",
+      "headers": {
+        "X-Frame-Options": "SAMEORIGIN"
+      }
     },
     {
-      "source": "/(.*\\.(?:woff2|webp|avif|svg))",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ]
+      "src": "/(.*)",
+      "dest": "/main.py"
     }
   ]
 }
