@@ -104,6 +104,10 @@
     updateProgressUi();
     window.BookNotesPanel.setPage(_currentPage);
     await window.BookPageFlip3D.renderSpread(_currentPage);
+    if (window.BookWorkbook) {
+      const leftPage = window.BookPageFlip3D.isDesktopSpread() && _currentPage > 1 ? _currentPage - 1 : 0;
+      window.BookWorkbook.renderSpreadOverlays(leftPage, _currentPage);
+    }
     scheduleSaveProgress();
   }
 
@@ -141,8 +145,17 @@
     updateBookmarkUi();
     updateProgressUi();
     await window.BookNotesPanel.loadAllNotes(book.id);
+    if (window.BookWorkbook) await window.BookWorkbook.loadForBook(book.id);
     window.BookNotesPanel.setPage(_currentPage);
     await window.BookPageFlip3D.renderSpread(_currentPage);
+    if (window.BookWorkbook) {
+      const leftPage = window.BookPageFlip3D.isDesktopSpread() && _currentPage > 1 ? _currentPage - 1 : 0;
+      window.BookWorkbook.renderSpreadOverlays(leftPage, _currentPage);
+    }
+    if (window.BookWorkbook) {
+      const leftPage = window.BookPageFlip3D.isDesktopSpread() && _currentPage > 1 ? _currentPage - 1 : 0;
+      window.BookWorkbook.renderSpreadOverlays(leftPage, _currentPage);
+    }
     scheduleSaveProgress();
   }
 

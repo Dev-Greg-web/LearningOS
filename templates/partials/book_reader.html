@@ -59,6 +59,28 @@
             </div>
 
             <div id="br-book-viewport" class="hidden relative w-full h-full flex flex-col items-center justify-center gap-2">
+              <!-- Pasek narzędzi Smart Workbook -->
+              <div id="br-workbook-toolbar" class="relative z-20 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[#0d111c]/90 backdrop-blur-md px-2.5 py-1.5 text-[11px]">
+                <button type="button" data-wb-tool="browse" class="wb-tool-btn rounded-lg px-2 py-1 font-medium bg-amber-500/20 text-amber-200 border border-amber-400/40">👆 Przeglądaj</button>
+                <button type="button" data-wb-tool="text" class="wb-tool-btn rounded-lg px-2 py-1 font-medium text-muted hover:text-ink border border-transparent">T Wpisz</button>
+                <button type="button" data-wb-tool="highlight" class="wb-tool-btn rounded-lg px-2 py-1 font-medium text-muted hover:text-ink border border-transparent">🖍️ Marker</button>
+                <button type="button" data-wb-tool="mask" class="wb-tool-btn rounded-lg px-2 py-1 font-medium text-muted hover:text-ink border border-transparent">🙈 Zasłona</button>
+                <button type="button" data-wb-tool="snip" class="wb-tool-btn rounded-lg px-2 py-1 font-medium text-muted hover:text-ink border border-transparent">✂️ + Fiszka</button>
+                <span class="h-4 w-px bg-white/10 mx-0.5"></span>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-wb-color="#38bdf8" class="wb-color-btn h-4 w-4 rounded-full bg-sky-400 ring-2 ring-white/70" title="Niebieski"></button>
+                  <button type="button" data-wb-color="#0f172a" class="wb-color-btn h-4 w-4 rounded-full bg-slate-900 border border-white/30" title="Czarny"></button>
+                  <button type="button" data-wb-color="#10b981" class="wb-color-btn h-4 w-4 rounded-full bg-emerald-500" title="Zielony"></button>
+                  <button type="button" data-wb-color="#f43f5e" class="wb-color-btn h-4 w-4 rounded-full bg-rose-500" title="Czerwony"></button>
+                  <button type="button" data-wb-color="#facc15" class="wb-color-btn h-4 w-4 rounded-full bg-yellow-400" title="Żółty"></button>
+                </div>
+                <div class="flex items-center gap-0.5 ml-1">
+                  <button type="button" data-wb-size="12" class="wb-size-btn rounded px-1.5 py-0.5 text-muted hover:text-ink">S</button>
+                  <button type="button" data-wb-size="16" class="wb-size-btn rounded px-1.5 py-0.5 bg-white/15 text-ink font-bold">M</button>
+                  <button type="button" data-wb-size="22" class="wb-size-btn rounded px-1.5 py-0.5 text-muted hover:text-ink">L</button>
+                </div>
+                <button type="button" id="br-wb-export-btn" class="ml-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2 py-1 font-medium text-emerald-200 hover:bg-emerald-500/25">⬇ Eksportuj PNG</button>
+              </div>
               <div class="relative flex-1 min-h-0 w-full flex items-center justify-center">
                 <button type="button" id="br-prev-btn" aria-label="Poprzednia strona"
                         class="br-nav-arrow left-1 sm:left-3 z-20 rounded-full border border-white/15 bg-[#121726]/90 backdrop-blur-md p-3 text-ink shadow-lg hover:border-amber-400/60 hover:text-amber-300 transition">
@@ -70,11 +92,13 @@
                   <!-- Lewa strona rozkładówki (Desktop) -->
                   <div id="br-page-left" class="br-page br-page-left hidden">
                     <canvas id="br-canvas-left"></canvas>
+                    <div id="br-overlay-left" class="br-wb-overlay absolute inset-0 z-10 pointer-events-none"></div>
                     <span id="br-num-left" class="br-page-num left-3"></span>
                   </div>
                   <!-- Prawa / główna strona -->
                   <div id="br-page-current" class="br-page br-page-current">
                     <canvas id="br-canvas-current"></canvas>
+                    <div id="br-overlay-right" class="br-wb-overlay absolute inset-0 z-10 pointer-events-none"></div>
                     <span id="br-num-right" class="br-page-num right-3"></span>
                   </div>
                   <!-- Nakładka animowanej kartki 3D -->
@@ -124,5 +148,21 @@
               </div>
             </div>
           </aside>
+        </div>
+
+        <!-- Modal: Wytnij do Fiszek -->
+        <div id="br-snip-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div class="w-full max-w-md rounded-2xl border border-white/15 bg-[#111624] p-4 space-y-3 shadow-2xl">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold text-ink">✂️ Nowa fiszka ze strony</h4>
+              <button type="button" id="br-snip-close-btn" class="text-xs text-muted hover:text-ink">✕</button>
+            </div>
+            <img id="br-snip-preview" class="hidden max-h-36 w-full object-contain rounded-lg border border-white/10 bg-black/40" alt="Wycinek strony" />
+            <input type="text" id="br-snip-front" placeholder="Przód fiszki (pytanie / luka)..." class="w-full rounded-xl border border-white/10 bg-[#181f33] px-3 py-2 text-xs text-ink" />
+            <textarea id="br-snip-back" rows="2" placeholder="Tył fiszki (odpowiedź / reguła)..." class="w-full rounded-xl border border-white/10 bg-[#181f33] px-3 py-2 text-xs text-ink resize-none"></textarea>
+            <div class="flex justify-end gap-2">
+              <button type="button" id="br-snip-save-btn" class="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-1.5 text-xs font-bold text-black">Zapisz w Fiszkach</button>
+            </div>
+          </div>
         </div>
       </div>

@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 import config_loader
-from database import BookRepository
+from database import BookRepository, CloudRepository
 from routers.auth import require_module
 
 router = APIRouter(prefix="/api/books", tags=["book-reader"])
@@ -68,6 +68,26 @@ class BookRegisterPayload(BaseModel):
 class BookNotePayload(BaseModel):
     note_text: str
     highlight_quote: str = ""
+
+
+class BookAnnotationsPayload(BaseModel):
+    annotations: list[dict] = []
+
+
+@router.get("/{book_id}/annotations")
+async def get_book_annotations(book_id: str, request: Request) -> dict:
+    user_id = int(_reader_user(request)["id"])
+    _REPO.ensure_book_record(user_id=user_id, book_id=book_id)
+    items = CloudRepository().get_kv(f"book_ann_{user_id}_{book_id}", [])
+    return {"annotations": items if isinstance(items, list) else []}
+
+
+@router.put("/{book_id}/annotations")
+async def save_book_annotations(book_id: str, payload: BookAnnotationsPayload, request: Request) -> dict:
+    user_id = int(_reader_user(request)["id"])
+    _REPO.ensure_book_record(user_id=user_id, book_id=book_id)
+    CloudRepository().set_kv(f"book_ann_{user_id}_{book_id}", payload.annotations)
+    return {"ok": True, "count": len(payload.annotations)}
 
 
 @router.get("")

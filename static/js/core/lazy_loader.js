@@ -50,6 +50,7 @@
       '/static/js/reader/pdf_bridge.js',
       '/static/js/reader/page_flip_3d.js',
       '/static/js/reader/notes_panel.js',
+      '/static/js/reader/book_workbook.js',
       '/static/js/reader/book_reader.js',
     ],
   };
