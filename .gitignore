@@ -31,3 +31,5 @@ data/backups/
 # OS / IDE
 .DS_Store
 Thumbs.db
+
+.vercel

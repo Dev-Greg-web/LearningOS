@@ -1,0 +1,83 @@
+              <!-- LEWA KOLUMNA: DUŻY LIVE PREVIEW (1fr, sticky) -->
+              <div class="xl:sticky xl:top-0 saas-card p-5 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <i data-lucide="monitor-play" class="h-4 w-4 text-accent"></i>
+                    <span class="text-xs font-semibold text-ink">Live Preview</span>
+                  </div>
+                  <!-- Przełącznik proporcji 16:9 | 9:16 + współrzędne -->
+                  <div class="flex items-center gap-2">
+                    <div class="inline-flex rounded-[10px] border hairline bg-canvas p-0.5" role="group" aria-label="Proporcje kadru">
+                      <button type="button" data-sub-aspect="16:9" class="sub-aspect-btn ui-smooth rounded-lg px-2.5 py-1 text-[11px] font-semibold bg-control text-amber-300 border border-amber-400/30">16:9</button>
+                      <button type="button" data-sub-aspect="9:16" class="sub-aspect-btn ui-smooth rounded-lg px-2.5 py-1 text-[11px] font-medium text-muted hover:text-ink">9:16</button>
+                    </div>
+                    <span id="sub-drag-coords" class="val-badge text-amber-300">X: 50% • Y: 80%</span>
+                  </div>
+                </div>
+
+                <!-- Okno podglądu (wyśrodkowany kadr 16:9 lub 9:16) -->
+                <div class="flex justify-center items-center rounded-xl border hairline bg-[#07080C] p-3 min-h-[250px]">
+                  <div id="sub-preview-stage"
+                       class="relative w-full aspect-video overflow-hidden rounded-lg border hairline shadow-inner select-none"
+                       style="background: radial-gradient(circle at 25% 25%, #1E293B 0%, #0F172A 55%, #090B0F 100%);">
+                    <div id="sub-snap-v" class="hidden pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-cyan-400/90 shadow-[0_0_6px_#22d3ee] z-30"></div>
+                    <div id="sub-snap-h" class="hidden pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-cyan-400/90 shadow-[0_0_6px_#22d3ee] z-30"></div>
+
+                    <!-- Safe Zones overlay -->
+                    <div id="sub-safe-zones-overlay" class="hidden pointer-events-none absolute inset-0 z-10">
+                      <div class="absolute inset-x-0 top-0 h-[14%] bg-red-500/15 border-b border-dashed border-red-400/60 flex items-center justify-center text-[10px] font-medium text-red-300">
+                        Góra UI (14%)
+                      </div>
+                      <div class="absolute right-0 top-[20%] bottom-[22%] w-[16%] bg-amber-500/15 border-l border-dashed border-amber-400/60 flex items-center justify-center text-[9px] font-medium text-amber-300 text-center px-1">
+                        Ikony akcji
+                      </div>
+                      <div class="absolute inset-x-0 bottom-0 h-[22%] bg-red-500/15 border-t border-dashed border-red-400/60 flex items-center justify-center text-[10px] font-medium text-red-300">
+                        Safe Zone Shorts/TikTok (22%)
+                      </div>
+                    </div>
+
+                    <!-- Zewnętrzny wrapper pozycjonowania + wewnętrzny kontener inline-flex -->
+                    <div id="sub-preview-below-band"
+                         class="pointer-events-none absolute inset-x-0 bottom-0 h-[16%] bg-[#090B0F] border-t border-amber-400/35 z-10 flex items-center justify-center">
+                      <span class="text-[9px] uppercase tracking-wider text-amber-300/60">Strefa napisów (Pod slajdem)</span>
+                    </div>
+                    <div id="sub-preview-pos"
+                         title="Chwyć i przeciągnij, aby ustawić pozycję X/Y"
+                         class="absolute z-20 flex justify-center text-center cursor-grab active:cursor-grabbing select-none"
+                         style="left: 50%; top: 80%; transform: translate(-50%, -50%); width: 90%; max-width: 90%; pointer-events: auto;">
+                      <div id="sub-preview-caption"
+                           class="max-w-full leading-tight select-none"
+                           style="position: relative; display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 0.38em; row-gap: 0.18em; text-wrap: balance;"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Mini-pasek odtwarzania + przełącznik tła + Safe Zones -->
+                <div class="saas-subcard p-3 space-y-3">
+                  <div class="flex items-center gap-2">
+                    <button type="button" id="sub-play-pause-btn"
+                            class="ui-smooth h-7 rounded-lg border hairline bg-surface px-2.5 text-[11px] font-semibold text-ink hover:border-amber-400/50">
+                      ⏸ Pauza
+                    </button>
+                    <button type="button" id="sub-restart-btn"
+                            class="ui-smooth h-7 rounded-lg border hairline bg-surface px-2.5 text-[11px] text-muted hover:text-ink" title="Od początku">
+                      ↺ Restart
+                    </button>
+                    <input id="sub-timeline-scrubber" type="range" min="0" max="8" step="1" value="0"
+                           class="flex-1" title="Suwak czasu klatki podglądu" />
+                    <span id="sub-time-readout" class="val-badge">1 / 9</span>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t hairline text-[11px]">
+                    <div class="flex items-center gap-1">
+                      <button type="button" data-preview-bg="dark" class="sub-bg-btn ui-smooth rounded-lg px-2.5 py-1 border border-amber-400/50 bg-amber-500/15 text-amber-300 font-medium">Ciemne</button>
+                      <button type="button" data-preview-bg="light" class="sub-bg-btn ui-smooth rounded-lg px-2.5 py-1 border hairline bg-surface text-muted hover:text-ink">Jasne</button>
+                      <button type="button" data-preview-bg="gradient" class="sub-bg-btn ui-smooth rounded-lg px-2.5 py-1 border hairline bg-surface text-muted hover:text-ink">Gradient</button>
+                    </div>
+                    <label class="inline-flex items-center gap-2 text-muted hover:text-ink cursor-pointer">
+                      <input id="sub-safe-zones-toggle" type="checkbox" class="toggle-switch" />
+                      <span>Safe Zones (Shorts/TikTok)</span>
+                    </label>
+                  </div>
+                </div>
+              </div>

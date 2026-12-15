@@ -1,0 +1,55 @@
+/* Learning OS — Super Admin Command Center Styles */
+
+body.admin-body {
+  background-color: #07080d;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(139, 92, 246, 0.14), transparent 38%),
+    radial-gradient(circle at 88% 85%, rgba(245, 158, 11, 0.12), transparent 40%),
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.glass-card {
+  background: linear-gradient(180deg, rgba(19, 23, 34, 0.88) 0%, rgba(13, 16, 25, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.kpi-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.module-tile {
+  transition: all 0.16s ease;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(26, 32, 46, 0.55);
+}
+
+.module-tile.active {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(139, 92, 246, 0.14));
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.14);
+}
+
+.super-admin-badge {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(217, 119, 6, 0.15));
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: #fcd34d;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.22);
+}
+
+.filter-pill.active {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #fcd34d;
+}

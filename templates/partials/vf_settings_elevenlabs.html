@@ -1,0 +1,59 @@
+        <!-- ElevenLabs TTS (Free Tier + automatyczny fallback Edge Neural) -->
+        <div id="elevenlabs-settings-card" class="rounded-xl border border-violet-400/30 bg-surface p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display text-base font-semibold text-ink">ElevenLabs TTS (Plan Free + Fallback Edge Neural)</h2>
+              <p class="text-xs text-muted mt-0.5">Po wyczerpaniu darmowego limitu automatycznie przełącza na darmowy Edge Neural bez błędu.</p>
+            </div>
+            <span id="elevenlabs-status" class="text-xs font-medium text-muted">Opcjonalny</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2.5 items-end">
+            <div>
+              <label for="elevenlabs-api-key" class="block text-xs text-muted mb-1">ElevenLabs API Key (plan Free)</label>
+              <input id="elevenlabs-api-key" type="password" placeholder="sk_..."
+                     class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink font-mono focus:border-violet-400/70 focus:outline-none" />
+            </div>
+            <div>
+              <label for="elevenlabs-model-id" class="block text-xs text-muted mb-1">Model ElevenLabs</label>
+              <select id="elevenlabs-model-id"
+                      class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink focus:border-violet-400/70 focus:outline-none">
+                <option value="eleven_flash_v2_5">Flash v2.5 (Domyślny — 0.5 kredytu/znak, do 20 000 zn./mies.)</option>
+                <option value="eleven_multilingual_v2">Multilingual v2 (Najwyższa jakość — 10 000 zn./mies.)</option>
+              </select>
+            </div>
+            <button type="button" id="elevenlabs-save-key-btn"
+                    class="shrink-0 rounded-lg border hairline bg-canvas px-3.5 py-2 text-xs font-semibold text-ink hover:border-violet-400/60">
+              Zapisz klucz API
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" id="elevenlabs-check-credits-btn"
+                    class="rounded-lg border border-violet-400/40 bg-violet-500/10 px-3 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/20">
+              Sprawdź darmowe kredyty
+            </button>
+            <span id="elevenlabs-credits-info" class="text-xs text-muted"></span>
+          </div>
+
+          <div class="pt-3 border-t hairline space-y-3">
+            <div class="text-xs font-semibold text-ink">Dodaj głos ElevenLabs po ID</div>
+            <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2.5 items-end">
+              <div>
+                <label for="elevenlabs-voice-name" class="block text-xs text-muted mb-1">Nazwa własna</label>
+                <input id="elevenlabs-voice-name" type="text" placeholder="np. Mój Lektor PL"
+                       class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink focus:border-violet-400/70 focus:outline-none" />
+              </div>
+              <div>
+                <label for="elevenlabs-voice-id" class="block text-xs text-muted mb-1">Voice ID</label>
+                <input id="elevenlabs-voice-id" type="text" placeholder="np. relIjtcZUm59LCnmL7vw"
+                       class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink font-mono focus:border-violet-400/70 focus:outline-none" />
+              </div>
+              <button type="button" id="elevenlabs-add-voice-btn"
+                      class="rounded-lg bg-violet-500 px-3.5 py-2 text-xs font-bold text-white hover:bg-violet-400">
+                Dodaj głos
+              </button>
+            </div>
+            <div id="elevenlabs-voices-list" class="space-y-1.5 text-xs"></div>
+          </div>
+        </div>

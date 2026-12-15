@@ -1,0 +1,393 @@
+      <!-- WIDOK AKTYWNY: Notebook Manager (Krok 1: Wybór źródeł / notatnika -> Krok 2: 3-kolumnowe Studio + TapNote) -->
+      <section id="os-module-notebook-manager" aria-label="Notebook Manager" class="hidden h-full w-full flex flex-col overflow-hidden relative">
+
+        <!-- KROK 1: Ekran wejściowy (3 ścieżki wyboru źródeł / notatnika) -->
+        <div id="nm-entry-view" class="h-full w-full flex flex-col overflow-hidden">
+          <header class="cosmic-topbar shrink-0 px-5 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" id="nm-back-home-btn"
+                      class="os-back-home-btn cosmic-btn-glass shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium">
+                <i data-lucide="arrow-left" class="h-3.5 w-3.5 shrink-0"></i>
+                <span>Wróć do Menu / Dashboard</span>
+              </button>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h1 class="font-display text-lg font-bold tracking-tight text-ink">Notebook Manager</h1>
+                  <span class="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">NotebookLM + TapNote</span>
+                </div>
+                <p class="text-[11px] text-muted">Wybierz sposób utworzenia lub otwarcia notatnika, aby przejść do 3-kolumnowego Studio.</p>
+              </div>
+            </div>
+          </header>
+
+          <div class="flex-1 min-h-0 overflow-y-auto p-5 lg:px-8 lg:py-7">
+            <div class="w-full max-w-[1440px] mx-auto space-y-5">
+              <div id="nm-entry-status" class="hidden rounded-xl border px-4 py-2.5 text-xs"></div>
+
+              <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <!-- Ścieżka 1: Szukaj źródeł po temacie -->
+                <div class="saas-card p-5 space-y-4 flex flex-col justify-between">
+                  <div class="space-y-3">
+                    <div class="flex items-center gap-2.5">
+                      <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/35">
+                        <i data-lucide="search" class="h-4 w-4"></i>
+                      </div>
+                      <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Ścieżka 1</span>
+                        <h2 class="font-display text-base font-bold text-ink">Szukaj źródeł po temacie</h2>
+                      </div>
+                    </div>
+                    <p class="text-xs text-muted leading-relaxed">
+                      Wpisz temat, a bot Playwright utworzy nowy notatnik w NotebookLM i uruchomi wyszukiwanie źródeł w sieci (Discover / Fast Research).
+                    </p>
+                    <div>
+                      <label for="nm-topic-input" class="block text-[11px] text-muted mb-1">Temat notatnika</label>
+                      <input id="nm-topic-input" type="text" placeholder="np. Polska po powstaniu styczniowym"
+                             class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink focus:border-amber-400/70 focus:outline-none" />
+                    </div>
+                  </div>
+                  <button type="button" id="nm-create-topic-btn"
+                          class="cosmic-btn-gold w-full rounded-[10px] px-4 py-2.5 font-display text-xs font-bold">
+                    Utwórz i wyszukaj źródła
+                  </button>
+                </div>
+
+                <!-- Ścieżka 2: Własne źródła -->
+                <div class="saas-card p-5 space-y-4 flex flex-col justify-between">
+                  <div class="space-y-3">
+                    <div class="flex items-center gap-2.5">
+                      <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-400/35">
+                        <i data-lucide="folder-plus" class="h-4 w-4"></i>
+                      </div>
+                      <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Ścieżka 2</span>
+                        <h2 class="font-display text-base font-bold text-ink">Własne źródła</h2>
+                      </div>
+                    </div>
+                    <p class="text-xs text-muted leading-relaxed">
+                      Wskaż lokalny folder (np. Brain), wgraj pliki (.pdf, .txt, .md) lub wklej linki WWW / YouTube.
+                    </p>
+                    <input id="nm-sources-title-input" type="text" placeholder="Tytuł nowego notatnika (opcjonalnie)"
+                           class="w-full rounded-lg border hairline bg-canvas px-3 py-1.5 text-xs text-ink focus:border-amber-400/70 focus:outline-none" />
+                    <input id="nm-folder-input" type="text" placeholder="Lokalny folder (np. D:\FullStackRoad\Brain)"
+                           class="w-full rounded-lg border hairline bg-canvas px-3 py-1.5 text-xs text-ink font-mono focus:border-amber-400/70 focus:outline-none" />
+                    <input id="nm-files-input" type="file" multiple accept=".pdf,.txt,.md"
+                           class="w-full text-[11px] text-muted file:mr-2 file:rounded-lg file:border file:border-white/10 file:bg-control file:px-2.5 file:py-1 file:text-xs file:text-ink" />
+                    <textarea id="nm-urls-input" rows="2" placeholder="Linki WWW lub YouTube (1 na linię)..."
+                              class="w-full rounded-lg border hairline bg-canvas px-3 py-1.5 text-xs text-ink focus:border-amber-400/70 focus:outline-none"></textarea>
+                  </div>
+                  <button type="button" id="nm-create-sources-btn"
+                          class="ui-smooth w-full rounded-[10px] border border-cyan-400/40 bg-cyan-500/15 px-4 py-2.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25">
+                    Utwórz notatnik z własnych źródeł
+                  </button>
+                </div>
+
+                <!-- Ścieżka 3: Gotowy notatnik -->
+                <div class="saas-card p-5 space-y-4 flex flex-col justify-between">
+                  <div class="space-y-3">
+                    <div class="flex items-center gap-2.5">
+                      <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/35">
+                        <i data-lucide="book-open-check" class="h-4 w-4"></i>
+                      </div>
+                      <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Ścieżka 3</span>
+                        <h2 class="font-display text-base font-bold text-ink">Gotowy notatnik</h2>
+                      </div>
+                    </div>
+                    <p class="text-xs text-muted leading-relaxed">
+                      Pobierz listę istniejących notatników z Twojego konta Google w NotebookLM lub wklej bezpośredni URL / ID notatnika.
+                    </p>
+                    <button type="button" id="nm-load-list-btn"
+                            class="ui-smooth w-full rounded-lg border hairline bg-control px-3 py-2 text-xs font-semibold text-ink hover:border-amber-400/50">
+                      ↻ Odśwież listę z Google
+                    </button>
+                    <select id="nm-notebooks-select"
+                            class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink focus:border-amber-400/70 focus:outline-none">
+                      <option value="">-- Wybierz notatnik z listy --</option>
+                    </select>
+                    <div id="nm-notebooks-cache-info" class="text-[11px] text-muted"></div>
+                    <input id="nm-existing-url-input" type="text" placeholder="Lub wklej URL / ID notatnika..."
+                           class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink focus:border-amber-400/70 focus:outline-none" />
+                  </div>
+                  <button type="button" id="nm-open-existing-btn"
+                          class="ui-smooth w-full rounded-[10px] border border-emerald-400/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25">
+                    Otwórz wybrany notatnik
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KROK 2: 3-kolumnowy Studio Workspace (Źródła | Czat Bridge | Studio & Artefakty) -->
+        <div id="nm-workspace-view" class="hidden h-full w-full flex flex-col overflow-hidden">
+          <header class="shrink-0 border-b hairline bg-[#0E121B]/95 backdrop-blur-md px-5 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button type="button" id="nm-ws-back-home-btn"
+                      class="os-back-home-btn cosmic-btn-glass shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium">
+                <i data-lucide="arrow-left" class="h-3.5 w-3.5 shrink-0"></i>
+                <span>Wróć do Menu / Dashboard</span>
+              </button>
+              <button type="button" id="nm-change-notebook-btn"
+                      class="ui-smooth shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border hairline bg-control px-3 py-1.5 text-xs font-medium text-ink hover:border-amber-400/45">
+                <i data-lucide="folder-sync" class="h-3.5 w-3.5 shrink-0"></i>
+                <span>Zmień notatnik</span>
+              </button>
+              <div class="min-w-0">
+                <h1 id="nm-active-title" class="font-display text-base font-bold text-ink truncate max-w-md">Notatnik NotebookLM</h1>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="nm-open-mindmap-btn"
+                      class="ui-smooth inline-flex items-center gap-1.5 rounded-lg border border-amber-400/45 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/25">
+                <i data-lucide="git-branch" class="h-3.5 w-3.5"></i>
+                <span>Mapa myśli TapNote</span>
+              </button>
+              <button type="button" id="nm-refresh-workspace-btn"
+                      class="ui-smooth rounded-lg border hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:border-amber-400/45">
+                Odśwież z NLM
+              </button>
+              <a id="nm-open-external-link" href="https://notebooklm.google.com/" target="_blank" rel="noopener noreferrer"
+                 class="ui-smooth rounded-lg border hairline bg-control px-3 py-1.5 text-xs font-medium text-muted hover:text-ink">
+                Otwórz w NLM ↗
+              </a>
+            </div>
+          </header>
+
+          <div class="flex-1 min-h-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[290px_1fr_370px] divide-y lg:divide-y-0 lg:divide-x divide-[#1E2433]">
+
+            <!-- LEWA KOLUMNA: Źródła (Sources) -->
+            <div class="flex flex-col min-h-0 bg-[#0E121B]/50 p-4 space-y-3 overflow-hidden">
+              <div class="flex items-center justify-between gap-2 shrink-0">
+                <h2 class="font-display text-xs font-bold uppercase tracking-wider text-muted">Źródła (Sources)</h2>
+                <button type="button" id="nm-add-source-toggle-btn"
+                        class="ui-smooth rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/25">
+                  + Dodaj źródło
+                </button>
+              </div>
+
+              <div id="nm-add-source-box" class="hidden shrink-0 rounded-xl border hairline bg-surface p-3 space-y-2 text-xs">
+                <select id="nm-add-source-type" class="w-full rounded-lg border hairline bg-canvas px-2.5 py-1.5 text-xs text-ink">
+                  <option value="url">Link WWW / YouTube</option>
+                  <option value="text">Wklejony tekst</option>
+                </select>
+                <textarea id="nm-add-source-value" rows="2" placeholder="Wklej URL lub treść..."
+                          class="w-full rounded-lg border hairline bg-canvas px-2.5 py-1.5 text-xs text-ink focus:outline-none"></textarea>
+                <div class="flex justify-end gap-2">
+                  <button type="button" id="nm-add-source-submit-btn"
+                          class="rounded-lg bg-amber-500 px-3 py-1 text-[11px] font-bold text-[#0B0E14]">Dodaj</button>
+                </div>
+              </div>
+
+              <div id="nm-sources-list" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
+                <p class="text-xs text-muted">Brak wczytanych źródeł.</p>
+              </div>
+              <div id="nm-source-preview-box" class="hidden shrink-0 rounded-xl border hairline bg-canvas p-2.5 text-[11px] text-muted max-h-28 overflow-y-auto"></div>
+            </div>
+
+            <!-- ŚRODKOWA KOLUMNA: Czat (Chat Bridge v4.0 z NLM) -->
+            <div class="flex flex-col min-h-0 bg-canvas p-4 space-y-3 overflow-hidden">
+              <div class="flex items-center justify-between shrink-0">
+                <h2 class="font-display text-xs font-bold uppercase tracking-wider text-muted">Czat (Chat Bridge z NotebookLM)</h2>
+                <span id="nm-chat-status" class="text-[11px] text-muted">Połączony z aktywnym notatnikiem</span>
+              </div>
+
+              <div id="nm-chat-messages" class="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1">
+                <div class="rounded-xl border hairline bg-surface/60 p-4 text-xs text-muted">
+                  Zadaj pytanie — aplikacja prześle je przez Playwright bezpośrednio do aktywnego czatu w NotebookLM i zwróci odpowiedź wraz z klikalnymi cytowaniami.
+                </div>
+              </div>
+
+              <!-- Szybkie pigułki trybu odpowiedzi -->
+              <div id="nm-chat-mode-chips" class="shrink-0 flex flex-wrap items-center gap-1.5 pt-2 border-t hairline">
+                <button type="button" data-nm-chip="eli14" class="nm-chat-chip rounded-full border hairline bg-surface px-2.5 py-1 text-[10px] font-medium text-muted hover:border-amber-400/50 hover:text-amber-300">
+                  Wytłumacz prosto (jak dla 14-latka)
+                </button>
+                <button type="button" data-nm-chip="facts" class="nm-chat-chip rounded-full border hairline bg-surface px-2.5 py-1 text-[10px] font-medium text-muted hover:border-amber-400/50 hover:text-amber-300">
+                  Tylko fakty ze źródeł w punktach
+                </button>
+                <button type="button" data-nm-chip="quiz_me" class="nm-chat-chip rounded-full border hairline bg-surface px-2.5 py-1 text-[10px] font-medium text-muted hover:border-amber-400/50 hover:text-amber-300">
+                  Odpytaj mnie z tego
+                </button>
+                <button type="button" data-nm-chip="contradictions" class="nm-chat-chip rounded-full border hairline bg-surface px-2.5 py-1 text-[10px] font-medium text-muted hover:border-amber-400/50 hover:text-amber-300">
+                  Znajdź sprzeczności w źródłach
+                </button>
+              </div>
+
+              <form id="nm-chat-form" class="shrink-0 flex gap-2">
+                <input id="nm-chat-input" type="text" placeholder="Zapytaj źródła w NotebookLM..."
+                       class="flex-1 min-w-0 rounded-xl border hairline bg-surface px-3.5 py-2.5 text-xs text-ink focus:border-amber-400/70 focus:outline-none" />
+                <button type="submit" id="nm-chat-send-btn"
+                        class="ui-smooth shrink-0 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#D97706] px-4 py-2.5 font-display text-xs font-bold text-[#0B0E14]">
+                  Wyślij
+                </button>
+              </form>
+            </div>
+
+            <!-- PRAWA KOLUMNA: Studio & Artefakty (v4.0) -->
+            <div class="flex flex-col min-h-0 bg-[#0E121B]/50 p-4 space-y-4 overflow-y-auto">
+              <div class="space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h2 class="font-display text-xs font-bold uppercase tracking-wider text-muted">Studio — Generatory (10)</h2>
+                  <span class="text-[10px] text-muted">NotebookLM + Wersja własna (Mind Map v2, Oś czasu, Przyczyna → Skutek)</span>
+                </div>
+                <div id="nm-studio-grid" class="grid grid-cols-2 gap-2">
+                  <button type="button" data-nm-artifact="audio_overview" class="nm-studio-btn rounded-xl border hairline bg-surface p-2.5 text-left hover:border-amber-400/50 transition-colors flex items-start gap-2.5">
+                    <i data-lucide="headphones" class="h-4 w-4 shrink-0 text-amber-300 mt-0.5"></i>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-ink truncate">Audio Overview</div>
+                      <div class="text-[10px] text-muted truncate">Podcast / Audio</div>
+                    </div>
+                  </button>
+                  <button type="button" data-nm-artifact="video_overview" class="nm-studio-btn rounded-xl border hairline bg-surface p-2.5 text-left hover:border-amber-400/50 transition-colors flex items-start gap-2.5">
+                    <i data-lucide="video" class="h-4 w-4 shrink-0 text-amber-300 mt-0.5"></i>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-ink truncate">Video Overview</div>
+                      <div class="text-[10px] text-muted truncate">Wideo / Sceny</div>
+                    </div>
+                  </button>
+                  <button type="button" data-nm-artifact="report" class="nm-studio-btn rounded-xl border hairline bg-surface p-2.5 text-left hover:border-amber-400/50 transition-colors flex items-start gap-2.5">
+                    <i data-lucide="file-text" class="h-4 w-4 shrink-0 text-sky-300 mt-0.5"></i>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-ink truncate">Raport</div>
+                      <div class="text-[10px] text-muted truncate">Briefing / Guide</div>
+                    </div>
+                  </button>
+                  <button type="button" data-nm-artifact="quiz" class="nm-studio-btn rounded-xl border hairline bg-surface p-2.5 text-left hover:border-amber-400/50 transition-colors flex items-start gap-2.5">
+                    <i data-lucide="help-circle" class="h-4 w-4 shrink-0 text-emerald-300 mt-0.5"></i>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-ink truncate">Quiz</div>
+                      <div class="text-[10px] text-muted truncate">Pytania testowe</div>
+                    </div>
+                  </button>
+                  <button type="button" data-nm-artifact="slide_deck" class="nm-studio-btn rounded-xl border hairline bg-surface p-2.5 text-left hover:border-amber-400/50 transition-colors flex items-start gap-2.5">
+                    <i data-lucide="presentation" class="h-4 w-4 shrink-0 text-violet-300 mt-0.5"></i>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-ink truncate">Slide Deck</div>
+                      <div class="text-[10px] text-muted truncate">Prezentacja</div>
+                    </div>
+                  </button>
+                  <button type="button" data-nm-artifact="mind_map" class="nm-studio-btn rounded-xl border border-amber-400/40 bg-amber-500/10 p-2.5 text-left hover:border-amber-400 transition-colors flex items-start gap-2.5">
+                    <i data-lucide="git-branch" class="h-4 w-4 shrink-0 text-amber-300 mt-0.5"></i>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-amber-300 truncate">Mind Map</div>
+                      <div class="text-[10px] text-amber-200/80 truncate">Graf pojęć v2</div>
+                    </div>
+                  </button>
+                  <button type="button" data-nm-artifact="flashcards" class="nm-studio-btn rounded-xl border hairline bg-surface p-2.5 text-left hover:border-amber-400/50 transition-colors flex items-start gap-2.5">
+                    <i data-lucide="layers" class="h-4 w-4 shrink-0 text-cyan-300 mt-0.5"></i>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-ink truncate">Flashcards</div>
+                      <div class="text-[10px] text-muted truncate">Fiszki</div>
+                    </div>
+                  </button>
+                  <button type="button" data-nm-artifact="infographic" class="nm-studio-btn rounded-xl border hairline bg-surface p-2.5 text-left hover:border-amber-400/50 transition-colors flex items-start gap-2.5">
+                    <i data-lucide="bar-chart-2" class="h-4 w-4 shrink-0 text-rose-300 mt-0.5"></i>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-ink truncate">Infographic</div>
+                      <div class="text-[10px] text-muted truncate">Infografika</div>
+                    </div>
+                  </button>
+                  <button type="button" data-nm-artifact="timeline" class="nm-studio-btn rounded-xl border border-cyan-400/30 bg-cyan-500/5 p-2.5 text-left hover:border-cyan-400/60 transition-colors flex items-start gap-2.5">
+                    <i data-lucide="clock" class="h-4 w-4 shrink-0 text-cyan-300 mt-0.5"></i>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-cyan-200 truncate">Oś czasu</div>
+                      <div class="text-[10px] text-muted truncate">Chronologia</div>
+                    </div>
+                  </button>
+                  <button type="button" data-nm-artifact="cause_effect" class="nm-studio-btn rounded-xl border border-emerald-400/30 bg-emerald-500/5 p-2.5 text-left hover:border-emerald-400/60 transition-colors flex items-start gap-2.5">
+                    <i data-lucide="workflow" class="h-4 w-4 shrink-0 text-emerald-300 mt-0.5"></i>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-emerald-200 truncate">Przyczyna → Skutek</div>
+                      <div class="text-[10px] text-muted truncate">Łańcuch zdarzeń</div>
+                    </div>
+                  </button>
+                  <button type="button" data-nm-artifact="comic" class="nm-studio-btn rounded-xl border border-amber-400/35 bg-amber-500/5 p-2.5 text-left hover:border-amber-400/70 transition-colors flex items-start gap-2.5 col-span-2">
+                    <i data-lucide="book-open" class="h-4 w-4 shrink-0 text-amber-300 mt-0.5"></i>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-amber-200 truncate">Komiks (Czytnik + Film wielogłosowy)</div>
+                      <div class="text-[10px] text-muted truncate">Import PDF / plansz PNG → OpenCV kadry + 3 głosy</div>
+                    </div>
+                  </button>
+                </div>
+                <input id="nm-comic-upload-input" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp" class="hidden" />
+                <div id="nm-studio-task-status" class="hidden rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200"></div>
+              </div>
+
+              <div class="space-y-2.5 pt-2 border-t hairline flex-1 min-h-0">
+                <h2 class="font-display text-xs font-bold uppercase tracking-wider text-muted">Wygenerowane artefakty</h2>
+                <div id="nm-artifacts-list" class="space-y-3">
+                  <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                      <span>Wersja własna</span>
+                      <span id="nm-artifacts-custom-count" class="text-muted">0</span>
+                    </div>
+                    <div id="nm-artifacts-custom-list" class="space-y-2">
+                      <p class="text-[11px] text-muted">Brak lokalnych artefaktów (Mind Map v2, Oś czasu, Przyczyna → Skutek).</p>
+                    </div>
+                  </div>
+                  <div class="space-y-1.5 pt-2 border-t hairline">
+                    <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                      <span>NotebookLM</span>
+                      <span id="nm-artifacts-nlm-count" class="text-muted">0</span>
+                    </div>
+                    <div id="nm-artifacts-nlm-list" class="space-y-2">
+                      <p class="text-[11px] text-muted">Brak artefaktów pobranych z NotebookLM.</p>
+                    </div>
+                  </div>
+                  <div id="nm-artifacts-trash-section" class="space-y-1.5 pt-2 border-t hairline">
+                    <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-red-300">
+                      <span>Kosz (<span id="nm-artifacts-trash-count">0</span>)</span>
+                      <button type="button" id="nm-empty-trash-btn" class="hidden text-[10px] font-semibold text-red-300 hover:underline">Opróżnij kosz</button>
+                    </div>
+                    <div id="nm-artifacts-trash-list" class="space-y-1.5">
+                      <p class="text-[11px] text-muted">Kosz jest pusty.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- NAKŁADKA: Konfigurator Studio 1:1 jak w NotebookLM (+ wybór tylko dla Mind Map) -->
+        <div id="nm-studio-config-modal" class="hidden absolute inset-0 z-30 bg-[#0B0E14]/92 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+          <div class="saas-card w-full max-w-2xl border border-amber-400/25 bg-[#111520] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <header class="shrink-0 border-b hairline bg-[#0E121B] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 id="nm-cfg-title" class="font-display text-base font-bold text-ink">Customize Studio</h2>
+                <p id="nm-cfg-subtitle" class="text-[11px] text-muted">Wybierz źródła oraz parametry generatora.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="nm-cfg-nlm-only-badge" class="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">
+                  NotebookLM
+                </span>
+                <div id="nm-cfg-mode-wrap" class="hidden inline-flex rounded-full border hairline bg-canvas p-0.5 text-[10px]" role="group" aria-label="Tryb Mind Map">
+                  <button type="button" data-nm-cfg-mode="notebooklm"
+                          class="nm-cfg-mode-btn rounded-full px-2.5 py-1 font-semibold bg-amber-500/20 text-amber-300">
+                    Mind Map (NotebookLM)
+                  </button>
+                  <button type="button" data-nm-cfg-mode="custom"
+                          class="nm-cfg-mode-btn rounded-full px-2.5 py-1 font-medium text-muted hover:text-ink">
+                    Mind Map v2 (Wersja własna / TapNote + Active Recall)
+                  </button>
+                </div>
+                <button type="button" id="nm-cfg-close-btn"
+                        class="ui-smooth rounded-lg border hairline bg-surface px-2.5 py-1 text-xs text-muted hover:text-ink">✕</button>
+              </div>
+            </header>
+            <div id="nm-cfg-body" class="flex-1 min-h-0 overflow-y-auto p-5 space-y-4 text-xs"></div>
+            <footer class="shrink-0 border-t hairline bg-[#0E121B] px-5 py-3 flex items-center justify-end gap-2">
+              <button type="button" id="nm-cfg-cancel-btn"
+                      class="rounded-lg border hairline bg-surface px-4 py-2 text-xs text-muted hover:text-ink">Anuluj</button>
+              <button type="button" id="nm-cfg-submit-btn"
+                      class="rounded-lg bg-amber-500 px-5 py-2 text-xs font-bold text-[#0B0E14] hover:bg-amber-400">Generuj</button>
+            </footer>
+          </div>
+        </div>
+
+{% include "partials/nm_modals.html" %}
+      </section>
+

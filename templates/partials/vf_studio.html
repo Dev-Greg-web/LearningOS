@@ -1,0 +1,309 @@
+      <!-- MODUŁ 1 (zawsze zamontowany w DOM, przełączany wyłącznie widocznością): AI Video Factory -->
+      <div id="os-module-video-factory" class="hidden h-full w-full">
+
+      <!-- WIDOK 1: Studio (Pełna szerokość + Topbar 64px z wyśrodkowanym Segmented Control + Zwijany Drawer) -->
+      <section id="view-studio" class="view-panel h-full flex flex-col overflow-hidden relative">
+
+        <!-- Sticky Topbar 64px -->
+        <header id="studio-topbar" class="cosmic-topbar shrink-0 px-5 lg:px-8 py-3 lg:py-0 lg:min-h-16 flex flex-col justify-center">
+          <div class="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-center gap-3 w-full">
+            <!-- Lewo: powrót do Menu / Dashboard + tytuł -->
+            <div class="flex flex-wrap items-center justify-between lg:justify-start gap-2.5">
+              <button type="button" id="studio-back-home-btn"
+                      class="os-back-home-btn cosmic-btn-glass shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+                <i data-lucide="arrow-left" class="h-3.5 w-3.5 shrink-0"></i>
+                <span>Wróć do Menu / Dashboard</span>
+              </button>
+              <h1 class="font-display text-base sm:text-lg font-semibold tracking-tight text-ink whitespace-nowrap">Studio produkcji</h1>
+            </div>
+
+            <!-- Środek: Segmented Control w pigułce -->
+            <nav class="cosmic-pill-nav lg:justify-self-center inline-flex flex-wrap justify-center items-center gap-1 rounded-full p-1 shadow-sm" role="tablist" aria-label="Etapy konfiguracji Studio">
+              <button type="button" data-studio-tab="project"
+                      class="studio-tab-btn ui-smooth rounded-full py-1.5 px-3 text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/40 shadow-sm whitespace-nowrap">
+                1. Projekt &amp; Źródła
+              </button>
+              <button type="button" data-studio-tab="voice"
+                      class="studio-tab-btn ui-smooth rounded-full py-1.5 px-3 text-xs font-medium text-muted hover:text-ink border border-transparent whitespace-nowrap">
+                2. Lektor
+              </button>
+              <button type="button" data-studio-tab="subtitles"
+                      class="studio-tab-btn ui-smooth rounded-full py-1.5 px-3 text-xs font-medium text-muted hover:text-ink border border-transparent whitespace-nowrap">
+                3. Napisy &amp; Styl
+              </button>
+              <button type="button" data-studio-tab="transitions"
+                      class="studio-tab-btn ui-smooth rounded-full py-1.5 px-3 text-xs font-medium text-muted hover:text-ink border border-transparent whitespace-nowrap">
+                4. Przejścia
+              </button>
+              <button type="button" data-studio-tab="music"
+                      class="studio-tab-btn ui-smooth rounded-full py-1.5 px-3 text-xs font-medium text-muted hover:text-ink border border-transparent whitespace-nowrap">
+                5. Muzyka &amp; Audio
+              </button>
+            </nav>
+
+            <!-- Prawo: Dźwięki UI + Podgląd & Logi + Generuj wideo 40px -->
+            <div class="lg:justify-self-end flex items-center gap-2.5">
+              <button type="button" id="sound-toggle-btn"
+                      title="Włącz / wycisz efekty dźwiękowe UI"
+                      aria-label="Włącz lub wycisz efekty dźwiękowe"
+                      class="ui-smooth h-10 w-10 inline-flex items-center justify-center rounded-[10px] border border-amber-400/40 bg-amber-500/15 text-sm text-amber-300 hover:bg-amber-500/25">
+                🔊
+              </button>
+              <button type="button" id="toggle-render-drawer-btn"
+                      class="cosmic-btn-glass h-10 inline-flex items-center gap-2 rounded-[10px] px-3.5 text-xs font-medium">
+                <i data-lucide="panel-right" class="h-4 w-4 text-amber-400"></i>
+                <span>Podgląd &amp; Logi</span>
+                <span id="drawer-progress-pill" class="val-badge text-[10px] text-amber-300">0%</span>
+              </button>
+
+              <button type="submit" form="factory-form" id="start-factory-btn"
+                      class="cosmic-btn-gold h-10 inline-flex items-center justify-center gap-2 rounded-[10px] px-5 font-display text-sm font-bold disabled:opacity-50">
+                <i data-lucide="play" class="h-4 w-4 fill-current"></i>
+                <span>Generuj wideo</span>
+              </button>
+            </div>
+          </div>
+          <p id="studio-error" class="hidden mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300"></p>
+        </header>
+
+        <!-- Pełnoszerokościowa przestrzeń robocza formularza (max-width: 1680px; padding: 24px 32px) -->
+        <form id="factory-form" class="flex-1 min-h-0 overflow-y-auto">
+          <div class="w-full max-w-[1680px] mx-auto px-5 py-6 lg:px-8 lg:py-6">
+
+            <!-- Baner 1-Click Remix z Notebook Managera (Video Overview v2.0) -->
+            <div id="vf-remix-source-banner" class="hidden mb-5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div class="space-y-0.5 min-w-0">
+                <div class="font-bold text-amber-300">Załadowano materiał do Remixu z Notebook Managera</div>
+                <div id="vf-remix-source-meta" class="text-ink truncate">Gotowy klip wideo z NotebookLM</div>
+                <label id="vf-transition-edit-wrap" class="hidden text-[11px] text-muted">Przejście <select id="vf-transition-edit" class="rounded border hairline bg-canvas px-2 py-1 text-ink"></select></label>
+                <div id="vf-transition-pairs" class="hidden w-full flex flex-wrap gap-1"></div>
+              </div>
+              <button type="button" onclick="document.getElementById('vf-remix-source-banner')?.classList.add('hidden'); window.vfSlideDeckSlides=null; window.vfSlideDeckTransitions=null"
+                      class="rounded-lg border hairline bg-surface px-2.5 py-1 text-[11px] text-muted hover:text-ink">Ukryj</button>
+            </div>
+
+            <!-- ZAKŁADKA STUDIO 1: PROJEKT & ŹRÓDŁA (Grid 2-kolumnowy: 440px Konfiguracja | 1fr Galeria stylów) -->
+            <div data-studio-panel="project" class="studio-tab-panel grid grid-cols-1 xl:grid-cols-[440px_1fr] gap-6 items-start">
+
+              <!-- LEWA KOLUMNA (440px): Konfiguracja projektu -->
+              <div class="saas-card p-5 sm:p-6 space-y-5">
+
+                <!-- Przełącznik źródła wiedzy: Auto-Research vs Moje źródła -->
+                <div class="saas-subcard p-3.5 space-y-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[13px] font-semibold text-ink">Źródło wiedzy projektu</span>
+                    <div class="inline-flex flex-wrap rounded-lg border hairline bg-canvas p-0.5 gap-0.5">
+                      <button type="button" data-source-mode="auto_research"
+                              class="source-mode-btn rounded-md px-2.5 py-1 text-xs font-semibold bg-surface text-ink transition-colors">
+                        Auto-Research (Sieć)
+                      </button>
+                      <button type="button" data-source-mode="local_sources"
+                              class="source-mode-btn rounded-md px-2.5 py-1 text-xs font-medium text-muted hover:text-ink transition-colors">
+                        Moje źródła (Lokalna Baza Wiedzy)
+                      </button>
+                      <button type="button" data-source-mode="comic"
+                              class="source-mode-btn rounded-md px-2.5 py-1 text-xs font-medium text-muted hover:text-ink transition-colors">
+                        Komiks (Wielogłosowy)
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Panel Moje źródła (widoczny w trybie local_sources) -->
+{% include "partials/vf_studio_local_sources.html" %}
+
+                  <!-- Panel Komiks (widoczny w trybie comic) -->
+                  <div id="comic-source-panel" class="hidden space-y-3 pt-2 border-t hairline">
+                    <div class="rounded-xl border-2 border-dashed hairline bg-canvas/70 p-4 text-center space-y-2">
+                      <p class="text-xs font-medium text-ink">
+                        Wgraj komiks PDF lub plansze PNG/JPG — automatyczne cięcie kadrów OpenCV i detekcja ról
+                      </p>
+                      <p class="text-[11px] text-muted">
+                        Hierarchia: Strona → Kadr (lewo→prawo, góra→dół) → Kwestia (Narrator / Postać M / Postać K) + polonizacja wzorów
+                      </p>
+                      <label for="comic-files-input"
+                             class="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-amber-400/45 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/25">
+                        <i data-lucide="book-open" class="h-3.5 w-3.5"></i>
+                        <span>Wybierz PDF / plansze komiksu</span>
+                        <input id="comic-files-input" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp" class="sr-only" />
+                      </label>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span id="comic-source-status" class="text-muted">Nie załadowano jeszcze komiksu.</span>
+                      <button type="button" id="comic-goto-cast-btn"
+                              class="hidden rounded-lg border border-amber-400/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20">
+                        Skonfiguruj obsadę w 2. Lektor →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Lista tematów -->
+                <div class="space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label for="topics-input" class="text-[13px] font-semibold text-ink">
+                      Tematy filmów <span class="text-xs text-muted font-normal">(1 na linię)</span>
+                    </label>
+                    <div class="flex items-center gap-2">
+                      <span id="topics-counter" class="val-badge text-amber-300">0 tematów</span>
+                      <button type="button" id="fill-sample-topics-btn"
+                              class="rounded-md border hairline bg-control px-2.5 py-1 text-xs font-medium text-muted hover:text-ink hover:bg-surfaceHover">
+                        Wstaw przykłady
+                      </button>
+                      <label for="topics-file-input"
+                             class="cursor-pointer inline-flex items-center gap-1 rounded-md border hairline bg-control px-2.5 py-1 text-xs font-medium text-muted hover:text-ink hover:bg-surfaceHover">
+                        <i data-lucide="file-up" class="h-3.5 w-3.5"></i>
+                        <span>Import .txt</span>
+                        <input id="topics-file-input" type="file" accept=".txt,.csv,text/plain,text/csv" class="sr-only" />
+                      </label>
+                    </div>
+                  </div>
+                  <textarea id="topics-input"
+                            rows="4"
+                            placeholder="Jak działa akceleracja NVENC na RTX 2060&#10;3 sposoby na szybki montaż wideo w Pythonie&#10;Dlaczego warto budować modularny kod"
+                            class="w-full rounded-xl border p-3.5 text-sm placeholder:text-muted/50 leading-relaxed"></textarea>
+                </div>
+
+                <!-- Wybór silnika wizualnego -->
+                <div class="space-y-2">
+                  <span class="block text-[13px] font-medium text-muted">Silnik wizualny</span>
+                  <div id="engine-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+                </div>
+
+                <!-- Sekcja konfiguracji NotebookLM -->
+                <div id="notebooklm-existing-section" class="hidden saas-subcard p-4 space-y-3.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label for="use-existing-notebook" class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-ink">
+                      <input id="use-existing-notebook" type="checkbox" class="h-4 w-4 rounded border hairline bg-canvas accent-accent" />
+                      <span>Użyj gotowego notatnika</span>
+                    </label>
+                    <button type="button" id="extract-brief-btn"
+                            class="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20">
+                      <i data-lucide="sparkles" class="h-3.5 w-3.5"></i>
+                      <span>Wyciągnij esencję z notatnika (AI Brief)</span>
+                    </button>
+                  </div>
+
+                  <div id="existing-notebook-controls" class="hidden space-y-2 pt-2 border-t hairline">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button type="button" id="fetch-notebooks-btn"
+                              class="inline-flex items-center gap-1.5 rounded-lg border hairline bg-canvas px-3 py-1.5 text-xs font-medium text-ink hover:bg-surfaceHover">
+                        <i data-lucide="folder-search" class="h-3.5 w-3.5 text-accent"></i>
+                        <span>↻ Odśwież listę z Google</span>
+                      </button>
+                      <span id="notebooks-status" class="text-xs text-muted">Ładowanie z cache...</span>
+                    </div>
+                    <select id="existingNotebook" class="h-9 w-full rounded-lg border px-3 text-xs font-medium">
+                      <option value="">-- Najpierw pobierz listę notatników --</option>
+                    </select>
+                  </div>
+
+                  <div class="space-y-1.5 pt-2 border-t hairline">
+                    <div class="flex items-center justify-between gap-2">
+                      <label for="nlmBriefText" class="text-xs font-semibold text-ink">
+                        Esencja z notatnika <span class="text-muted font-normal">(AI Brief)</span>
+                      </label>
+                      <span id="brief-status" class="text-xs text-muted">Opcjonalne</span>
+                    </div>
+                    <textarea id="nlmBriefText" rows="4"
+                              placeholder="Kliknij 'Wyciągnij esencję z notatnika (AI Brief)' lub wpisz własny plan slajdów..."
+                              class="w-full rounded-lg border p-3 text-xs placeholder:text-muted/50 leading-relaxed"></textarea>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <label for="nlmFormat" class="block text-xs text-muted mb-1">Format</label>
+                      <select id="nlmFormat" class="h-8 w-full rounded-lg border px-2 text-xs">
+                        <option value="Presenter Slides">Presenter Slides</option>
+                        <option value="Detailed Deck">Detailed Deck</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="nlmLength" class="block text-xs text-muted mb-1">Długość</label>
+                      <select id="nlmLength" class="h-8 w-full rounded-lg border px-2 text-xs">
+                        <option value="Default">Default</option>
+                        <option value="Short">Short</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="nlmLanguage" class="block text-xs text-muted mb-1">Język slajdów</label>
+                      <select id="nlmLanguage" class="h-8 w-full rounded-lg border px-2 text-xs">
+                        <option value="polski">polski</option>
+                        <option value="English">English</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Parametry wideo -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+                  <div class="space-y-1.5 sm:col-span-2">
+                    <span class="block text-[13px] font-medium text-muted">Format obrazu</span>
+                    <div class="grid grid-cols-2 gap-1 rounded-[10px] border hairline bg-control p-1" role="radiogroup" aria-label="Format obrazu">
+                      <label class="cursor-pointer">
+                        <input type="radio" name="aspect_ratio" value="16:9" checked class="peer sr-only" />
+                        <span class="block rounded-lg py-1.5 text-center text-xs font-semibold text-muted transition-colors duration-150 peer-checked:bg-surface peer-checked:text-ink">
+                          16:9
+                        </span>
+                      </label>
+                      <label class="cursor-pointer">
+                        <input type="radio" name="aspect_ratio" value="9:16" class="peer sr-only" />
+                        <span class="block rounded-lg py-1.5 text-center text-xs font-semibold text-muted transition-colors duration-150 peer-checked:bg-surface peer-checked:text-ink">
+                          9:16 Shorts
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="space-y-1.5 sm:col-span-2">
+                    <label for="geminiModel" class="block text-[13px] font-medium text-muted">Model Gemini Web</label>
+                    <select id="geminiModel" class="h-10 w-full rounded-[10px] border px-3 text-sm font-medium">
+                      <option value="Domyślny">Domyślny (bez zmiany)</option>
+                      <option value="Hydrogen">Hydrogen</option>
+                      <option value="Neon">Neon</option>
+                      <option value="Carbon(plan ultra)">Carbon(plan ultra)</option>
+                    </select>
+                  </div>
+
+                  <div class="sm:col-span-2 rounded-xl border border-cyan-400/25 bg-control/80 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                    <label for="use-canva-assets" class="flex items-center gap-2.5 text-xs font-medium text-ink cursor-pointer">
+                      <input id="use-canva-assets" type="checkbox" class="toggle-switch shrink-0" />
+                      <span>Generuj wykresy/tabele i miniaturę przez Canvę</span>
+                    </label>
+                    <span class="text-[10px] font-medium text-cyan-300 shrink-0">Connect API</span>
+                  </div>
+
+                  <div class="sm:col-span-2 rounded-xl border border-emerald-400/25 bg-control/80 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                    <label for="resume-from-cache" class="flex items-center gap-2.5 text-xs font-medium text-ink cursor-pointer">
+                      <input id="resume-from-cache" type="checkbox" checked class="toggle-switch shrink-0" />
+                      <span>Wznawiaj z cache (pomijaj gotowe slajdy/audio)</span>
+                    </label>
+                    <span class="text-[10px] font-medium text-emerald-300 shrink-0">Smart Resume</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PRAWA KOLUMNA (1fr): Pełnowymiarowa Galeria Stylów Wizualnych -->
+              <div id="visual-styles-section" class="saas-card p-5 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 class="text-[15px] sm:text-base font-semibold text-ink">Styl wizualny prezentacji i wideo (26 stylów)</h2>
+                    <p class="text-xs text-muted mt-0.5">Kliknij kartę, aby od razu zobaczyć estetykę scen i aktywować preset promptu.</p>
+                  </div>
+                  <span id="nlm-selected-style-label" class="rounded-full border border-amber-400/50 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300">Kasyno / Emerald &amp; Gold</span>
+                </div>
+
+                <!-- Podgląd aktywnej estetyki po kliknięciu -->
+                <div id="active-style-preview" class="rounded-xl border border-amber-400/40 bg-control p-3.5 flex items-center gap-4"></div>
+
+                <div id="nlm-styles-grid" class="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-4 gap-3.5 max-h-[calc(100vh-270px)] overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+
+{% include "partials/vf_studio_subtitles.html" %}
+{% include "partials/vf_studio_voices.html" %}
+{% include "partials/vf_studio_transitions.html" %}
+{% include "partials/vf_studio_music.html" %}
+        </form>
+
+{% include "partials/vf_render_drawer.html" %}
+

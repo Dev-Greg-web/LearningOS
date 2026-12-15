@@ -71,8 +71,8 @@
       "local_dir": "d:\\FullStackRoad\\DeskDash"
     },
     "canva_bulk": {
-      "downloads_dir": "C:\\Users\\Asus\\Downloads",
-      "target_video_dir": "D:\\FullStackRoad\\VideoFactory\\videos_to_upload",
+      "downloads_dir": "",
+      "target_video_dir": "",
       "auto_watch": true
     }
   },

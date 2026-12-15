@@ -1,0 +1,224 @@
+      <!-- WIDOK STARTOWY: Menu / Dashboard (`home`) -->
+      <section id="os-module-home" aria-label="Menu / Dashboard" class="h-full w-full overflow-y-auto">
+        <div class="w-full max-w-[1440px] mx-auto px-5 sm:px-8 py-6 sm:py-8 space-y-6">
+
+          <!-- Nagłówek -->
+          <div class="flex flex-wrap items-end justify-between gap-4 pb-1">
+            <div class="space-y-2.5">
+              <span class="cosmic-badge-amber inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold shadow-sm">
+                <i data-lucide="cpu" class="h-3 w-3"></i>
+                <span>Learning OS</span>
+              </span>
+              <h1 class="font-display text-2xl sm:text-[32px] font-bold tracking-tight text-ink leading-tight">Learning OS — Menu / Dashboard</h1>
+              <p class="text-sm text-muted max-w-2xl leading-relaxed">
+                Centrum dowodzenia Twojego środowiska nauki i tworzenia treści. Wybierz aktywny moduł lub podglądaj stan bieżących zadań w tle.
+              </p>
+            </div>
+          </div>
+
+          <!-- Pasek szybkiego stanu systemu -->
+          <div id="os-home-status-strip" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+            <div class="saas-card neon-card-purple px-4 py-3.5 flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-[11px] font-medium text-purple-200/80">AI Video Factory</div>
+                  <div class="text-xs font-semibold text-ink mt-0.5 truncate">Silnik produkcyjny</div>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <svg viewBox="0 0 64 26" class="h-6 w-14 overflow-visible" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="vfSparkGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#A855F7" stop-opacity="0.45" />
+                        <stop offset="100%" stop-color="#A855F7" stop-opacity="0" />
+                      </linearGradient>
+                    </defs>
+                    <path d="M2 21 C10 18, 16 20, 24 14 C32 8, 38 14, 46 8 C52 4, 57 5, 61 3 L61 25 L2 25 Z" fill="url(#vfSparkGrad)" />
+                    <path d="M2 21 C10 18, 16 20, 24 14 C32 8, 38 14, 46 8 C52 4, 57 5, 61 3" fill="none" stroke="#C084FC" stroke-width="1.85" stroke-linecap="round" />
+                    <circle cx="61" cy="3" r="2.3" fill="#E9D5FF" />
+                  </svg>
+                  <span id="dash-status-vf" class="status-pill cosmic-badge-emerald inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium shrink-0">
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 status-dot-pulse shrink-0"></span>
+                    <span>Gotowe</span>
+                  </span>
+                </div>
+              </div>
+              <div class="h-1 w-full rounded-full bg-white/5 overflow-hidden">
+                <div class="h-full w-3/4 rounded-full bg-gradient-to-r from-purple-500 to-indigo-400 shadow-[0_0_10px_rgba(168,85,247,0.7)]"></div>
+              </div>
+            </div>
+
+            <div class="saas-card neon-card-emerald px-4 py-3.5 flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-[11px] font-medium text-emerald-200/80">VoiceStudio</div>
+                  <div class="text-xs font-semibold text-ink mt-0.5 truncate">Synteza głosu TTS</div>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <svg viewBox="0 0 54 24" class="h-5 w-12 text-emerald-400/85" aria-hidden="true">
+                    <rect x="2" y="10" width="2" height="4" rx="1" fill="currentColor" opacity="0.45" />
+                    <rect x="7" y="7" width="2" height="10" rx="1" fill="currentColor" opacity="0.6" />
+                    <rect x="12" y="4" width="2" height="16" rx="1" fill="currentColor" opacity="0.85" />
+                    <rect x="17" y="8" width="2" height="8" rx="1" fill="currentColor" opacity="0.55" />
+                    <rect x="22" y="2" width="2" height="20" rx="1" fill="#6EE7B7" opacity="0.95" />
+                    <rect x="27" y="6" width="2" height="12" rx="1" fill="currentColor" opacity="0.8" />
+                    <rect x="32" y="3" width="2" height="18" rx="1" fill="#2DD4BF" opacity="0.9" />
+                    <rect x="37" y="9" width="2" height="6" rx="1" fill="currentColor" opacity="0.5" />
+                    <rect x="42" y="5" width="2" height="14" rx="1" fill="currentColor" opacity="0.75" />
+                    <rect x="47" y="9" width="2" height="6" rx="1" fill="currentColor" opacity="0.45" />
+                  </svg>
+                  <span id="dash-status-voicestudio" class="status-pill inline-flex items-center gap-1.5 rounded-full border hairline bg-control px-2.5 py-0.5 text-[11px] font-medium text-muted shrink-0">
+                    <span class="h-1.5 w-1.5 rounded-full bg-slate-500 shrink-0"></span>
+                    <span>...</span>
+                  </span>
+                </div>
+              </div>
+              <div class="h-1 w-full rounded-full bg-white/5 overflow-hidden">
+                <div class="h-full w-2/3 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 shadow-[0_0_10px_rgba(16,185,129,0.7)]"></div>
+              </div>
+            </div>
+
+            <div class="saas-card neon-card-amber px-4 py-3.5 flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-[11px] font-medium text-amber-200/80">Canva API</div>
+                  <div class="text-xs font-semibold text-ink mt-0.5 truncate">Connect &amp; Autofill</div>
+                </div>
+                <span id="dash-status-canva" class="status-pill cosmic-badge-muted inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium shrink-0">
+                  <span class="h-1.5 w-1.5 rounded-full bg-slate-400 shrink-0"></span>
+                  <span>Niepołączono</span>
+                </span>
+              </div>
+              <div class="h-1 w-full rounded-full bg-white/5 overflow-hidden">
+                <div class="h-full w-3/5 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 shadow-[0_0_10px_rgba(255,159,28,0.7)]"></div>
+              </div>
+            </div>
+
+            <div class="saas-card neon-card-blue px-4 py-3.5 flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-medium text-blue-200/80 truncate">Aktywne / ostatnie zadanie</span>
+                    <span id="dash-job-progress-pill" class="val-badge text-[10px] text-amber-300 shrink-0">0%</span>
+                  </div>
+                  <div id="dash-job-status-text" class="text-xs font-medium text-ink mt-0.5 truncate">Brak aktywnych zadań — gotowy do uruchomienia</div>
+                </div>
+                <button type="button" id="dash-open-logs-btn"
+                        class="cosmic-btn-glass shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold">
+                  Podgląd &amp; Logi
+                </button>
+              </div>
+              <div class="h-1 w-full rounded-full bg-white/5 overflow-hidden">
+                <div class="h-full w-4/5 rounded-full bg-gradient-to-r from-blue-400 to-indigo-400 shadow-[0_0_10px_rgba(59,130,246,0.7)]"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Wyróżniona karta aktywnego modułu: AI Video Factory -->
+          <div id="os-home-card-video-factory"
+               class="saas-card cosmic-hero-card p-6 sm:p-8">
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div class="space-y-3.5 max-w-2xl">
+                <div class="flex flex-wrap items-center gap-3.5">
+                  <div class="cosmic-brand-icon flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl">
+                    <i data-lucide="clapperboard" class="h-6 w-6"></i>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2.5">
+                      <h2 class="font-display text-xl font-bold tracking-tight text-ink">AI Video Factory</h2>
+                      <span class="cosmic-badge-emerald rounded-full px-2.5 py-0.5 text-[11px] font-semibold">Aktywny moduł</span>
+                    </div>
+                    <p class="text-xs text-muted mt-0.5">Kompletny potok produkcji filmów edukacyjnych i informacyjnych</p>
+                  </div>
+                </div>
+                <p class="text-sm text-ink/85 leading-relaxed">
+                  Twórz kompletne materiały wideo ze źródeł i tematów: Studio produkcji (Tailwind Slajdy, NotebookLM, ComfyUI Flux), lektor VoiceStudio, edytor napisów PRO z animacjami, integracja Canva Connect API oraz bezpieczne wznawianie Smart Resume.
+                </p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button type="button" data-os-launch="video-factory"
+                        class="cosmic-btn-gold shrink-0 whitespace-nowrap inline-flex items-center gap-2 rounded-xl px-5 py-2.5 font-display text-sm font-bold">
+                  <i data-lucide="play" class="h-4 w-4 fill-current shrink-0"></i>
+                  <span>Otwórz AI Video Factory</span>
+                </button>
+                <button type="button" data-view-launch="gallery"
+                        class="cosmic-btn-glass shrink-0 whitespace-nowrap inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold">
+                  <i data-lucide="film" class="h-4 w-4 shrink-0"></i>
+                  <span>Galeria wideo</span>
+                </button>
+                <button type="button" data-view-launch="settings"
+                        class="cosmic-btn-glass shrink-0 whitespace-nowrap inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold">
+                  <i data-lucide="sliders-horizontal" class="h-4 w-4 shrink-0"></i>
+                  <span>Ustawienia</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Siatka modułów Learning OS -->
+          <div class="space-y-4">
+            <div class="flex items-center gap-4">
+              <h2 class="font-display text-xs font-semibold uppercase tracking-[0.14em] text-muted shrink-0">Kolejne moduły Learning OS</h2>
+              <div class="cosmic-section-line"></div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <button type="button" data-os-launch="fiszki"
+                      class="saas-card neon-card-purple cosmic-module-card group text-left p-5 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="neon-icon-purple flex h-11 w-11 items-center justify-center rounded-xl transition-transform group-hover:scale-105">
+                    <i data-lucide="layers" class="h-5 w-5"></i>
+                  </div>
+                  <span class="cosmic-badge-emerald rounded-full px-2.5 py-0.5 text-[10px] font-semibold">Aktywny</span>
+                </div>
+                <div>
+                  <h3 class="font-display text-base font-bold text-ink group-hover:text-purple-200 transition-colors">Fiszki</h3>
+                  <p class="text-xs text-muted leading-relaxed mt-1.5">Powtórki interwałowe (Spaced Repetition) tworzone automatycznie ze źródeł i scenariuszy wideo.</p>
+                </div>
+              </button>
+
+              <button type="button" data-os-launch="desk-dash"
+                      class="saas-card neon-card-emerald cosmic-module-card group text-left p-5 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="neon-icon-emerald flex h-11 w-11 items-center justify-center rounded-xl transition-transform group-hover:scale-105">
+                    <i data-lucide="gamepad-2" class="h-5 w-5"></i>
+                  </div>
+                  <span class="cosmic-badge-emerald rounded-full px-2.5 py-0.5 text-[10px] font-semibold">Aktywny</span>
+                </div>
+                <div>
+                  <h3 class="font-display text-base font-bold text-ink group-hover:text-emerald-200 transition-colors">Desk Dash</h3>
+                  <p class="text-xs text-muted leading-relaxed mt-1.5">Osadzona 3D edukacyjna gra runner z bohaterem Knowie, bramkami quizowymi i trybem nauki bezpośrednio w Learning OS.</p>
+                </div>
+              </button>
+
+              <button type="button" data-os-launch="canva-bulk"
+                      class="saas-card neon-card-amber cosmic-module-card group text-left p-5 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="neon-icon-amber flex h-11 w-11 items-center justify-center rounded-xl transition-transform group-hover:scale-105">
+                    <i data-lucide="layout-grid" class="h-5 w-5"></i>
+                  </div>
+                  <span class="cosmic-badge-emerald rounded-full px-2.5 py-0.5 text-[10px] font-semibold">Aktywny</span>
+                </div>
+                <div>
+                  <h3 class="font-display text-base font-bold text-ink group-hover:text-amber-200 transition-colors">Canva Bulk Create</h3>
+                  <p class="text-xs text-muted leading-relaxed mt-1.5">Szablon Canvy → prompt i Bulk Create → auto-unzip paczek .zip ze zgodą użytkownika → kolejka YouTube na 18:00.</p>
+                </div>
+              </button>
+
+              <button type="button" data-os-launch="notebook-manager"
+                      class="saas-card neon-card-blue cosmic-module-card group text-left p-5 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="neon-icon-blue flex h-11 w-11 items-center justify-center rounded-xl transition-transform group-hover:scale-105">
+                    <i data-lucide="book-open" class="h-5 w-5"></i>
+                  </div>
+                  <span class="cosmic-badge-emerald rounded-full px-2.5 py-0.5 text-[10px] font-semibold">Aktywny</span>
+                </div>
+                <div>
+                  <h3 class="font-display text-base font-bold text-ink group-hover:text-blue-200 transition-colors">Notebook Manager</h3>
+                  <p class="text-xs text-muted leading-relaxed mt-1.5">3-kolumnowe Studio NotebookLM: źródła, most czatu, 8 generatorów Studio oraz interaktywne mapy myśli TapNote.</p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </section>

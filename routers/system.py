@@ -15,6 +15,7 @@ Klucze używane z `config.json`:
 from __future__ import annotations
 import asyncio
 import json
+import os
 import sys
 import uuid
 from datetime import datetime
@@ -42,6 +43,42 @@ from engines.visual.notebooklm_engine import NotebookLMVisualEngine
 from routers import dependencies as deps
 from routers.auth import is_authenticated
 router = APIRouter()
+IS_VERCEL = os.getenv("VERCEL") == "1" or bool(os.getenv("VERCEL_ENV"))
+
+
+@router.get("/api/system/status")
+async def api_system_status() -> dict[str, Any]:
+    """Lekki endpoint statusu środowiska (natychmiastowa odpowiedź na Vercel, szybki check lokalnie)."""
+    from database.pg_adapter import is_postgres_enabled
+
+    db_status = "neon_connected" if is_postgres_enabled() else ("sqlite_tmp" if IS_VERCEL else "sqlite_local")
+    if IS_VERCEL:
+        return {
+            "ok": True,
+            "mode": "cloud",
+            "is_vercel": True,
+            "database": db_status,
+            "status_label": "Offline (Cloud)",
+            "services": {
+                "comfyui": "cloud_disabled",
+                "nvenc": "cloud_disabled",
+                "voicestudio": "cloud_disabled",
+                "gemini_web": "cloud_disabled",
+            },
+        }
+    return {
+        "ok": True,
+        "mode": "local",
+        "is_vercel": False,
+        "database": db_status,
+        "status_label": "Online (Local)",
+        "services": {
+            "comfyui": "local_ready",
+            "nvenc": "local_ready",
+            "voicestudio": "local_ready",
+            "gemini_web": "local_ready",
+        },
+    }
 
 @router.get("/", include_in_schema=False)
 async def serve_index(request: Request) -> Response:

@@ -1,0 +1,180 @@
+                    <!-- TAB 1: TEXT -->
+                    <div data-inspector-panel="text" class="sub-tab-panel p-5 space-y-5 text-xs">
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                        <div>
+                          <label for="sub-font-family" class="block text-xs font-medium text-muted mb-1.5">Czcionka (PL + <code>assets/fonts/</code>)</label>
+                          <select id="sub-font-family" class="h-9 w-full rounded-[10px] border hairline bg-surface px-3 text-xs text-ink">
+                            <option value="Montserrat">Montserrat</option>
+                            <option value="Poppins">Poppins</option>
+                            <option value="Inter">Inter</option>
+                            <option value="Anton">Anton</option>
+                            <option value="Bebas Neue">Bebas Neue</option>
+                            <option value="Arial">Arial</option>
+                          </select>
+                        </div>
+                        <div class="flex flex-wrap items-end gap-4 pb-1.5">
+                          <label class="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
+                            <input id="sub-all-caps" type="checkbox" checked class="toggle-switch" />
+                            <span>ALL CAPS</span>
+                          </label>
+                          <label class="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
+                            <input id="sub-bold" type="checkbox" checked class="toggle-switch" />
+                            <span>Pogrubienie</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div class="rounded-xl border hairline bg-surface/85 px-4 py-2.5">
+                        <label for="sub-clean-punctuation" class="inline-flex items-center gap-2.5 text-xs font-medium text-ink cursor-pointer">
+                          <input id="sub-clean-punctuation" type="checkbox" class="toggle-switch" />
+                          <span>Usuń zbędną interpunkcję (kropki, przecinki)</span>
+                        </label>
+                      </div>
+
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-4">
+                        <div>
+                          <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="text-xs text-muted">Rozmiar</span>
+                            <span id="sub-font-size-val" class="val-badge">68 px</span>
+                          </div>
+                          <input id="sub-font-size" type="range" min="24" max="110" step="2" value="68" class="w-full" />
+                        </div>
+                        <div>
+                          <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="text-xs text-muted">Tracking</span>
+                            <span id="sub-tracking-val" class="val-badge">0.02 em</span>
+                          </div>
+                          <input id="sub-tracking" type="range" min="-0.04" max="0.25" step="0.01" value="0.02" class="w-full" />
+                        </div>
+                        <div>
+                          <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="text-xs text-muted">Line Height</span>
+                            <span id="sub-line-height-val" class="val-badge">1.15</span>
+                          </div>
+                          <input id="sub-line-height" type="range" min="0.90" max="1.80" step="0.05" value="1.15" class="w-full" />
+                        </div>
+                      </div>
+
+                      <div class="rounded-xl border hairline bg-surface/85 p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <span class="text-xs font-medium text-muted">Tryb koloru tekstu</span>
+                          <select id="sub-color-mode" class="h-8 rounded-[10px] border hairline bg-control px-2.5 text-xs text-ink">
+                            <option value="solid">Jednolity kolor</option>
+                            <option value="gradient">Gradient 2-kolorowy</option>
+                          </select>
+                        </div>
+                        <div id="sub-solid-color-row" class="flex items-center justify-between text-xs">
+                          <span class="text-muted">Kolor tekstu</span>
+                          <input id="sub-text-color" type="color" value="#FFFFFF" class="h-7 w-11 rounded border hairline bg-transparent cursor-pointer" />
+                        </div>
+                        <div id="sub-gradient-color-row" class="hidden grid grid-cols-3 gap-3 items-center text-xs">
+                          <label class="flex items-center justify-between gap-2">
+                            <span class="text-muted">Kolor 1</span>
+                            <input id="sub-grad-1" type="color" value="#FFFFFF" class="h-7 w-9 rounded border hairline bg-transparent cursor-pointer" />
+                          </label>
+                          <label class="flex items-center justify-between gap-2">
+                            <span class="text-muted">Kolor 2</span>
+                            <input id="sub-grad-2" type="color" value="#D1D5DB" class="h-7 w-9 rounded border hairline bg-transparent cursor-pointer" />
+                          </label>
+                          <label class="flex items-center justify-between gap-2">
+                            <span class="text-muted">Kąt</span>
+                            <input id="sub-grad-angle" type="number" min="0" max="360" step="15" value="180" class="h-7 w-16 rounded-lg border hairline bg-control px-2 text-xs text-ink font-mono" />
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- TAB 2: SHADING -->
+                    <div data-inspector-panel="shading" class="sub-tab-panel hidden p-5 space-y-4 text-xs">
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Obrys -->
+                        <div class="rounded-xl border hairline bg-surface/85 p-4 space-y-3">
+                          <div class="flex items-center justify-between text-xs">
+                            <span class="font-medium text-ink flex items-center gap-2">Obrys <span id="sub-outline-val" class="val-badge">5.0 px</span></span>
+                            <input id="sub-outline-color" type="color" value="#000000" class="h-7 w-10 rounded border hairline bg-transparent cursor-pointer" />
+                          </div>
+                          <input id="sub-outline-width" type="range" min="0" max="10" step="0.5" value="5" class="w-full" />
+                        </div>
+
+                        <!-- Glow -->
+                        <div class="rounded-xl border hairline bg-surface/85 p-4 space-y-3">
+                          <div class="flex items-center justify-between text-xs">
+                            <label class="inline-flex items-center gap-2 font-medium text-ink cursor-pointer">
+                              <input id="sub-glow-enabled" type="checkbox" class="toggle-switch" />
+                              <span>Glow (Neon)</span>
+                            </label>
+                            <input id="sub-glow-color" type="color" value="#22D3EE" class="h-7 w-10 rounded border hairline bg-transparent cursor-pointer" />
+                          </div>
+                          <div class="grid grid-cols-2 gap-3">
+                            <div>
+                              <div class="flex items-center justify-between text-[11px] text-muted mb-1.5"><span>Promień</span><span id="sub-glow-radius-val" class="val-badge">16px</span></div>
+                              <input id="sub-glow-radius" type="range" min="2" max="42" step="2" value="16" class="w-full" />
+                            </div>
+                            <div>
+                              <div class="flex items-center justify-between text-[11px] text-muted mb-1.5"><span>Moc</span><span id="sub-glow-intensity-val" class="val-badge">1.0</span></div>
+                              <input id="sub-glow-intensity" type="range" min="0.2" max="2.5" step="0.1" value="1.0" class="w-full" />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Cień kierunkowy + Ambient Shadow -->
+                      <div class="rounded-xl border hairline bg-surface/85 p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span class="font-medium text-ink">Cień (rozmycie, kąt, dystans)</span>
+                          <div class="flex items-center gap-3">
+                            <label class="inline-flex items-center gap-2 text-xs font-medium text-amber-300 cursor-pointer">
+                              <input id="sub-ambient-shadow" type="checkbox" checked class="toggle-switch" />
+                              <span>Ambient Shadow (głębia 2-warstwowa)</span>
+                            </label>
+                            <input id="sub-shadow-color" type="color" value="#000000" class="h-7 w-10 rounded border hairline bg-transparent cursor-pointer" />
+                          </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-x-5 gap-y-3">
+                          <div>
+                            <div class="flex items-center justify-between text-[11px] text-muted mb-1.5"><span>Rozmycie</span><span id="sub-shadow-blur-val" class="val-badge">6px</span></div>
+                            <input id="sub-shadow-blur" type="range" min="0" max="24" step="1" value="6" class="w-full" />
+                          </div>
+                          <div>
+                            <div class="flex items-center justify-between text-[11px] text-muted mb-1.5"><span>Kąt</span><span id="sub-shadow-angle-val" class="val-badge">90°</span></div>
+                            <input id="sub-shadow-angle" type="range" min="0" max="360" step="15" value="90" class="w-full" />
+                          </div>
+                          <div>
+                            <div class="flex items-center justify-between text-[11px] text-muted mb-1.5"><span>Dystans</span><span id="sub-shadow-dist-val" class="val-badge">4px</span></div>
+                            <input id="sub-shadow-distance" type="range" min="0" max="40" step="1" value="4" class="w-full" />
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Tło Box + Glassmorphism -->
+                      <div class="rounded-xl border hairline bg-surface/85 p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <div class="flex flex-wrap items-center gap-4">
+                            <label class="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+                              <input id="sub-box-enabled" type="checkbox" class="toggle-switch" />
+                              <span>Tło pod napisami (Box)</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 text-xs font-medium text-sky-300 cursor-pointer">
+                              <input id="sub-box-glass" type="checkbox" class="toggle-switch" />
+                              <span>Efekt szkła (Blur)</span>
+                            </label>
+                          </div>
+                          <input id="sub-box-color" type="color" value="#000000" class="h-7 w-10 rounded border hairline bg-transparent cursor-pointer" />
+                        </div>
+                        <div class="grid grid-cols-3 gap-x-5 gap-y-3">
+                          <div>
+                            <div class="flex items-center justify-between text-[11px] text-muted mb-1.5"><span>Krycie</span><span id="sub-box-opacity-val" class="val-badge">70%</span></div>
+                            <input id="sub-box-opacity" type="range" min="0" max="100" step="5" value="70" class="w-full" />
+                          </div>
+                          <div>
+                            <div class="flex items-center justify-between text-[11px] text-muted mb-1.5"><span>Rogi</span><span id="sub-box-radius-val" class="val-badge">12px</span></div>
+                            <input id="sub-box-radius" type="range" min="0" max="32" step="2" value="12" class="w-full" />
+                          </div>
+                          <div>
+                            <div class="flex items-center justify-between text-[11px] text-muted mb-1.5"><span>Padding</span><span id="sub-box-padding-val" class="val-badge">12px</span></div>
+                            <input id="sub-box-padding" type="range" min="2" max="30" step="2" value="12" class="w-full" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+

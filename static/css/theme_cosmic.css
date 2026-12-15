@@ -1,0 +1,260 @@
+/* Luminous Neon Aurora + Obsidian Glass Theme for Learning OS */
+body {
+  background-color: #05060b;
+  background-image:
+    radial-gradient(52% 40% at 62% 2%, rgba(124, 58, 237, 0.24), transparent 70%),
+    radial-gradient(38% 36% at 88% 8%, rgba(255, 138, 30, 0.16), transparent 68%),
+    radial-gradient(42% 46% at 10% 18%, rgba(255, 138, 30, 0.12), transparent 72%),
+    radial-gradient(48% 42% at 82% 82%, rgba(59, 130, 246, 0.14), transparent 74%);
+  background-attachment: fixed;
+  color: #f4f6fb;
+}
+
+.hairline { border-color: rgba(167, 139, 250, 0.16); }
+
+.cosmic-sidebar {
+  background:
+    radial-gradient(120% 42% at 22% 0%, rgba(255, 148, 28, 0.16), transparent 68%),
+    radial-gradient(130% 48% at 15% 100%, rgba(124, 58, 237, 0.22), transparent 70%),
+    linear-gradient(180deg, rgba(11, 12, 24, 0.94) 0%, rgba(7, 8, 16, 0.97) 100%) padding-box,
+    linear-gradient(180deg, rgba(255, 159, 28, 0.45) 0%, rgba(139, 92, 246, 0.35) 50%, rgba(255, 138, 30, 0.42) 100%) border-box;
+  border: 1px solid transparent;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), 0 0 36px rgba(124, 58, 237, 0.14);
+}
+
+.cosmic-brand-icon {
+  background: radial-gradient(circle at 30% 25%, rgba(255, 193, 59, 0.34), rgba(229, 83, 0, 0.14) 100%);
+  border: 1px solid rgba(255, 159, 28, 0.68);
+  box-shadow: 0 0 24px rgba(255, 138, 24, 0.45), inset 0 1px 0 rgba(255, 235, 192, 0.4);
+  color: #ffc857;
+}
+
+.os-module-btn-active {
+  background: linear-gradient(90deg, rgba(255, 152, 26, 0.92) 0%, rgba(212, 86, 18, 0.68) 55%, rgba(92, 34, 18, 0.55) 100%);
+  border: 1px solid rgba(255, 200, 110, 0.72);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 0 26px rgba(255, 136, 24, 0.42), inset 0 1px 0 rgba(255, 232, 186, 0.55);
+}
+
+.os-module-btn-idle {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #b4bdd2;
+  font-weight: 500;
+}
+
+.os-module-btn-idle:hover {
+  background: rgba(139, 92, 246, 0.10);
+  border-color: rgba(167, 139, 250, 0.22);
+  color: #ffffff;
+}
+
+.nav-tab-active {
+  background: rgba(139, 92, 246, 0.22);
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 0 18px rgba(139, 92, 246, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.nav-tab-idle {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #9aa4bc;
+  font-weight: 500;
+}
+
+.nav-tab-idle:hover {
+  background: rgba(255, 255, 255, 0.055);
+  color: #f4f6fb;
+}
+
+.saas-card {
+  background: linear-gradient(155deg, rgba(14, 17, 31, 0.86) 0%, rgba(9, 10, 19, 0.92) 100%) padding-box,
+    linear-gradient(135deg, rgba(139, 92, 246, 0.26), rgba(59, 130, 246, 0.18)) border-box;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.saas-subcard {
+  background: rgba(15, 18, 32, 0.78);
+  border: 1px solid rgba(167, 139, 250, 0.16);
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
+}
+
+/* 4 Neon Gradient-Border Card Variants */
+.neon-card-purple {
+  background:
+    radial-gradient(75% 75% at 14% 12%, rgba(168, 85, 247, 0.18), transparent 70%),
+    linear-gradient(160deg, rgba(15, 16, 32, 0.88) 0%, rgba(9, 10, 20, 0.94) 100%) padding-box,
+    linear-gradient(135deg, rgba(168, 85, 247, 0.72) 0%, rgba(79, 70, 229, 0.38) 100%) border-box;
+  border: 1px solid transparent;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 24px rgba(168, 85, 247, 0.14), inset 0 1px 0 rgba(216, 180, 254, 0.2);
+}
+
+.neon-card-emerald {
+  background:
+    radial-gradient(75% 75% at 14% 12%, rgba(16, 185, 129, 0.18), transparent 70%),
+    linear-gradient(160deg, rgba(11, 20, 26, 0.88) 0%, rgba(8, 12, 18, 0.94) 100%) padding-box,
+    linear-gradient(135deg, rgba(16, 185, 129, 0.72) 0%, rgba(6, 182, 212, 0.38) 100%) border-box;
+  border: 1px solid transparent;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 24px rgba(16, 185, 129, 0.14), inset 0 1px 0 rgba(167, 243, 208, 0.2);
+}
+
+.neon-card-amber {
+  background:
+    radial-gradient(75% 75% at 14% 12%, rgba(255, 159, 28, 0.18), transparent 70%),
+    linear-gradient(160deg, rgba(22, 15, 22, 0.88) 0%, rgba(12, 9, 17, 0.94) 100%) padding-box,
+    linear-gradient(135deg, rgba(255, 159, 28, 0.76) 0%, rgba(219, 39, 119, 0.42) 100%) border-box;
+  border: 1px solid transparent;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 24px rgba(255, 138, 24, 0.14), inset 0 1px 0 rgba(254, 215, 170, 0.22);
+}
+
+.neon-card-blue {
+  background:
+    radial-gradient(75% 75% at 14% 12%, rgba(59, 130, 246, 0.20), transparent 70%),
+    linear-gradient(160deg, rgba(12, 17, 34, 0.88) 0%, rgba(8, 10, 22, 0.94) 100%) padding-box,
+    linear-gradient(135deg, rgba(59, 130, 246, 0.76) 0%, rgba(99, 102, 241, 0.42) 100%) border-box;
+  border: 1px solid transparent;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 24px rgba(59, 130, 246, 0.15), inset 0 1px 0 rgba(191, 219, 254, 0.22);
+}
+
+.neon-icon-purple {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.28), rgba(79, 70, 229, 0.18));
+  border: 1px solid rgba(192, 132, 252, 0.55);
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.35);
+  color: #e9d5ff;
+}
+
+.neon-icon-emerald {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(6, 182, 212, 0.18));
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
+  color: #a7f3d0;
+}
+
+.neon-icon-amber {
+  background: linear-gradient(135deg, rgba(255, 159, 28, 0.30), rgba(219, 39, 119, 0.18));
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 0 18px rgba(255, 138, 24, 0.35);
+  color: #fde68a;
+}
+
+.neon-icon-blue {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.30), rgba(99, 102, 241, 0.18));
+  border: 1px solid rgba(96, 165, 250, 0.55);
+  box-shadow: 0 0 18px rgba(59, 130, 246, 0.35);
+  color: #bfdbfe;
+}
+
+.cosmic-hero-card {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(48% 95% at 10% 35%, rgba(255, 142, 26, 0.22), transparent 72%),
+    radial-gradient(50% 95% at 88% 55%, rgba(139, 92, 246, 0.24), transparent 72%),
+    linear-gradient(135deg, rgba(16, 14, 28, 0.90) 0%, rgba(10, 10, 22, 0.94) 100%) padding-box,
+    linear-gradient(95deg, rgba(255, 159, 28, 0.85) 0%, rgba(249, 115, 22, 0.55) 42%, rgba(139, 92, 246, 0.78) 100%) border-box;
+  border: 1px solid transparent;
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.58),
+    -12px 0 36px rgba(255, 138, 24, 0.14),
+    12px 0 36px rgba(139, 92, 246, 0.18),
+    inset 0 1px 0 rgba(255, 232, 185, 0.25);
+}
+
+.cosmic-module-card {
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 180ms ease, box-shadow 180ms ease;
+}
+
+.cosmic-module-card:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+.cosmic-btn-gold {
+  background: linear-gradient(135deg, #ffc13b 0%, #ff7b14 55%, #e55300 100%);
+  color: #140900;
+  border: 1px solid rgba(255, 224, 150, 0.65);
+  box-shadow: 0 0 28px rgba(255, 132, 20, 0.55), inset 0 1px 0 rgba(255, 248, 220, 0.7);
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 160ms ease, box-shadow 160ms ease;
+}
+
+.cosmic-btn-gold:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 0 34px rgba(255, 132, 20, 0.72), inset 0 1px 0 rgba(255, 248, 220, 0.8);
+}
+
+.cosmic-btn-gold:active { transform: translateY(0); }
+
+.cosmic-btn-glass {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f4f6fb;
+  backdrop-filter: blur(10px);
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.cosmic-btn-glass:hover {
+  background: rgba(139, 92, 246, 0.14);
+  border-color: rgba(167, 139, 250, 0.52);
+  box-shadow: 0 0 18px rgba(139, 92, 246, 0.24);
+  color: #ffffff;
+}
+
+.cosmic-topbar {
+  background: rgba(8, 9, 17, 0.84);
+  border-bottom: 1px solid rgba(167, 139, 250, 0.20);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 159, 28, 0.12);
+  backdrop-filter: blur(18px);
+}
+
+.cosmic-pill-nav {
+  background: rgba(10, 12, 22, 0.88);
+  border: 1px solid rgba(167, 139, 250, 0.22);
+  backdrop-filter: blur(12px);
+}
+
+.cosmic-section-line {
+  height: 1px;
+  flex: 1 1 0%;
+  background: linear-gradient(90deg, rgba(167, 139, 250, 0.35) 0%, rgba(255, 159, 28, 0.18) 45%, transparent 100%);
+}
+
+.cosmic-badge-emerald {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.18);
+}
+
+.cosmic-badge-muted {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #9ca3af;
+}
+
+.cosmic-badge-amber {
+  background: rgba(255, 152, 26, 0.16);
+  border: 1px solid rgba(255, 184, 77, 0.50);
+  color: #ffd180;
+  box-shadow: 0 0 14px rgba(255, 138, 24, 0.22);
+}
+
+.cosmic-icon-box {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.cosmic-drawer {
+  background: linear-gradient(180deg, rgba(11, 13, 24, 0.96) 0%, rgba(6, 7, 14, 0.98) 100%);
+  border-left: 1px solid rgba(167, 139, 250, 0.28);
+  backdrop-filter: blur(22px);
+}

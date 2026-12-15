@@ -1,0 +1,174 @@
+              <!-- SHOCK LEARNING MODE (3-Stage Rapid Retention Sprint) -->
+              <div id="fiszki-shock-view" class="hidden space-y-5">
+                <!-- Pasek etapów + Timer 20:00 -->
+                <div class="saas-card p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span id="shock-step-ind-1" class="shock-step-pill shock-step-active rounded-full px-3 py-1 text-xs font-semibold">1. Skan</span>
+                    <span class="text-muted text-xs">→</span>
+                    <span id="shock-step-ind-2" class="shock-step-pill rounded-full px-3 py-1 text-xs font-semibold">2. Scenka</span>
+                    <span class="text-muted text-xs">→</span>
+                    <span id="shock-step-ind-3" class="shock-step-pill rounded-full px-3 py-1 text-xs font-semibold">3. Sprint</span>
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <button type="button" id="shock-timer-mode-btn" title="Przełącz: Odliczanie 20:00 / Stoper"
+                            class="cosmic-btn-glass rounded-lg px-2.5 py-1 text-[11px] font-semibold">
+                      20:00
+                    </button>
+                    <span id="shock-timer-display" class="val-badge text-sm text-amber-300 tabular px-3 py-1">20:00</span>
+                    <button type="button" id="shock-timer-toggle-btn" class="cosmic-btn-glass rounded-lg px-2.5 py-1 text-[11px] font-semibold">
+                      Start
+                    </button>
+                    <button type="button" id="shock-reset-btn" class="cosmic-btn-glass rounded-lg px-2.5 py-1 text-[11px] font-semibold">
+                      ↺ Reset
+                    </button>
+                  </div>
+                </div>
+
+                <!-- ETAP 1: Szybki Skan (Triage) -->
+                <div id="shock-stage-1" class="saas-card p-6 sm:p-8 space-y-6">
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <span class="cosmic-badge-amber rounded-full px-2.5 py-0.5 text-[11px] font-semibold">Etap 1 — Szybki Skan (Triage)</span>
+                      <p class="text-xs text-muted mt-1.5">Odfiltruj pewniaki, aby 100% energii poszło wyłącznie w trudne słówka.</p>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs">
+                      <span class="text-emerald-300 font-semibold">Pewniaki: <span id="shock-known-count" class="tabular">0</span></span>
+                      <span class="text-amber-300 font-semibold">Czarna magia: <span id="shock-hard-count" class="tabular">0</span></span>
+                      <span id="shock-triage-progress" class="val-badge text-[11px]">1 / 5</span>
+                    </div>
+                  </div>
+
+                  <div class="saas-subcard p-7 text-center space-y-2.5">
+                    <div class="flex items-center justify-center gap-2">
+                      <div id="shock-triage-word" class="font-display text-3xl sm:text-4xl font-bold text-white">ubiquitous</div>
+                      <button type="button" id="shock-triage-tts-btn" title="Wymowa 1.0x (R)"
+                              class="cosmic-btn-glass rounded-lg px-2.5 py-1 text-xs font-semibold">🔊</button>
+                      <button type="button" id="shock-triage-tts-slow-btn" title="Wolniejsza wymowa 0.75x"
+                              class="cosmic-btn-glass rounded-lg px-2 py-1 text-xs font-semibold">🐢</button>
+                    </div>
+                    <div id="shock-triage-phonetic" class="font-mono text-sm text-amber-300">/juːˈbɪk.wɪ.təs/</div>
+                    <div id="shock-triage-pl" class="text-base font-medium text-emerald-300 pt-1">wszechobecny</div>
+                    <div id="shock-triage-tip" class="text-xs text-muted max-w-lg mx-auto"></div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-[auto_1fr_1fr] gap-3">
+                    <button type="button" id="shock-triage-undo-btn" disabled
+                            class="cosmic-btn-glass rounded-xl py-3.5 px-4 text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed">
+                      ← Cofnij
+                    </button>
+                    <button type="button" id="shock-triage-hard-btn"
+                            class="cosmic-btn-gold rounded-xl py-3.5 px-5 text-sm font-bold">
+                      ⚡ Czarna magia (Do nauki) <span class="text-[11px] opacity-80 ml-1">(1 / ←)</span>
+                    </button>
+                    <button type="button" id="shock-triage-known-btn"
+                            class="cosmic-btn-glass rounded-xl py-3.5 px-5 text-sm font-semibold text-emerald-300 hover:!border-emerald-400/60">
+                      ✓ Pewniaki (Znam) <span class="text-[11px] text-muted ml-1">(2 / →)</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- ETAP 2: Shock Context / Story Builder -->
+                <div id="shock-stage-2" class="hidden saas-card p-6 sm:p-8 space-y-5">
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <span class="cosmic-badge-amber rounded-full px-2.5 py-0.5 text-[11px] font-semibold">Etap 2 — Shock Context / Story Builder</span>
+                      <h3 class="font-display text-lg font-bold text-ink mt-1.5">Połącz trudne słówka w jedną absurdalną scenkę</h3>
+                      <p class="text-xs text-muted mt-0.5">Mózg zapamiętuje dziwaczne historie 4× szybciej niż suche listy.</p>
+                    </div>
+                    <button type="button" id="shock-copy-story-prompt-btn"
+                            class="cosmic-btn-glass rounded-xl px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5">
+                      <i data-lucide="sparkles" class="h-3.5 w-3.5 text-amber-300"></i>
+                      <span>Kopiuj mini-prompt na scenkę (4 zdania)</span>
+                    </button>
+                  </div>
+
+                  <div id="shock-hard-words-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+
+                  <div class="space-y-1.5">
+                    <label for="shock-story-textarea" class="block text-xs font-semibold text-ink/90">Twoja scenka / skojarzenia (opcjonalnie wklej wynik z AI):</label>
+                    <textarea id="shock-story-textarea" rows="4"
+                              placeholder="Np. W moim pokoju ubiquitous robot z meticulous dokładnością układał..."
+                              class="w-full rounded-xl border px-3.5 py-2.5 text-xs text-ink leading-relaxed"></textarea>
+                  </div>
+
+                  <div class="flex justify-end">
+                    <button type="button" id="shock-start-sprint-btn"
+                            class="cosmic-btn-gold rounded-xl px-6 py-3 text-sm font-bold">
+                      Start Etap 3: Odwrócony Sprint (PL → EN) →
+                    </button>
+                  </div>
+                </div>
+
+                <!-- ETAP 3: Odwrócony Sprint (Active Recall Boss Fight) -->
+                <div id="shock-stage-3" class="hidden saas-card p-6 sm:p-8 space-y-5">
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <span class="cosmic-badge-amber rounded-full px-2.5 py-0.5 text-[11px] font-semibold">Etap 3 — Odwrócony Sprint (PL → EN Boss Fight)</span>
+                      <p class="text-xs text-muted mt-1">Błędne słówko natychmiast wraca na koniec kolejki, aż wyczyścisz cały zestaw do zera.</p>
+                    </div>
+                    <div class="flex items-center gap-2.5 text-xs">
+                      <span class="text-emerald-300 font-semibold">Zaliczone: <span id="shock-sprint-cleared" class="tabular">0</span></span>
+                      <span id="shock-sprint-remaining" class="val-badge text-amber-300">Pozostało: 0</span>
+                    </div>
+                  </div>
+
+                  <div id="shock-sprint-card" class="saas-subcard p-6 text-center space-y-3">
+                    <div class="text-[11px] uppercase tracking-wider text-purple-300 font-semibold">Przetłumacz na angielski</div>
+                    <div id="shock-sprint-pl" class="font-display text-2xl sm:text-3xl font-bold text-white">wszechobecny</div>
+                    <div id="shock-sprint-tip" class="text-xs text-muted max-w-lg mx-auto"></div>
+                    <div id="shock-sprint-answer-box" class="hidden pt-2 space-y-1">
+                      <div class="flex items-center justify-center gap-2">
+                        <div id="shock-sprint-en" class="font-display text-2xl font-bold text-emerald-300"></div>
+                        <button type="button" id="shock-sprint-tts-btn" title="Wymowa 1.0x (R)"
+                                class="cosmic-btn-glass rounded-lg px-2 py-0.5 text-xs font-semibold">🔊</button>
+                        <button type="button" id="shock-sprint-tts-slow-btn" title="Wolniejsza wymowa 0.75x"
+                                class="cosmic-btn-glass rounded-lg px-2 py-0.5 text-xs font-semibold">🐢</button>
+                      </div>
+                      <div id="shock-sprint-phonetic" class="font-mono text-xs text-amber-300"></div>
+                    </div>
+                  </div>
+
+                  <form id="shock-sprint-form" class="flex flex-col sm:flex-row gap-2.5">
+                    <input id="shock-sprint-input" type="text" autocomplete="off" spellcheck="false"
+                           placeholder="Wpisz angielskie słówko i naciśnij Enter (lub kliknij Odkryj)..."
+                           class="flex-1 rounded-xl border px-4 py-2.5 text-sm text-ink" />
+                    <button type="submit" class="cosmic-btn-gold rounded-xl px-5 py-2.5 text-xs font-bold shrink-0">
+                      Sprawdź (Enter)
+                    </button>
+                    <button type="button" id="shock-sprint-reveal-btn" class="cosmic-btn-glass rounded-xl px-4 py-2.5 text-xs font-semibold shrink-0">
+                      Odkryj odpowiedź
+                    </button>
+                  </form>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-[auto_1fr_1fr] gap-3">
+                    <button type="button" id="shock-sprint-undo-btn" disabled
+                            class="cosmic-btn-glass rounded-xl py-3 px-4 text-xs sm:text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed">
+                      ← Cofnij
+                    </button>
+                    <button type="button" id="shock-sprint-miss-btn"
+                            class="cosmic-btn-glass rounded-xl py-3 px-4 text-xs sm:text-sm font-semibold text-amber-200 hover:!border-amber-400/60">
+                      ↺ Nie pamiętam — wróć do kolejki
+                    </button>
+                    <button type="button" id="shock-sprint-pass-btn"
+                            class="cosmic-btn-glass rounded-xl py-3 px-4 text-xs sm:text-sm font-semibold text-emerald-300 hover:!border-emerald-400/60">
+                      ✓ Pamiętam — zalicz słówko
+                    </button>
+                  </div>
+                </div>
+
+                <!-- EKRAN ZWYCIĘSTWA -->
+                <div id="shock-stage-done" class="hidden saas-card p-8 text-center space-y-4">
+                  <div class="cosmic-badge-emerald inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold">
+                    <i data-lucide="trophy" class="h-4 w-4"></i>
+                    <span>0 pozostałych — Sprint ukończony!</span>
+                  </div>
+                  <h3 class="font-display text-2xl font-bold text-ink">Wszystkie trudne słówka opanowane</h3>
+                  <p id="shock-done-stats" class="text-sm text-muted"></p>
+                  <div class="flex justify-center gap-3 pt-2">
+                    <button type="button" id="shock-done-restart-btn" class="cosmic-btn-gold rounded-xl px-5 py-2.5 text-xs font-bold">
+                      ↺ Nowy Shock Sprint
+                    </button>
+                  </div>
+                </div>
+              </div>

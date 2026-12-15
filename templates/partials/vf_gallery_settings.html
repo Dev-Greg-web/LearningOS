@@ -1,0 +1,236 @@
+      <!-- WIDOK 2: Galeria wideo -->
+      <section id="view-gallery" class="view-panel hidden h-full overflow-y-auto p-5 sm:p-7 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b hairline pb-4">
+          <div>
+            <h1 class="font-display text-xl font-bold tracking-tight text-ink">Galeria wideo</h1>
+            <p class="text-xs text-muted mt-0.5">Gotowe pliki MP4 z katalogu output/</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="gallery-back-home-btn"
+                    class="os-back-home-btn cosmic-btn-glass shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium">
+              <i data-lucide="arrow-left" class="h-3.5 w-3.5 shrink-0"></i>
+              <span>Wróć do Menu / Dashboard</span>
+            </button>
+            <button type="button" id="refresh-gallery-btn"
+                    class="cosmic-btn-glass inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium">
+              <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>
+              <span>Odśwież</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="gallery-grid" class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5">
+          <p class="text-sm text-muted">Ładowanie filmów...</p>
+        </div>
+      </section>
+
+      <!-- WIDOK 3: Ustawienia (Gemini Web w Chrome + konfiguracja) -->
+      <section id="view-settings" class="view-panel hidden h-full overflow-y-auto p-5 sm:p-7 space-y-6 max-w-5xl">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b hairline pb-4">
+          <div>
+            <h1 class="font-display text-xl font-bold tracking-tight text-ink">Ustawienia</h1>
+            <p class="text-xs text-muted mt-0.5">Konfiguracja automatyzacji przeglądarki Chrome i parametrów renderowania.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="text-xs text-muted tabular">
+              Adres na telefon: <span id="settings-lan-url" class="text-ink font-medium select-all">...</span>
+            </div>
+            <button type="button" id="settings-back-home-btn"
+                    class="os-back-home-btn cosmic-btn-glass shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium">
+              <i data-lucide="arrow-left" class="h-3.5 w-3.5 shrink-0"></i>
+              <span>Wróć do Menu / Dashboard</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Konto Google (Gemini Web) -->
+        <div class="saas-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <h2 class="font-display text-base font-semibold text-ink">Konto Google (Auto-sesja Chrome)</h2>
+            <p class="text-xs text-muted leading-relaxed max-w-xl">
+              Aplikacja automatycznie klonuje sesję z Twojego głównego Google Chrome i otwiera okno na <code class="text-ink">gemini.google.com/app</code> bez ponownego logowania.
+            </p>
+            <p id="chrome-profile-status" class="text-xs text-emerald-400">Gotowy (Auto-sesja)</p>
+          </div>
+          <button type="button" id="open-chrome-profile-btn"
+                  class="cosmic-btn-gold shrink-0 inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-bold">
+            <i data-lucide="chrome" class="h-4 w-4"></i>
+            <span>Otwórz okno Chrome</span>
+          </button>
+        </div>
+
+        <!-- Integracja Canva (Connect API) -->
+        <div id="canva-settings-card" class="rounded-xl border border-cyan-400/30 bg-surface p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display text-base font-semibold text-ink">Integracja Canva (Connect API)</h2>
+              <p class="text-xs text-muted mt-0.5">OAuth 2.0 PKCE, automatyczne wykresy/tabele z arkuszy CSV/XLSX oraz eksport miniatur PNG.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="canva-settings-status" class="rounded-full border hairline bg-control px-2.5 py-0.5 text-xs font-medium text-muted">Niepołączono</span>
+              <span id="canva-account-label" class="text-xs text-cyan-300 font-medium"></span>
+            </div>
+          </div>
+
+          <div id="canva-oauth-alert" class="hidden rounded-lg border border-amber-400/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200"></div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div>
+              <label for="canva-client-id" class="block text-xs text-muted mb-1">CANVA_CLIENT_ID</label>
+              <input id="canva-client-id" type="text" placeholder="np. OC-AZ..."
+                     class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink font-mono focus:border-cyan-400/70 focus:outline-none" />
+            </div>
+            <div>
+              <label for="canva-client-secret" class="block text-xs text-muted mb-1">CANVA_CLIENT_SECRET</label>
+              <input id="canva-client-secret" type="password" placeholder="Pozostaw puste, aby zachować zapisany"
+                     class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink font-mono focus:border-cyan-400/70 focus:outline-none" />
+            </div>
+            <div>
+              <label for="canva-redirect-uri" class="block text-xs text-muted mb-1">Redirect URI (OAuth Callback)</label>
+              <input id="canva-redirect-uri" type="url" value="http://127.0.0.1:8000/api/canva/callback"
+                     class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink font-mono focus:border-cyan-400/70 focus:outline-none" />
+            </div>
+            <div>
+              <label for="canva-chart-template" class="block text-xs text-muted mb-1">Szablon wykresu (design / brand template ID)</label>
+              <input id="canva-chart-template" type="text" placeholder="np. DAG..."
+                     class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink font-mono focus:border-cyan-400/70 focus:outline-none" />
+            </div>
+            <div>
+              <label for="canva-table-template" class="block text-xs text-muted mb-1">Szablon tabeli (design / brand template ID)</label>
+              <input id="canva-table-template" type="text" placeholder="np. DAG..."
+                     class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink font-mono focus:border-cyan-400/70 focus:outline-none" />
+            </div>
+            <div>
+              <label for="canva-thumb-template" class="block text-xs text-muted mb-1">Szablon miniatury 16:9 (design / brand template ID)</label>
+              <input id="canva-thumb-template" type="text" placeholder="np. DAG..."
+                     class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink font-mono focus:border-cyan-400/70 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label for="canva-is-brand-template" class="inline-flex items-center gap-2 text-xs text-muted cursor-pointer">
+              <input id="canva-is-brand-template" type="checkbox" class="toggle-switch" />
+              <span>Używaj powyższych ID jako Brand Templates (wymaga Canva Teams / Enterprise)</span>
+            </label>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="canva-save-config-btn"
+                      class="rounded-lg border hairline bg-canvas px-3.5 py-2 text-xs font-medium text-ink hover:border-cyan-400/60">
+                Zapisz ustawienia Canvy
+              </button>
+              <button type="button" id="canva-connect-btn"
+                      class="rounded-lg bg-cyan-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-400">
+                Połącz z Canvą (OAuth)
+              </button>
+              <button type="button" id="canva-fetch-templates-btn"
+                      class="rounded-lg border hairline bg-control px-3 py-2 text-xs font-medium text-ink hover:border-cyan-400/60">
+                Pobierz szablony z konta
+              </button>
+              <button type="button" id="canva-disconnect-btn"
+                      class="hidden rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300 hover:bg-red-500/20">
+                Rozłącz
+              </button>
+            </div>
+          </div>
+
+          <div id="canva-templates-list" class="hidden rounded-lg border hairline bg-canvas/80 p-3 space-y-2 text-xs"></div>
+        </div>
+
+        <!-- Dźwięki i powiadomienia -->
+        <div id="sound-settings-card" class="rounded-xl border hairline bg-surface p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display text-base font-semibold text-ink">Dźwięki i powiadomienia</h2>
+              <p class="text-xs text-muted mt-0.5">Syntetyzowane powiadomienia Web Audio API oraz systemowe powiadomienia przeglądarki, gdy karta działa w tle.</p>
+            </div>
+            <label for="settings-sound-enabled" class="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+              <input id="settings-sound-enabled" type="checkbox" checked class="toggle-switch" />
+              <span>Efekty dźwiękowe UI</span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] items-center gap-4 pt-2 border-t hairline">
+            <div>
+              <div class="flex items-center justify-between text-xs mb-2">
+                <span class="text-muted">Głośność efektów dźwiękowych</span>
+                <span id="settings-sound-volume-val" class="val-badge text-amber-300">60%</span>
+              </div>
+              <input id="settings-sound-volume" type="range" min="0" max="100" step="5" value="60" class="w-full" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="sound-test-step-btn"
+                      class="ui-smooth rounded-lg border hairline bg-canvas px-3 py-1.5 text-xs font-medium text-ink hover:border-amber-400/50">
+                Test: Etap
+              </button>
+              <button type="button" id="sound-test-success-btn"
+                      class="ui-smooth rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20">
+                Test: Sukces
+              </button>
+              <button type="button" id="sound-test-error-btn"
+                      class="ui-smooth rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/20">
+                Test: Błąd
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Silniki -->
+{% include "partials/vf_settings_elevenlabs.html" %}
+        <div class="space-y-3">
+          <h2 class="font-display text-base font-semibold text-ink">Silniki wideo</h2>
+          <div id="settings-engines-list" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- Konfiguracja globalna -->
+        <form id="config-form" class="rounded-xl border hairline bg-surface p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-base font-semibold text-ink">Parametry eksportu (config.json)</h2>
+            <span id="config-save-msg" class="text-xs font-medium text-emerald-400 hidden">Zapisano zmiany</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label for="cfg-nlm-limit" class="block text-xs text-muted mb-1">Limit dzienny NotebookLM</label>
+              <input id="cfg-nlm-limit" type="number" min="1" max="200"
+                     class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-sm text-ink tabular focus:border-accent/70 focus:outline-none" />
+            </div>
+            <div>
+              <label for="cfg-chunk-size" class="block text-xs text-muted mb-1">Paczka tematów Gemini API</label>
+              <input id="cfg-chunk-size" type="number" min="1" max="25"
+                     class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-sm text-ink tabular focus:border-accent/70 focus:outline-none" />
+            </div>
+            <div>
+              <label for="cfg-comfy-url" class="block text-xs text-muted mb-1">Adres API ComfyUI</label>
+              <input id="cfg-comfy-url" type="url"
+                     class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-sm text-ink focus:border-accent/70 focus:outline-none" />
+            </div>
+            <div>
+              <label for="cfg-music-vol" class="block text-xs text-muted mb-1">Głośność podkładu (0.0 - 1.0)</label>
+              <input id="cfg-music-vol" type="number" step="0.05" min="0" max="1"
+                     class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-sm text-ink tabular focus:border-accent/70 focus:outline-none" />
+            </div>
+            <div>
+              <label for="cfg-ken-burns" class="block text-xs text-muted mb-1">Efekt Ken Burns (zoom)</label>
+              <select id="cfg-ken-burns"
+                      class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-sm text-ink focus:border-accent/70 focus:outline-none">
+                <option value="true">Włączony</option>
+                <option value="false">Wyłączony</option>
+              </select>
+            </div>
+            <div>
+              <label for="cfg-prefer-nvenc" class="block text-xs text-muted mb-1">Preferuj NVIDIA NVENC</label>
+              <select id="cfg-prefer-nvenc"
+                      class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-sm text-ink focus:border-accent/70 focus:outline-none">
+                <option value="true">Tak (h264_nvenc)</option>
+                <option value="false">Nie (libx264 CPU)</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit"
+                  class="rounded-lg border hairline bg-canvas px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent">
+            Zapisz parametry eksportu
+          </button>
+        </form>
+      </section>
+      </div>
+

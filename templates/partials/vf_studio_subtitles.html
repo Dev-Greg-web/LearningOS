@@ -1,0 +1,66 @@
+          <!-- ZAKŁADKA STUDIO 3: NAPISY & STYL (Pełnoszerokościowy Grid 2-kolumnowy: 1fr Live Preview | 520px Inspektor) -->
+          <div data-studio-panel="subtitles" class="studio-tab-panel hidden">
+            <div id="subtitle-editor-panel" class="grid grid-cols-1 xl:grid-cols-[1fr_520px] gap-6 items-start">
+
+{% include "partials/vf_studio_subtitles_preview.html" %}
+              <!-- PRAWA KOLUMNA SPLIT-SCREEN (500px): PRESETY Aa + INSPEKTOR 4 ZAKŁADKI -->
+              <div class="saas-card overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b hairline bg-[#0B0D13]/70">
+                  <div class="flex items-center gap-2">
+                    <i data-lucide="captions" class="h-4 w-4 text-accent"></i>
+                    <span class="text-xs sm:text-sm font-semibold text-ink">Inspektor napisów (DaVinci Style &amp; Live Preview)</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <select id="sub-layout-mode" title="Układ napisów względem slajdu"
+                            class="h-8 rounded-[10px] border border-amber-400/40 bg-control px-2.5 text-xs font-medium text-amber-200">
+                      <option value="below_slide" selected>Pod slajdem (Bez zasłaniania)</option>
+                      <option value="overlay">Nałożone na dole (Overlay)</option>
+                    </select>
+                    <select id="sub-render-engine" title="Silnik renderowania napisów"
+                            class="h-8 rounded-[10px] border hairline bg-control px-2.5 text-xs font-medium text-ink">
+                      <option value="pro_html">Pro Engine 1:1 (HTML/Overlay)</option>
+                      <option value="ass">ASS Fast (klasyczny)</option>
+                    </select>
+                    <label for="burn-subtitles" class="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+                      <input id="burn-subtitles" type="checkbox" checked class="toggle-switch" />
+                      <span>Napisy WŁ./WYŁ.</span>
+                    </label>
+                    <span id="sub-active-preset-badge" class="val-badge text-amber-300 border-amber-400/40 bg-amber-500/10">Hormozi Viral</span>
+                  </div>
+                </div>
+
+                <div class="p-5 space-y-5">
+                  <!-- Siatka presetów Aa (powiększona, żywa próbka stylu) + Zachowaj mój układ -->
+                  <div class="space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex flex-wrap items-center gap-3">
+                        <span class="text-xs font-semibold text-muted">Presety wizualne („Aa”)</span>
+                        <label for="sub-preserve-layout" class="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-300 cursor-pointer" title="Nie resetuj pozycji X/Y, limitu słów, wyrównania, proporcji ani Safe Zones podczas przełączania presetu">
+                          <input id="sub-preserve-layout" type="checkbox" checked class="toggle-switch" />
+                          <span>Zachowaj mój układ</span>
+                        </label>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <input id="sub-save-name" type="text" placeholder="Nazwa własnego presetu..."
+                               class="h-8 w-40 rounded-[10px] border hairline bg-control px-2.5 text-xs text-ink placeholder:text-muted/50" />
+                        <button type="button" id="sub-save-preset-btn"
+                                class="ui-smooth h-8 rounded-[10px] border border-amber-400/50 bg-amber-500/10 px-3 text-xs font-semibold text-amber-300 hover:bg-amber-500/20">
+                          Zapisz preset
+                        </button>
+                      </div>
+                    </div>
+                    <div id="sub-presets-list" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3"></div>
+                    <div id="sub-preset-status" class="hidden text-xs text-muted"></div>
+                  </div>
+
+                  <!-- 4 zakładki Inspektora DaVinci Resolve -->
+                  <div id="sub-controls-body" class="saas-subcard overflow-hidden">
+                    <div class="grid grid-cols-4 border-b hairline bg-[#0B0D13] text-xs">
+                      <button type="button" data-inspector-tab="text" class="sub-tab-btn ui-smooth py-2.5 font-semibold text-amber-300 border-b-2 border-amber-400 bg-control/80">1. Text</button>
+                      <button type="button" data-inspector-tab="shading" class="sub-tab-btn ui-smooth py-2.5 font-medium text-muted hover:text-ink">2. Shading</button>
+                      <button type="button" data-inspector-tab="layout" class="sub-tab-btn ui-smooth py-2.5 font-medium text-muted hover:text-ink">3. Layout</button>
+                      <button type="button" data-inspector-tab="animation" class="sub-tab-btn ui-smooth py-2.5 font-medium text-muted hover:text-ink">4. Animation &amp; Karaoke</button>
+                    </div>
+
+{% include "partials/vf_studio_subtitles_text_shading.html" %}
+{% include "partials/vf_studio_subtitles_layout_anim.html" %}

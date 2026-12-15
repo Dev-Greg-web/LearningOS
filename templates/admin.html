@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Super Administratora — Learning OS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/admin.css" />
+</head>
+<body class="admin-body min-h-screen text-gray-100 antialiased">
+  <header class="sticky top-0 z-30 border-b border-white/10 bg-[#07080d]/85 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
+      <div class="flex items-center gap-3">
+        <a href="/" class="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-200 hover:bg-white/10 transition">
+          <i data-lucide="arrow-left" class="h-3.5 w-3.5"></i>
+          <span>Powrót do Learning OS</span>
+        </a>
+        <div class="hidden sm:flex items-center gap-2 pl-2 border-l border-white/10">
+          <span class="super-admin-badge rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wider">SUPER ADMIN</span>
+          <h1 class="text-sm font-bold text-white">Centrum Dowodzenia</h1>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="text-xs text-gray-400">Zalogowano: <strong class="text-amber-300">{{ admin_user.username }}</strong></span>
+        <button id="admin-logout-btn" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/20 transition">
+          <i data-lucide="log-out" class="h-3.5 w-3.5"></i>
+          <span>Wyloguj się</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+    <!-- KPI Bar -->
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="glass-card kpi-card rounded-2xl p-4">
+        <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">Konta w systemie</p>
+        <p id="kpi-users" class="mt-2 text-2xl font-extrabold text-white">—</p>
+        <p id="kpi-users-sub" class="mt-1 text-xs text-amber-300/80">Ładowanie...</p>
+      </div>
+      <div class="glass-card kpi-card rounded-2xl p-4">
+        <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">Zasoby edukacyjne</p>
+        <p id="kpi-resources" class="mt-2 text-2xl font-extrabold text-white">—</p>
+        <p id="kpi-resources-sub" class="mt-1 text-xs text-purple-300/80">Fiszki + Desk Dash</p>
+      </div>
+      <div class="glass-card kpi-card rounded-2xl p-4">
+        <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">Silnik bazy danych</p>
+        <p id="kpi-db" class="mt-2 text-lg font-bold text-emerald-300">—</p>
+        <p class="mt-1 text-xs text-gray-400">Trwałość i synchronizacja</p>
+      </div>
+      <div class="glass-card kpi-card rounded-2xl p-4">
+        <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">Ostatnia aktywność</p>
+        <p id="kpi-last-login" class="mt-2 text-sm font-bold text-white truncate">—</p>
+        <p id="kpi-last-login-time" class="mt-1 text-xs text-gray-400">—</p>
+      </div>
+    </section>
+
+    <!-- 2-Column Command Grid -->
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <!-- Kreator nowego konta -->
+      <div class="glass-card rounded-2xl p-5 lg:col-span-5">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="user-plus" class="h-4 w-4 text-amber-400"></i>
+            <span>Kreator nowego konta</span>
+          </h2>
+        </div>
+        <form id="create-user-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Nick (login)</label>
+            <input id="new-username" type="text" required placeholder="np. anna_k" class="w-full rounded-xl border border-white/10 bg-[#0b0e16] px-3.5 py-2 text-sm text-white focus:border-amber-400 focus:outline-none" />
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-medium text-gray-300">Hasło</label>
+              <button type="button" id="gen-password-btn" class="text-[11px] font-medium text-amber-300 hover:text-amber-200">⚡ Generuj silne hasło</button>
+            </div>
+            <div class="relative">
+              <input id="new-password" type="password" required placeholder="Min. 4 znaki" class="w-full rounded-xl border border-white/10 bg-[#0b0e16] px-3.5 py-2 pr-10 text-sm text-white focus:border-amber-400 focus:outline-none" />
+              <button type="button" id="toggle-new-pw" class="absolute inset-y-0 right-3 flex items-center text-gray-400 hover:text-white">
+                <i data-lucide="eye" class="h-4 w-4"></i>
+              </button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Rola</label>
+            <select id="new-role" class="w-full rounded-xl border border-white/10 bg-[#0b0e16] px-3.5 py-2 text-sm text-white focus:border-amber-400 focus:outline-none">
+              <option value="user">Użytkownik</option>
+              <option value="admin">Administrator</option>
+            </select>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-medium text-gray-300">Dostęp do modułów</span>
+              <div class="flex gap-2">
+                <button type="button" id="preset-all-btn" class="text-[11px] text-amber-300 hover:underline">Wszystkie</button>
+                <button type="button" id="preset-learn-btn" class="text-[11px] text-purple-300 hover:underline">Tylko nauka</button>
+              </div>
+            </div>
+            <div id="create-modules-grid" class="grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
+          </div>
+          <p id="create-user-msg" class="hidden text-xs"></p>
+          <button type="submit" class="w-full rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-bold text-gray-950 hover:opacity-95 transition">Utwórz konto</button>
+        </form>
+      </div>
+
+      <!-- Zarządzanie kontami -->
+      <div class="glass-card rounded-2xl p-5 lg:col-span-7 flex flex-col">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="users" class="h-4 w-4 text-purple-400"></i>
+            <span>Zarządzanie kontami</span>
+          </h2>
+          <input id="users-search" type="search" placeholder="Szukaj po nicku..." class="rounded-xl border border-white/10 bg-[#0b0e16] px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none" />
+        </div>
+        <div class="mb-4 flex flex-wrap gap-2">
+          <button type="button" data-filter="all" class="filter-pill active rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-gray-300">Wszyscy</button>
+          <button type="button" data-filter="active" class="filter-pill rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-gray-300">Aktywni</button>
+          <button type="button" data-filter="blocked" class="filter-pill rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-gray-300">Zablokowani</button>
+          <button type="button" data-filter="admin" class="filter-pill rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-gray-300">Admini</button>
+        </div>
+        <div id="users-list" class="space-y-3 overflow-y-auto max-h-[560px] pr-1"></div>
+      </div>
+    </section>
+
+    <!-- Dziennik bezpieczeństwa -->
+    <section class="glass-card rounded-2xl p-5">
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="shield-alert" class="h-4 w-4 text-emerald-400"></i>
+          <span>Dziennik bezpieczeństwa i logowań</span>
+        </h2>
+        <button id="refresh-logs-btn" type="button" class="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-200 hover:bg-white/10">Odśwież</button>
+      </div>
+      <div id="audit-logs-list" class="space-y-2 max-h-72 overflow-y-auto pr-1 text-xs"></div>
+    </section>
+  </main>
+
+  <!-- Modal Edycji / Resetu / Usuwania -->
+  <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div class="glass-card w-full max-w-md rounded-2xl p-5">
+      <div class="mb-4 flex items-center justify-between">
+        <h3 id="modal-title" class="text-sm font-bold text-white">Akcja</h3>
+        <button id="modal-close" type="button" class="text-gray-400 hover:text-white"><i data-lucide="x" class="h-4 w-4"></i></button>
+      </div>
+      <div id="modal-body" class="space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <script defer src="/static/js/admin_console.js"></script>
+</body>
+</html>

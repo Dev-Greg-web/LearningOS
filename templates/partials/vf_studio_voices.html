@@ -1,0 +1,180 @@
+          <!-- ZAKŁADKA STUDIO 2: LEKTOR (VoiceStudio, pełna szerokość) -->
+          <div data-studio-panel="voice" class="studio-tab-panel hidden space-y-5">
+
+          <!-- Panel obsady ról komiksu (widoczny gdy źródłem jest Komiks) -->
+          <div id="comic-cast-panel" class="hidden saas-card overflow-hidden border border-amber-400/35">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b hairline bg-amber-500/10">
+              <div class="flex items-center gap-2">
+                <i data-lucide="users" class="h-4 w-4 text-amber-300"></i>
+                <span class="text-xs font-bold text-amber-200">Obsada ról komiksu (Wielogłosowy Pipeline)</span>
+              </div>
+              <span id="comic-cast-summary" class="text-[11px] text-amber-200/80">Wybierz głos dla każdej roli i edytuj kwestie poniżej</span>
+            </div>
+
+            <div class="p-4 grid grid-cols-1 md:grid-cols-3 gap-3 border-b hairline bg-canvas/40 text-xs">
+              <div class="rounded-xl border hairline bg-surface p-3 space-y-1.5">
+                <div class="font-semibold text-amber-300">1. Narrator (zwoje/opisy)</div>
+                <div class="flex items-center gap-1.5">
+                  <select id="comic-voice-narrator" class="h-8 flex-1 min-w-0 rounded-lg border hairline bg-canvas px-2 text-xs text-ink"></select>
+                  <button type="button" data-comic-preview-role="narrator" title="Odsłuchaj" class="h-8 px-2 rounded-lg border hairline bg-canvas text-[11px] text-ink hover:border-amber-400/50">▶</button>
+                </div>
+              </div>
+              <div class="rounded-xl border hairline bg-surface p-3 space-y-1.5">
+                <div class="font-semibold text-cyan-300">2. Postać 1 (Nauczyciel / Mężczyzna)</div>
+                <div class="flex items-center gap-1.5">
+                  <select id="comic-voice-speaker-m" class="h-8 flex-1 min-w-0 rounded-lg border hairline bg-canvas px-2 text-xs text-ink"></select>
+                  <button type="button" data-comic-preview-role="speaker_m" title="Odsłuchaj" class="h-8 px-2 rounded-lg border hairline bg-canvas text-[11px] text-ink hover:border-cyan-400/50">▶</button>
+                </div>
+              </div>
+              <div class="rounded-xl border hairline bg-surface p-3 space-y-1.5">
+                <div class="font-semibold text-pink-300">3. Postać 2 (Uczennica / Kobieta)</div>
+                <div class="flex items-center gap-1.5">
+                  <select id="comic-voice-speaker-f" class="h-8 flex-1 min-w-0 rounded-lg border hairline bg-canvas px-2 text-xs text-ink"></select>
+                  <button type="button" data-comic-preview-role="speaker_f" title="Odsłuchaj" class="h-8 px-2 rounded-lg border hairline bg-canvas text-[11px] text-ink hover:border-pink-400/50">▶</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-ink">Podgląd scenariusza: Kadry i kwestie</span>
+                <span id="comic-storyboard-count" class="text-[11px] text-muted">0 kadrów</span>
+              </div>
+              <div id="comic-storyboard-list" class="max-h-[420px] overflow-y-auto space-y-3 pr-1">
+                <div class="text-xs text-muted">Wgraj komiks w zakładce „1. Projekt &amp; Źródła”, aby zobaczyć pocięte kadry i kwestie.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Biblioteka głosów ElevenLabs-style (VoiceStudio) -->
+          <div id="voice-library-panel" class="saas-card overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b hairline bg-canvas/40">
+              <div class="flex items-center gap-2">
+                <i data-lucide="mic" class="h-4 w-4 text-accent"></i>
+                <span class="text-xs font-semibold text-ink">Biblioteka lektorów (VoiceStudio)</span>
+              </div>
+              <div class="flex items-center gap-3 text-xs">
+                <span id="vs-summary-voice" class="rounded-md border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">Auto (pierwszy głos)</span>
+                <label class="flex items-center gap-1.5 text-[11px] text-muted">
+                  <span>Prędkość</span>
+                  <input id="vs-speed" type="number" step="0.05" min="0.6" max="1.8" value="1.0"
+                         class="w-14 rounded border hairline bg-canvas px-1.5 py-0.5 text-[11px] text-ink tabular focus:border-accent/70 focus:outline-none" />
+                </label>
+              </div>
+              <input id="vs-mode" type="hidden" value="auto" />
+              <input id="vs-voice" type="hidden" value="pl-PL-MarekNeural" />
+              <input id="vs-url" type="hidden" value="http://127.0.0.1:5002" />
+            </div>
+
+            <!-- Bezpośredni selektor ID VoiceStudio (voicestudio voices list) -->
+            <div class="px-4 py-3 border-b hairline bg-surface/60 flex flex-wrap items-center gap-2.5">
+              <label for="vs-voice-select" class="text-xs font-medium text-muted shrink-0">Aktywny głos VoiceStudio:</label>
+              <div class="flex items-center gap-1.5 flex-1 min-w-[230px]">
+                <select id="vs-voice-select" class="h-9 w-full rounded-[10px] border hairline bg-canvas px-3 text-xs font-medium text-ink focus:border-amber-400/60 focus:outline-none">
+                  <option value="pl-PL-MarekNeural">Marek (Edge Neural — Naturalny)</option>
+                </select>
+                <button type="button" id="vs-voices-refresh-btn" title="Odśwież listę głosów VoiceStudio"
+                        class="ui-smooth h-9 shrink-0 rounded-[10px] border hairline bg-canvas px-2.5 text-xs font-medium text-muted hover:text-ink hover:border-amber-400/50">
+                  ↻ Odśwież
+                </button>
+              </div>
+              <span id="vs-voices-source-hint" class="text-[11px] text-muted">Ładowanie listy...</span>
+            </div>
+
+            <!-- Górny pasek: zakładki Explore / Moje głosy + wyszukiwarka -->
+            <div class="p-3.5 space-y-2.5 border-b hairline">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="inline-flex rounded-lg border hairline bg-canvas p-0.5" role="tablist">
+                  <button type="button" data-voice-tab="explore"
+                          class="voice-tab-btn rounded-md px-2.5 py-1 text-xs font-semibold bg-surface text-ink transition-colors">
+                    Explore (Wszystkie)
+                  </button>
+                  <button type="button" data-voice-tab="saved"
+                          class="voice-tab-btn rounded-md px-2.5 py-1 text-xs font-medium text-muted hover:text-ink transition-colors">
+                    Moje głosy (VoiceStudio)
+                  </button>
+                </div>
+                <div class="relative flex-1 min-w-[160px]">
+                  <input id="voice-search-input" type="search" placeholder="Szukaj głosu..."
+                         class="w-full rounded-lg border hairline bg-canvas px-3 py-1.5 text-xs text-ink placeholder:text-muted/60 focus:border-accent/70 focus:outline-none" />
+                </div>
+              </div>
+
+              <!-- Pasek filtrów kategorii -->
+              <div id="voice-category-pills" class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-voice-cat="Wszystkie" class="voice-cat-pill rounded-full border border-amber-400/60 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">Wszystkie</button>
+                <button type="button" data-voice-cat="Narracja" class="voice-cat-pill rounded-full border hairline bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-muted hover:text-ink">Narracja</button>
+                <button type="button" data-voice-cat="Konwersacyjny" class="voice-cat-pill rounded-full border hairline bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-muted hover:text-ink">Konwersacyjny</button>
+                <button type="button" data-voice-cat="Social Media" class="voice-cat-pill rounded-full border hairline bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-muted hover:text-ink">Social Media</button>
+                <button type="button" data-voice-cat="Edukacja" class="voice-cat-pill rounded-full border hairline bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-muted hover:text-ink">Edukacja</button>
+                <button type="button" data-voice-cat="Dokument" class="voice-cat-pill rounded-full border hairline bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-muted hover:text-ink">Dokument</button>
+              </div>
+            </div>
+
+            <!-- Lista wierszy głosów -->
+            <div id="voice-library-list" class="max-h-[400px] overflow-y-auto divide-y hairline">
+              <div class="px-4 py-3 text-xs text-muted">Ładowanie katalogu głosów...</div>
+            </div>
+
+            <div class="border-t hairline bg-canvas/30 p-3 space-y-2">
+              <label for="vs-export-text" class="text-[11px] font-semibold text-ink">Eksport lektora</label>
+              <textarea id="vs-export-text" rows="2" placeholder="Tekst do pobrania jako plik audio..." class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink"></textarea>
+              <div class="flex flex-wrap items-center gap-2"><select id="vs-export-format" class="rounded border hairline bg-canvas px-2 py-1 text-xs"><option value="wav">WAV — PCM 16-bit, 48 kHz stereo</option><option value="mp3">MP3 — 192 kb/s, 48 kHz stereo</option></select><button id="vs-export-btn" type="button" class="rounded bg-amber-500 px-3 py-1.5 text-xs font-bold text-black">Pobierz audio</button><span id="vs-export-status" class="text-[11px] text-muted"></span></div>
+            </div>
+
+            <!-- Dolny pasek: + Dodaj głos -->
+            <div class="px-3.5 py-2.5 border-t hairline bg-canvas/30 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <button type="button" id="toggle-add-voice-btn"
+                        class="inline-flex items-center gap-1.5 rounded-lg border hairline bg-canvas px-2.5 py-1 text-xs font-medium text-ink hover:bg-surfaceHover transition-colors">
+                  <span>+ Dodaj głos (z opisu lub pliku audio)</span>
+                </button>
+                <span id="voice-preview-status" class="text-[11px] text-muted truncate"></span>
+              </div>
+
+              <div id="add-voice-drawer" class="hidden rounded-lg border hairline bg-canvas p-3 space-y-2.5">
+                <div class="flex items-center gap-2 border-b hairline pb-2">
+                  <button type="button" data-add-mode="design"
+                          class="add-voice-mode-btn rounded px-2 py-0.5 text-[11px] font-semibold bg-surface text-ink">
+                    Z opisu tekstowego
+                  </button>
+                  <button type="button" data-add-mode="clone"
+                          class="add-voice-mode-btn rounded px-2 py-0.5 text-[11px] font-medium text-muted hover:text-ink">
+                    Z pliku audio (klonowanie)
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input id="new-voice-name" type="text" placeholder="Nazwa głosu (np. Marek)"
+                         class="rounded-md border hairline bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent/70 focus:outline-none" />
+                  <select id="new-voice-lang"
+                          class="rounded-md border hairline bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent/70 focus:outline-none">
+                    <option value="pl">🇵🇱 Polski (pl)</option>
+                    <option value="en">🇬🇧 Angielski (en)</option>
+                  </select>
+                </div>
+
+                <div id="add-voice-design-fields" class="space-y-2">
+                  <textarea id="new-voice-desc" rows="2" placeholder="Opis barwy i stylu (np. Głęboki, spokojny polski głos lektorski do dokumentów)"
+                            class="w-full rounded-md border hairline bg-surface p-2 text-xs text-ink focus:border-accent/70 focus:outline-none"></textarea>
+                </div>
+
+                <div id="add-voice-clone-fields" class="hidden space-y-2">
+                  <input id="new-voice-file" type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a"
+                         class="w-full text-xs text-muted file:mr-2 file:rounded file:border-0 file:bg-surface file:px-2.5 file:py-1 file:text-xs file:text-ink" />
+                  <input id="new-voice-reftext" type="text" placeholder="Opcjonalna transkrypcja nagrania"
+                         class="w-full rounded-md border hairline bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent/70 focus:outline-none" />
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                  <button type="button" id="submit-add-voice-btn"
+                          class="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-canvas hover:bg-accentHover">
+                    Zapisz w VoiceStudio
+                  </button>
+                  <span id="add-voice-status" class="text-[11px] text-muted"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          </div>
+          </div>

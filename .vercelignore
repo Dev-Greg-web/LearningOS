@@ -16,3 +16,9 @@ data/backups/
 *.mp4
 *.wav
 *.mp3
+.env
+.env.*
+config/canva_tokens.json
+data/*.db*
+data/*.sqlite*
+data/notebooks_cache.json

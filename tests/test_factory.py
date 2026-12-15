@@ -27,6 +27,30 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+
+def _read_ui_sources() -> str:
+    """Łączy szablony HTML, CSS oraz modularne skrypty JS do testów inspekcji UI."""
+    parts: list[str] = []
+    for folder, pattern in (("templates", "*.html"), ("static/css", "*.css"), ("static/js", "*.js")):
+        root = ROOT_DIR / folder
+        if root.exists():
+            for p in sorted(root.rglob(pattern)):
+                parts.append(p.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
+def _read_pkg_sources(*rel_paths: str) -> str:
+    """Łączy źródła Pythona z podanych plików lub katalogów modułów."""
+    parts: list[str] = []
+    for rel in rel_paths:
+        target = ROOT_DIR / rel
+        if target.is_dir():
+            for p in sorted(target.rglob("*.py")):
+                parts.append(p.read_text(encoding="utf-8"))
+        elif target.is_file():
+            parts.append(target.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
 from fastapi.testclient import TestClient
 
 from config_loader import load_config
@@ -71,7 +95,7 @@ def test_voicestudio_mock_generates_valid_wav(tmp_path: Path) -> None:
     import asyncio
     from engines.audio.voicestudio_engine import VoiceStudioAudioEngine
 
-    vs_src = (ROOT_DIR / "engines/audio/voicestudio_engine.py").read_text(encoding="utf-8")
+    vs_src = _read_pkg_sources("engines/audio/voicestudio_engine.py", "engines/audio/voicestudio_parsers.py")
     assert "_generate_mock_wav" not in vs_src
     assert "/api/tts" not in vs_src
     assert "_synthesize_http" not in vs_src
@@ -131,11 +155,11 @@ def test_ffmpeg_composer_srt_and_codec_detection(tmp_path: Path) -> None:
         cue_text = " ".join(cue.splitlines()[2:])
         assert len(cue_text.split()) <= 8
 
-    comp_src = (ROOT_DIR / "engines/composer/ffmpeg_composer.py").read_text(encoding="utf-8")
+    comp_src = _read_pkg_sources("engines/composer")
     assert "AssSubtitleGenerator.generate_ass(" in comp_src
     assert "ass='{escaped_ass}'" in comp_src
 
-    ass_src = (ROOT_DIR / "engines/subtitles/ass_generator.py").read_text(encoding="utf-8")
+    ass_src = _read_pkg_sources("engines/subtitles")
     assert "border_style = 1" in ass_src and "border_style = 3" in ass_src
     assert "Alignment" in ass_src and "MarginV" in ass_src
 
@@ -155,7 +179,7 @@ def test_notebooklm_json_narration_parser() -> None:
     assert parsed[0]["narration"] == "Witamy serdecznie."
     assert parsed[1]["narration"] == "Drugi slajd z opisem."
 
-    nlm_src = (ROOT_DIR / "engines/visual/notebooklm_engine.py").read_text(encoding="utf-8")
+    nlm_src = _read_pkg_sources("engines/visual/notebooklm_engine.py", "engines/visual/notebooklm")
     assert 'sup, button, [class*="citation"], .citation-marker' in nlm_src
     assert "prev_count" in nlm_src and "stable_sec >= 3" in nlm_src
     assert "Sparsowano narrację JSON dla" in nlm_src
@@ -165,7 +189,7 @@ def test_notebooklm_json_narration_parser() -> None:
     assert "Tablica MUSI mieć dokładnie {slide_count} elementów." in nlm_src
     assert "brak cichego fallbacku" in nlm_src
 
-    pipe_src = (ROOT_DIR / "pipeline.py").read_text(encoding="utf-8")
+    pipe_src = _read_pkg_sources("pipeline.py", "pipeline_pkg")
     assert "[VoiceStudio {idx}/{len(visuals)}] Generuję:" in pipe_src
 
 
@@ -212,7 +236,7 @@ def test_gemini_web_bot_parsers() -> None:
 
 def test_gemini_web_human_automation_and_session_checks(tmp_path: Path) -> None:
     """Weryfikuje przełączenie na Edge (msedge), Popen logowanie, 20s timeout i Resetuj bota."""
-    bot_src = (ROOT_DIR / "engines/gemini_web_bot.py").read_text(encoding="utf-8")
+    bot_src = _read_pkg_sources("engines/gemini_web_bot.py", "engines/gemini_bot")
     assert 'channel="msedge"' in bot_src
     assert "subprocess.Popen" in bot_src
     assert ".poll() is None" in bot_src
@@ -248,7 +272,7 @@ def test_gemini_web_human_automation_and_session_checks(tmp_path: Path) -> None:
     assert '"article_text"' in bot_src
     assert 'a[href*="youtube.com/watch"], a[href*="youtu.be/"]' in bot_src
 
-    nlm_src = (ROOT_DIR / "engines/visual/notebooklm_engine.py").read_text(encoding="utf-8")
+    nlm_src = _read_pkg_sources("engines/visual/notebooklm_engine.py", "engines/visual/notebooklm")
     assert "_create_notebook_and_fast_research" in nlm_src
     assert 'press("Escape")' in nlm_src
     assert "Search the web" in nlm_src
@@ -302,16 +326,16 @@ def test_gemini_web_human_automation_and_session_checks(tmp_path: Path) -> None:
         "https://www.google.com/search?q=https://www.wikihow.com/Riffle-Shuffle-Cards"
     ) == "https://www.wikihow.com/Riffle-Shuffle-Cards"
 
-    pipe_src = (ROOT_DIR / "pipeline.py").read_text(encoding="utf-8")
+    pipe_src = _read_pkg_sources("pipeline.py", "pipeline_pkg")
     assert "SourceFinder" not in pipe_src
     assert "bot.get_source_urls" not in pipe_src
     assert "nlm_source: dict[str, Any] =" in pipe_src
     assert '"topic": topic' in pipe_src
     assert '"nlm_style": nlm_style' in pipe_src
 
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     assert "existingNotebook" in ui_src
-    assert "Pobierz moje notatniki" in ui_src
+    assert "↻ Odśwież listę z Google" in ui_src
     assert "/api/notebooklm/notebooks" in ui_src
 
     assert GeminiWebBot.is_notebook_refusal("Thinking: I will answer without external plugins.") is True
@@ -320,19 +344,22 @@ def test_gemini_web_human_automation_and_session_checks(tmp_path: Path) -> None:
     assert GeminiWebBot.is_notebook_refusal("Niestety nie mogę bezpośrednio utworzyć notatnika.") is True
     assert GeminiWebBot.is_notebook_refusal("Utworzono notatnik: https://notebook.google.com/notebook/123") is False
 
-    for rel_path in ("engines/gemini_web_bot.py", "engines/visual/notebooklm_engine.py"):
-        src = (ROOT_DIR / rel_path).read_text(encoding="utf-8")
+    for pkg_paths in (
+        ("engines/gemini_web_bot.py", "engines/gemini_bot"),
+        ("engines/visual/notebooklm_engine.py", "engines/visual/notebooklm"),
+    ):
+        src = _read_pkg_sources(*pkg_paths)
         assert "launch_visible_chrome" in src
         assert "live_preview_stream" in src
         assert "bring_to_front()" in src
         assert "await page.close()" in src
 
-    main_src = (ROOT_DIR / "main.py").read_text(encoding="utf-8")
+    main_src = _read_pkg_sources("main.py", "routers")
     assert '"/temp_assets"' in main_src
     assert '"/api/open-google-login"' in main_src
     assert '"/api/reset-bot"' in main_src
 
-    html_src = (ROOT_DIR / "static" / "index.html").read_text(encoding="utf-8")
+    html_src = _read_ui_sources()
     assert "Otwórz okno bota (Jednorazowe logowanie Google)" in html_src
     assert "Resetuj bota" in html_src
     assert '<select id="geminiModel"' in html_src
@@ -407,20 +434,41 @@ def test_fastapi_endpoints(monkeypatch, tmp_path: Path) -> None:
     assert start_resp.status_code == 200
     assert "job_id" in start_resp.json()
 
+    list_calls = 0
+
     async def fake_list_notebooks(self):
+        nonlocal list_calls
+        list_calls += 1
         return [{"title": "Architektura NVENC", "url": "https://notebooklm.google.com/notebook/abc-123"}]
 
     async def fake_nlm_render(self, source, output_dir, aspect_ratio="16:9", log_cb=None, preview_cb=None):
         return []
 
+    import main as main_mod
+    nb_cache_file = tmp_path / "notebooks_cache.json"
+    monkeypatch.setattr(main_mod, "NOTEBOOKS_CACHE_PATH", nb_cache_file)
     monkeypatch.setattr(NotebookLMVisualEngine, "list_user_notebooks", fake_list_notebooks)
     monkeypatch.setattr(NotebookLMVisualEngine, "render_slides", fake_nlm_render)
 
     nb_resp = client.get("/api/notebooklm/notebooks")
     assert nb_resp.status_code == 200
+    assert nb_resp.json()["source"] == "live"
     assert nb_resp.json()["notebooks"] == [
         {"title": "Architektura NVENC", "url": "https://notebooklm.google.com/notebook/abc-123"}
     ]
+    assert list_calls == 1
+
+    # Drugie wywołanie bez force_refresh czyta natychmiast z dysku (bez Playwright)
+    nb_cached_resp = client.get("/api/notebooklm/notebooks")
+    assert nb_cached_resp.status_code == 200
+    assert nb_cached_resp.json()["source"] == "cache"
+    assert list_calls == 1
+
+    # Wymuszenie odświeżenia z Google
+    nb_refresh_resp = client.get("/api/notebooklm/notebooks?force_refresh=true")
+    assert nb_refresh_resp.status_code == 200
+    assert nb_refresh_resp.json()["source"] == "live"
+    assert list_calls == 2
 
     nlm_start = client.post(
         "/api/start",
@@ -459,7 +507,7 @@ def test_fastapi_endpoints(monkeypatch, tmp_path: Path) -> None:
     assert prev_resp.status_code == 200
     assert len(prev_resp.content) > 2048
 
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     assert "Explore (Wszystkie)" in ui_src
     assert "Moje głosy (VoiceStudio)" in ui_src
     assert "Szukaj głosu..." in ui_src
@@ -476,7 +524,7 @@ def test_fastapi_endpoints(monkeypatch, tmp_path: Path) -> None:
     assert "Kasyno / Emerald & Gold" in ui_src
     assert "Dark Obsidian / Mono" in ui_src
 
-    main_src = (ROOT_DIR / "main.py").read_text(encoding="utf-8")
+    main_src = _read_pkg_sources("main.py", "routers")
     assert '"audio/mpeg"' in main_src and '"audio/wav"' in main_src
 
     async def fake_extract_brief(self, notebook_url="", notebook_title="", topic="", log_cb=None):
@@ -566,8 +614,8 @@ def test_voices_catalog_merge_and_preview_cache(tmp_path: Path, monkeypatch) -> 
     import asyncio
     from engines.audio.voices_catalog import VOICE_CATALOG, VOICE_CATEGORIES, VoiceCatalogService
 
-    cat_src = (ROOT_DIR / "engines/audio/voices_catalog.py").read_text(encoding="utf-8")
-    assert "edge_tts" not in cat_src
+    cat_src = _read_pkg_sources("engines/audio/voices_catalog.py", "engines/audio/voices_defaults.py")
+    assert "EDGE_NEURAL_VOICES" in cat_src
     assert '"--json", "--timeout", str(timeout_sec), "voices", "list"' in cat_src
     assert "Wszystkie" in VOICE_CATEGORIES and "Dokument" in VOICE_CATEGORIES
     assert len(VOICE_CATALOG) >= 6
@@ -575,17 +623,19 @@ def test_voices_catalog_merge_and_preview_cache(tmp_path: Path, monkeypatch) -> 
     previews_dir = tmp_path / "voice_previews"
     previews_dir.mkdir()
     cached_wav = previews_dir / "emil.wav"
-    cached_wav.write_bytes(b"RIFF" + b"\x00" * 3000)
+    cached_wav.write_bytes(b"RIFF" + b"\x00" * 5000)
 
     # Uszkodzony plik < 2048 B powinien zostać automatycznie usunięty
     tiny_bad = previews_dir / "daria.wav"
     tiny_bad.write_bytes(b"BAD")
 
-    async def fake_saved(cls, cli_cmd="voicestudio", timeout_sec=60):
+    async def fake_saved(cls, cli_cmd="voicestudio", timeout_sec=5):
         return [{"id": "demo0001", "name": "Demo Voice", "language": "pl"}], None
 
     monkeypatch.setattr(VoiceCatalogService, "list_saved_voices", classmethod(fake_saved))
     merged = asyncio.run(VoiceCatalogService.get_merged_voices(previews_dir))
+    assert merged["voices"][0]["id"] == "edge_marek"
+    assert merged["voices"][1]["id"] == "edge_zofia"
     by_id = {v["id"]: v for v in merged["voices"]}
     assert by_id["emil"]["preview_cached"] is True
     assert by_id["daria"]["preview_cached"] is False
@@ -609,7 +659,7 @@ def test_voices_catalog_merge_and_preview_cache(tmp_path: Path, monkeypatch) -> 
     def fake_subprocess_run(cmd, **kwargs):
         speak_calls.append(cmd)
         out_idx = cmd.index("-o") + 1
-        Path(cmd[out_idx]).write_bytes(b"RIFF" + b"\x00" * 3000)
+        Path(cmd[out_idx]).write_bytes(b"RIFF" + b"\x00" * 5000)
         return FakeProcResult()
 
     monkeypatch.setattr(VoiceCatalogService, "create_voice_from_description", classmethod(fake_design_fail))
@@ -617,7 +667,7 @@ def test_voices_catalog_merge_and_preview_cache(tmp_path: Path, monkeypatch) -> 
     monkeypatch.setattr("engines.audio.voices_catalog.subprocess.run", fake_subprocess_run)
 
     gen_path = asyncio.run(VoiceCatalogService.get_or_generate_preview("jacek", previews_dir))
-    assert gen_path.exists() and gen_path.stat().st_size >= 2048
+    assert gen_path.exists() and gen_path.stat().st_size > 4096
     assert speak_calls and speak_calls[0][speak_calls[0].index("--voice") + 1] == "Demo Voice"
 
 
@@ -651,7 +701,7 @@ def test_nlm_styles_and_brief_prompt_composition():
     assert "Kluczowe punkty..." in combined
     assert "Styl wizualny:" in combined
 
-    nlm_src = (ROOT_DIR / "engines/visual/notebooklm_engine.py").read_text(encoding="utf-8")
+    nlm_src = _read_pkg_sources("engines/visual/notebooklm_engine.py", "engines/visual/notebooklm")
     assert "Describe the slide deck" in nlm_src
     assert "Generate now" in nlm_src
     assert "await page.mouse.move(x, y)" in nlm_src
@@ -679,7 +729,7 @@ def test_tts_polonization_separation_and_backward_compat(tmp_path: Path, monkeyp
     assert "ej aj" in TTS_POLONIZATION_RULES
     assert "na przykład" in TTS_POLONIZATION_RULES
 
-    nlm_src = (ROOT_DIR / "engines/visual/notebooklm_engine.py").read_text(encoding="utf-8")
+    nlm_src = _read_pkg_sources("engines/visual/notebooklm_engine.py", "engines/visual/notebooklm")
     assert '"subtitle_text":' in nlm_src and '"tts_text":' in nlm_src
 
     # 2. Modele SlideSpec i VisualAsset obsługują nowe pola i stare `narration`
@@ -767,7 +817,7 @@ def test_tts_polonization_separation_and_backward_compat(tmp_path: Path, monkeyp
     speak_cmds = [cmd for cmd in captured_cmds if len(cmd) > 1 and cmd[1] == "speak"]
     assert speak_cmds and speak_cmds[0][-1] == visuals[0].tts_text
 
-    pipe_src = (ROOT_DIR / "pipeline.py").read_text(encoding="utf-8")
+    pipe_src = _read_pkg_sources("pipeline.py", "pipeline_pkg")
     assert "visual.get_tts_text()" in pipe_src
 
 
@@ -850,7 +900,7 @@ def test_auto_import_voices_script_and_delete_endpoint(tmp_path: Path, monkeypat
 
     delete_cmds: list[list[str]] = []
     monkeypatch.setattr(main_mod, "VOICE_PREVIEWS_DIR", previews_dir)
-    (previews_dir / "voice-123.wav").write_bytes(b"RIFF" + b"\x00" * 3000)
+    (previews_dir / "voice-123.wav").write_bytes(b"RIFF" + b"\x00" * 5000)
     monkeypatch.setattr("engines.audio.voices_catalog.shutil.which", lambda name: f"C:/bin/{name}.exe")
 
     def fake_delete_run(cmd, **kwargs):
@@ -867,7 +917,7 @@ def test_auto_import_voices_script_and_delete_endpoint(tmp_path: Path, monkeypat
     assert "--yes" in delete_cmds[0]
     assert not (previews_dir / "voice-123.wav").exists()
 
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     assert "data-delete-id" in ui_src
     assert "method: 'DELETE'" in ui_src
 
@@ -974,7 +1024,7 @@ def test_local_sources_loader_and_endpoints(tmp_path: Path, monkeypatch) -> None
     assert up_resp.status_code == 200
     assert up_resp.json()["items"][0]["name"] == "quick.txt"
 
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         "Moje źródła (Lokalna Baza Wiedzy)",
         "webkitdirectory",
@@ -1074,7 +1124,7 @@ def test_ass_subtitle_generator_karaoke_and_presets(tmp_path: Path, monkeypatch)
     assert all(p["id"] != saved_id for p in del_resp.json()["presets"])
 
     # 6. Kontrolki w UI
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         "Inspektor napisów (DaVinci Style &amp; Live Preview)",
         "W 2026 roku, 95% widzów ogląda filmy z napisami!",
@@ -1145,11 +1195,11 @@ def test_davinci_inspector_and_pro_subtitle_renderer(tmp_path: Path, monkeypatch
     assert any("#in0" in f["state_key"] for f in frames) and any("#out0" in f["state_key"] for f in frames)
 
     # 4. FFmpegComposer obsługuje `overlay=0:0` dla Pro HTML oraz UI Inspektora DaVinci
-    comp_src = (ROOT_DIR / "engines/composer/ffmpeg_composer.py").read_text(encoding="utf-8")
+    comp_src = _read_pkg_sources("engines/composer")
     assert "ProSubtitleRenderer.render_overlay_video(" in comp_src
     assert "[0:v][1:v]overlay=0:0:eof_action=pass[vout]" in comp_src
 
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         "1. Text",
         "2. Shading",
@@ -1213,7 +1263,7 @@ def test_ui_redesign_pro_subtitles_and_polish_typography(tmp_path: Path) -> None
         assert token in html_doc
 
     # 4. Redesign SaaS UI (Drawer, Split-Screen, Toggle Switch, .val-badge) i Live Preview
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         "1. Projekt &amp; Źródła",
         "2. Lektor",
@@ -1336,7 +1386,7 @@ def test_preset_layout_protection_and_new_subtitle_features(tmp_path: Path) -> N
         assert token in html_doc
 
     # 6. Kontrolki i logika JS w UI
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         'id="sub-preserve-layout"',
         'id="sub-clean-punctuation"',
@@ -1435,7 +1485,7 @@ def test_extended_animations_easings_and_custom_spline(tmp_path: Path) -> None:
     assert "clipPath" in html_doc
 
     # 3. Kontrolki UI oraz Edytor Spline
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         'value="mask_reveal_up"',
         'value="elastic_drop"',
@@ -1606,7 +1656,7 @@ def test_canva_oauth_pkce_autofill_csv_and_endpoints(tmp_path: Path, monkeypatch
     gitignore_txt = (ROOT_DIR / ".gitignore").read_text(encoding="utf-8")
     assert "config/canva_tokens.json" in gitignore_txt
 
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         'id="status-canva"',
         'id="use-canva-assets"',
@@ -1682,7 +1732,7 @@ def test_voicestudio_voice_parser_resolver_and_endpoint(monkeypatch) -> None:
     assert body["voices"][0]["id"] == "53a45846"
     assert body["voices"][0]["label"] == "Marek — Polish (clone)"
 
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         'id="vs-voice-select"',
         'id="vs-voices-refresh-btn"',
@@ -1850,7 +1900,7 @@ def test_notebooklm_close_open_dropdowns_and_safe_generate_click() -> None:
 
 def test_sound_fx_web_audio_and_ui_controls() -> None:
     """Weryfikuje moduł SoundFX (Web Audio API), powiadomienia systemowe i kontrolki UI."""
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         "class SoundFXEngine",
         "avf_sound_enabled",
@@ -2059,7 +2109,7 @@ def test_subtitle_clamp_fail_fast_and_resume_checkpoints(tmp_path: Path, monkeyp
     # 5. Endpoint /api/jobs/{job_id}/resume (404 dla nieznanego + UI tokeny)
     assert client.post("/api/jobs/nieznany_id_999/resume").status_code == 404
 
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         "function formatApiError(",
         'id="resume-from-cache"',
@@ -2073,7 +2123,7 @@ def test_subtitle_clamp_fail_fast_and_resume_checkpoints(tmp_path: Path, monkeyp
 
 def test_learning_os_shell_and_soon_modules() -> None:
     """Weryfikuje powłokę Learning OS w sidebarze, zakładki `soon` i zachowanie AI Video Factory."""
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         "Learning OS",
         "AI Video Factory",
@@ -2098,7 +2148,7 @@ def test_learning_os_shell_and_soon_modules() -> None:
 
 def test_learning_os_home_dashboard_and_back_buttons() -> None:
     """Weryfikuje ekran startowy Menu / Dashboard (`home`) i przyciski powrotu w każdym trybie."""
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         'id="os-module-home"',
         'data-os-module="home"',
@@ -2164,7 +2214,7 @@ def test_desk_dash_service_and_endpoints(tmp_path: Path, monkeypatch) -> None:
     assert deleted.status_code == 200
     assert all(d["id"] != "quiz-python-test" for d in deleted.json()["decks"])
 
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         'id="os-module-desk-dash"',
         'id="desk-dash-back-home-btn"',
@@ -2271,7 +2321,7 @@ def test_canva_bulk_auto_unzip_consent_and_1800_schedule(tmp_path: Path, monkeyp
         assert final_state["counts"]["uploaded"] == 4
         assert all(c["youtube_url"].startswith("https://youtube.com/shorts/sim_clip_") for c in final_state["clips"])
 
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         'id="os-module-canva-bulk"',
         'id="canva-bulk-back-home-btn"',
@@ -2374,7 +2424,7 @@ def test_notebook_manager_cache_tapnote_and_endpoints(tmp_path: Path, monkeypatc
         assert tog.json()["sources"][0]["selected"] is False
 
     # 3. Weryfikacja elementów UI i braku `soon` przy Notebook Manager
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         'id="os-module-notebook-manager"',
         'id="nm-entry-view"',
@@ -2546,7 +2596,7 @@ def test_notebook_manager_v4_custom_artifacts_pipelines_and_filters(tmp_path, mo
         assert vf_res.json().get("topic")
 
     # 3. Elementy UI v4.0
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         'data-nm-cfg-mode="custom"',
         'data-nm-cfg-mode="notebooklm"',
@@ -2669,7 +2719,7 @@ def test_notebook_manager_v5_graph_configurators_and_clean_artifacts(tmp_path: P
         assert upd.json()["mind_map"]["children"][0]["color"] == "rose"
 
     # 4. Tokeny UI v5 (Graf poziomy v2 + mini-mapa + konfiguratory 1:1)
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         'id="nm-mm-edges-svg"',
         'id="nm-mm-minimap"',
@@ -2837,7 +2887,7 @@ def test_notebook_manager_v6_mindmap_no_chat_and_v2_players(tmp_path: Path, monk
         assert rem_res.json()["local_video_path"].endswith("demo_clip.mp4")
 
     # 4. Tokeny UI v6 (Timeline search, Cause & Effect Active Recall + SVG strzałki, Audio v2, Quiz v2, Video Remix)
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         'id="nm-timeline-search"',
         'id="nm-ce-recall-toggle"',
@@ -2944,7 +2994,7 @@ def test_notebook_manager_v7_report_slides_infographic_and_title_refresh(tmp_pat
     tree = NotebookManagerService._build_mind_map_tree_from_coords([{"label": long_lbl.strip(), "x": 100, "y": 100}])
     assert len(tree["label"]) > 100
 
-    ui_src = (ROOT_DIR / "static/index.html").read_text(encoding="utf-8")
+    ui_src = _read_ui_sources()
     for token in (
         'id="nm-report-highlight-menu"',
         'id="nm-hl-explain-btn"',
@@ -3010,7 +3060,7 @@ def test_universal_media_and_slide_transitions(tmp_path: Path, monkeypatch) -> N
         0,
     ) == 0.7
 
-    html_text = Path("static/index.html").read_text(encoding="utf-8")
+    html_text = _read_ui_sources()
     for token in (
         "nm-audio-export-wav-btn",
         "nm-audio-export-mp3-btn",
@@ -3083,6 +3133,202 @@ def test_universal_media_and_slide_transitions(tmp_path: Path, monkeypatch) -> N
     assert a_stream["codec_name"] == "aac"
     assert str(a_stream["sample_rate"]) == "48000"
     assert int(a_stream["channels"]) == 2
+
+
+def test_elevenlabs_engine_and_voices_timeout_fallback(tmp_path: Path, monkeypatch) -> None:
+    """Weryfikuje rejestrację ElevenLabs, syntezę z FFmpeg 48kHz, timeout 5s i domyślny Edge Neural w komiksie."""
+    import asyncio
+    import subprocess
+    from engines.audio.elevenlabs_engine import ElevenLabsAudioEngine
+    from engines.audio.voices_catalog import VoiceCatalogService
+    from engines.learning_os.notebook_manager.comic.processor import DEFAULT_COMIC_CAST
+
+    assert DEFAULT_COMIC_CAST["narrator"] == "pl-PL-MarekNeural"
+    assert DEFAULT_COMIC_CAST["speaker_m"] == "pl-PL-MarekNeural"
+    assert DEFAULT_COMIC_CAST["speaker_f"] == "pl-PL-ZofiaNeural"
+
+    registry = EngineRegistry().discover()
+    audio_ids = {m["engine_id"] for m in registry.list_audio_engines()}
+    assert "elevenlabs" in audio_ids
+
+    # 1. Timeout 5s w list_saved_voices zwraca zapisany fallback zamiast pustej listy
+    monkeypatch.setattr("engines.audio.voices_catalog.shutil.which", lambda name: f"C:/bin/{name}.exe")
+
+    def fake_timeout_run(*args, **kwargs):
+        raise subprocess.TimeoutExpired(cmd="voicestudio", timeout=6)
+
+    monkeypatch.setattr("engines.audio.voices_catalog.subprocess.run", fake_timeout_run)
+    fallback_voices, err = asyncio.run(VoiceCatalogService.list_saved_voices(timeout_sec=5))
+    assert fallback_voices and err
+    assert any(v.get("id") == "53a45846" for v in fallback_voices)
+
+    # 2. Synteza ElevenLabsAudioEngine (mock httpx.AsyncClient + FFmpeg)
+    cfg = load_config(ROOT_DIR / "config.json")
+    cfg["audio"]["elevenlabs"]["api_key"] = "el_test_key"
+    cfg["audio"]["elevenlabs"]["custom_voices"] = [{"name": "Mój Lektor", "voice_id": "relIjtcZUm59LCnmL7vw"}]
+    engine = registry.get_audio_engine("elevenlabs", cfg)
+    assert isinstance(engine, ElevenLabsAudioEngine)
+
+    posted: list[dict] = []
+
+    class FakeResp:
+        status_code = 200
+        content = b"ID3" + b"\x00" * 4096
+        text = ""
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            posted.append({"url": url, "headers": headers, "json": json})
+            return FakeResp()
+
+    ffmpeg_cmds: list[list[str]] = []
+
+    class FakeProc:
+        returncode = 0
+        stdout = ""
+        stderr = ""
+
+    def fake_ffmpeg_run(cmd, **kwargs):
+        ffmpeg_cmds.append(cmd)
+        if "-ar" in cmd:
+            Path(cmd[-1]).write_bytes(b"RIFF" + b"\x00" * 5000)
+        return FakeProc()
+
+    monkeypatch.setattr("engines.audio.elevenlabs_engine.httpx.AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr("engines.audio.elevenlabs_engine.shutil.which", lambda name: f"C:/bin/{name}.exe")
+    monkeypatch.setattr("engines.audio.elevenlabs_engine.subprocess.run", fake_ffmpeg_run)
+
+    out_wav = tmp_path / "el_test.wav"
+    asset = asyncio.run(engine.synthesize("Test ElevenLabs", out_wav, voice="elevenlabs:relIjtcZUm59LCnmL7vw"))
+    assert asset.provider_mode == "elevenlabs"
+    assert out_wav.exists()
+    assert posted[0]["url"] == "https://api.elevenlabs.io/v1/text-to-speech/relIjtcZUm59LCnmL7vw?output_format=mp3_44100_128"
+    assert posted[0]["json"]["model_id"] == "eleven_flash_v2_5"
+    assert "-ar" in ffmpeg_cmds[0] and "48000" in ffmpeg_cmds[0] and "-ac" in ffmpeg_cmds[0] and "2" in ffmpeg_cmds[0]
+
+    # 2b. Bezpiecznik Free Tier: HTTP 429 / quota_exceeded -> płynny fallback na Edge Neural bez wyjątku
+    from engines.audio.elevenlabs_client import clear_elevenlabs_voices_cache, fetch_account_voices
+
+    class FakeQuotaResp:
+        status_code = 429
+        content = b""
+        text = '{"detail":{"status":"quota_exceeded","message":"Quota exceeded"}}'
+
+    class FakeQuotaClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            posted.append({"url": url, "headers": headers, "json": json})
+            return FakeQuotaResp()
+
+    class FakeEdgeCommunicate:
+        def __init__(self, text, voice, rate="+0%"):
+            self.voice = voice
+
+        async def save(self, path):
+            Path(path).write_bytes(b"ID3" + b"\x00" * 4096)
+
+    import edge_tts
+
+    monkeypatch.setattr("engines.audio.elevenlabs_engine.httpx.AsyncClient", FakeQuotaClient)
+    monkeypatch.setattr(edge_tts, "Communicate", FakeEdgeCommunicate)
+
+    logs_el: list[str] = []
+    quota_engine = ElevenLabsAudioEngine(cfg)
+    fb_asset1 = asyncio.run(quota_engine.synthesize("Test limitu", tmp_path / "fb1.wav", voice="elevenlabs:Rachel", log_cb=logs_el.append))
+    assert fb_asset1.provider_mode == "edge-tts-fallback"
+    assert Path(fb_asset1.audio_path).exists()
+    assert "[ElevenLabs] Darmowy limit 10k wykorzystany — przełączam płynnie na darmowy Edge Neural" in logs_el
+
+    calls_before = len(posted)
+    fb_asset2 = asyncio.run(quota_engine.synthesize("Kolejna kwestia", tmp_path / "fb2.wav", voice="elevenlabs:Rachel", log_cb=logs_el.append))
+    assert fb_asset2.provider_mode == "edge-tts-fallback"
+    assert len(posted) == calls_before  # Druga kwestia od razu idzie przez Edge Neural bez kolejnego HTTP
+
+    # 2c. Pobieranie konta /v1/voices (filtracja professional) + /api/voices/elevenlabs/subscription
+    clear_elevenlabs_voices_cache()
+
+    class FakeClientGet:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, headers=None):
+            class _R:
+                status_code = 200
+                content = b"{}"
+                text = ""
+
+                def json(self_inner):
+                    if "subscription" in url:
+                        return {"tier": "free", "character_count": 1580, "character_limit": 10000}
+                    return {
+                        "voices": [
+                            {"voice_id": "21m00Tcm4TlvDq8ikWAM", "name": "Rachel", "category": "premade"},
+                            {"voice_id": "pro123", "name": "Pro Paid", "category": "professional"},
+                        ]
+                    }
+
+            return _R()
+
+    monkeypatch.setattr("engines.audio.elevenlabs_client.httpx.AsyncClient", FakeClientGet)
+    free_acc, skipped_pro = asyncio.run(fetch_account_voices("el_test_key"))
+    assert skipped_pro == 1
+    assert [v["name"] for v in free_acc] == ["Rachel"]
+
+    # 3. Endpointy /api/voices/elevenlabs + /api/voices/elevenlabs/subscription + /api/voices + DELETE
+    import main as main_mod
+    tmp_cfg = tmp_path / "config.json"
+    tmp_cfg.write_text(json.dumps(cfg), encoding="utf-8")
+    monkeypatch.setattr(main_mod, "BASE_DIR", tmp_path)
+    monkeypatch.setattr(main_mod, "VOICE_PREVIEWS_DIR", tmp_path / "voice_previews")
+    client = TestClient(app)
+
+    sub_resp = client.get("/api/voices/elevenlabs/subscription")
+    assert sub_resp.status_code == 200
+    assert sub_resp.json()["label"] == "Pozostało: 8 420 / 10 000 kredytów"
+
+    add_resp = client.post("/api/voices/elevenlabs", json={"name": "Test EL", "voice_id": "relIjtcZUm59LCnmL7vw"})
+    assert add_resp.status_code == 200
+    assert add_resp.json()["ok"] is True
+
+    list_resp = client.get("/api/voices")
+    assert list_resp.status_code == 200
+    ids = [v["id"] for v in list_resp.json()["voices"]]
+    assert ids[:2] == ["edge_marek", "edge_zofia"]
+    assert "el_relIjtcZUm59LCnmL7vw" in ids
+    assert "el_21m00Tcm4TlvDq8ikWAM" in ids
+
+    del_resp = client.delete("/api/voices/elevenlabs/relIjtcZUm59LCnmL7vw")
+    assert del_resp.status_code == 200
+    assert del_resp.json()["deleted_id"] == "relIjtcZUm59LCnmL7vw"
+
+    ui_src = _read_ui_sources()
+    assert "elevenlabs-api-key" in ui_src and "elevenlabs-voice-id" in ui_src
+    assert "elevenlabs-model-id" in ui_src and "elevenlabs-check-credits-btn" in ui_src and "elevenlabs-credits-info" in ui_src
+    assert "finally {" in ui_src and "pl-PL-MarekNeural" in ui_src
+
 
     out_wav = tmp_path / "exported.wav"
     export_universal_audio(wav_src, out_wav, fmt="wav")
@@ -3207,7 +3453,7 @@ def test_desk_dash_ghost_mindmap_sync_ducking_and_below_slide_mp4(tmp_path: Path
     assert style_cfg.subtitle_layout == "below_slide"
 
     # 3. Tokeny UI
-    html_text = Path("static/index.html").read_text(encoding="utf-8")
+    html_text = _read_ui_sources()
     for token in (
         "audio-ducking-enabled",
         "audio-ducking-level",
@@ -3304,6 +3550,202 @@ def test_desk_dash_ghost_mindmap_sync_ducking_and_below_slide_mp4(tmp_path: Path
     assert int(a_stream["channels"]) == 2
 
 
+def test_elevenlabs_engine_and_voices_timeout_fallback(tmp_path: Path, monkeypatch) -> None:
+    """Weryfikuje rejestrację ElevenLabs, syntezę z FFmpeg 48kHz, timeout 5s i domyślny Edge Neural w komiksie."""
+    import asyncio
+    import subprocess
+    from engines.audio.elevenlabs_engine import ElevenLabsAudioEngine
+    from engines.audio.voices_catalog import VoiceCatalogService
+    from engines.learning_os.notebook_manager.comic.processor import DEFAULT_COMIC_CAST
+
+    assert DEFAULT_COMIC_CAST["narrator"] == "pl-PL-MarekNeural"
+    assert DEFAULT_COMIC_CAST["speaker_m"] == "pl-PL-MarekNeural"
+    assert DEFAULT_COMIC_CAST["speaker_f"] == "pl-PL-ZofiaNeural"
+
+    registry = EngineRegistry().discover()
+    audio_ids = {m["engine_id"] for m in registry.list_audio_engines()}
+    assert "elevenlabs" in audio_ids
+
+    # 1. Timeout 5s w list_saved_voices zwraca zapisany fallback zamiast pustej listy
+    monkeypatch.setattr("engines.audio.voices_catalog.shutil.which", lambda name: f"C:/bin/{name}.exe")
+
+    def fake_timeout_run(*args, **kwargs):
+        raise subprocess.TimeoutExpired(cmd="voicestudio", timeout=6)
+
+    monkeypatch.setattr("engines.audio.voices_catalog.subprocess.run", fake_timeout_run)
+    fallback_voices, err = asyncio.run(VoiceCatalogService.list_saved_voices(timeout_sec=5))
+    assert fallback_voices and err
+    assert any(v.get("id") == "53a45846" for v in fallback_voices)
+
+    # 2. Synteza ElevenLabsAudioEngine (mock httpx.AsyncClient + FFmpeg)
+    cfg = load_config(ROOT_DIR / "config.json")
+    cfg["audio"]["elevenlabs"]["api_key"] = "el_test_key"
+    cfg["audio"]["elevenlabs"]["custom_voices"] = [{"name": "Mój Lektor", "voice_id": "relIjtcZUm59LCnmL7vw"}]
+    engine = registry.get_audio_engine("elevenlabs", cfg)
+    assert isinstance(engine, ElevenLabsAudioEngine)
+
+    posted: list[dict] = []
+
+    class FakeResp:
+        status_code = 200
+        content = b"ID3" + b"\x00" * 4096
+        text = ""
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            posted.append({"url": url, "headers": headers, "json": json})
+            return FakeResp()
+
+    ffmpeg_cmds: list[list[str]] = []
+
+    class FakeProc:
+        returncode = 0
+        stdout = ""
+        stderr = ""
+
+    def fake_ffmpeg_run(cmd, **kwargs):
+        ffmpeg_cmds.append(cmd)
+        if "-ar" in cmd:
+            Path(cmd[-1]).write_bytes(b"RIFF" + b"\x00" * 5000)
+        return FakeProc()
+
+    monkeypatch.setattr("engines.audio.elevenlabs_engine.httpx.AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr("engines.audio.elevenlabs_engine.shutil.which", lambda name: f"C:/bin/{name}.exe")
+    monkeypatch.setattr("engines.audio.elevenlabs_engine.subprocess.run", fake_ffmpeg_run)
+
+    out_wav = tmp_path / "el_test.wav"
+    asset = asyncio.run(engine.synthesize("Test ElevenLabs", out_wav, voice="elevenlabs:relIjtcZUm59LCnmL7vw"))
+    assert asset.provider_mode == "elevenlabs"
+    assert out_wav.exists()
+    assert posted[0]["url"] == "https://api.elevenlabs.io/v1/text-to-speech/relIjtcZUm59LCnmL7vw?output_format=mp3_44100_128"
+    assert posted[0]["json"]["model_id"] == "eleven_flash_v2_5"
+    assert "-ar" in ffmpeg_cmds[0] and "48000" in ffmpeg_cmds[0] and "-ac" in ffmpeg_cmds[0] and "2" in ffmpeg_cmds[0]
+
+    # 2b. Bezpiecznik Free Tier: HTTP 429 / quota_exceeded -> płynny fallback na Edge Neural bez wyjątku
+    from engines.audio.elevenlabs_client import clear_elevenlabs_voices_cache, fetch_account_voices
+
+    class FakeQuotaResp:
+        status_code = 429
+        content = b""
+        text = '{"detail":{"status":"quota_exceeded","message":"Quota exceeded"}}'
+
+    class FakeQuotaClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            posted.append({"url": url, "headers": headers, "json": json})
+            return FakeQuotaResp()
+
+    class FakeEdgeCommunicate:
+        def __init__(self, text, voice, rate="+0%"):
+            self.voice = voice
+
+        async def save(self, path):
+            Path(path).write_bytes(b"ID3" + b"\x00" * 4096)
+
+    import edge_tts
+
+    monkeypatch.setattr("engines.audio.elevenlabs_engine.httpx.AsyncClient", FakeQuotaClient)
+    monkeypatch.setattr(edge_tts, "Communicate", FakeEdgeCommunicate)
+
+    logs_el: list[str] = []
+    quota_engine = ElevenLabsAudioEngine(cfg)
+    fb_asset1 = asyncio.run(quota_engine.synthesize("Test limitu", tmp_path / "fb1.wav", voice="elevenlabs:Rachel", log_cb=logs_el.append))
+    assert fb_asset1.provider_mode == "edge-tts-fallback"
+    assert Path(fb_asset1.audio_path).exists()
+    assert "[ElevenLabs] Darmowy limit 10k wykorzystany — przełączam płynnie na darmowy Edge Neural" in logs_el
+
+    calls_before = len(posted)
+    fb_asset2 = asyncio.run(quota_engine.synthesize("Kolejna kwestia", tmp_path / "fb2.wav", voice="elevenlabs:Rachel", log_cb=logs_el.append))
+    assert fb_asset2.provider_mode == "edge-tts-fallback"
+    assert len(posted) == calls_before  # Druga kwestia od razu idzie przez Edge Neural bez kolejnego HTTP
+
+    # 2c. Pobieranie konta /v1/voices (filtracja professional) + /api/voices/elevenlabs/subscription
+    clear_elevenlabs_voices_cache()
+
+    class FakeClientGet:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, headers=None):
+            class _R:
+                status_code = 200
+                content = b"{}"
+                text = ""
+
+                def json(self_inner):
+                    if "subscription" in url:
+                        return {"tier": "free", "character_count": 1580, "character_limit": 10000}
+                    return {
+                        "voices": [
+                            {"voice_id": "21m00Tcm4TlvDq8ikWAM", "name": "Rachel", "category": "premade"},
+                            {"voice_id": "pro123", "name": "Pro Paid", "category": "professional"},
+                        ]
+                    }
+
+            return _R()
+
+    monkeypatch.setattr("engines.audio.elevenlabs_client.httpx.AsyncClient", FakeClientGet)
+    free_acc, skipped_pro = asyncio.run(fetch_account_voices("el_test_key"))
+    assert skipped_pro == 1
+    assert [v["name"] for v in free_acc] == ["Rachel"]
+
+    # 3. Endpointy /api/voices/elevenlabs + /api/voices/elevenlabs/subscription + /api/voices + DELETE
+    import main as main_mod
+    tmp_cfg = tmp_path / "config.json"
+    tmp_cfg.write_text(json.dumps(cfg), encoding="utf-8")
+    monkeypatch.setattr(main_mod, "BASE_DIR", tmp_path)
+    monkeypatch.setattr(main_mod, "VOICE_PREVIEWS_DIR", tmp_path / "voice_previews")
+    client = TestClient(app)
+
+    sub_resp = client.get("/api/voices/elevenlabs/subscription")
+    assert sub_resp.status_code == 200
+    assert sub_resp.json()["label"] == "Pozostało: 8 420 / 10 000 kredytów"
+
+    add_resp = client.post("/api/voices/elevenlabs", json={"name": "Test EL", "voice_id": "relIjtcZUm59LCnmL7vw"})
+    assert add_resp.status_code == 200
+    assert add_resp.json()["ok"] is True
+
+    list_resp = client.get("/api/voices")
+    assert list_resp.status_code == 200
+    ids = [v["id"] for v in list_resp.json()["voices"]]
+    assert ids[:2] == ["edge_marek", "edge_zofia"]
+    assert "el_relIjtcZUm59LCnmL7vw" in ids
+    assert "el_21m00Tcm4TlvDq8ikWAM" in ids
+
+    del_resp = client.delete("/api/voices/elevenlabs/relIjtcZUm59LCnmL7vw")
+    assert del_resp.status_code == 200
+    assert del_resp.json()["deleted_id"] == "relIjtcZUm59LCnmL7vw"
+
+    ui_src = _read_ui_sources()
+    assert "elevenlabs-api-key" in ui_src and "elevenlabs-voice-id" in ui_src
+    assert "elevenlabs-model-id" in ui_src and "elevenlabs-check-credits-btn" in ui_src and "elevenlabs-credits-info" in ui_src
+    assert "finally {" in ui_src and "pl-PL-MarekNeural" in ui_src
+
+
+
 def test_25_slide_transitions_library_and_ffmpeg_render(tmp_path: Path) -> None:
     """Weryfikuje pełną bibliotekę 25 przejść w UI i backendzie FFmpeg oraz render 2-slajdowego wideo."""
     import asyncio
@@ -3327,7 +3769,7 @@ def test_25_slide_transitions_library_and_ffmpeg_render(tmp_path: Path) -> None:
     }
     assert set(FFmpegComposer.TRANSITION_XFADE_MAP.keys()) == expected_25
 
-    html_text = Path("static/index.html").read_text(encoding="utf-8")
+    html_text = _read_ui_sources()
     for token in (
         "Przenikania i Światło",
         "Ruch i Przesunięcia",
@@ -3411,6 +3853,202 @@ def test_25_slide_transitions_library_and_ffmpeg_render(tmp_path: Path) -> None:
     assert a_stream["codec_name"] == "aac"
     assert str(a_stream["sample_rate"]) == "48000"
     assert int(a_stream["channels"]) == 2
+
+
+def test_elevenlabs_engine_and_voices_timeout_fallback(tmp_path: Path, monkeypatch) -> None:
+    """Weryfikuje rejestrację ElevenLabs, syntezę z FFmpeg 48kHz, timeout 5s i domyślny Edge Neural w komiksie."""
+    import asyncio
+    import subprocess
+    from engines.audio.elevenlabs_engine import ElevenLabsAudioEngine
+    from engines.audio.voices_catalog import VoiceCatalogService
+    from engines.learning_os.notebook_manager.comic.processor import DEFAULT_COMIC_CAST
+
+    assert DEFAULT_COMIC_CAST["narrator"] == "pl-PL-MarekNeural"
+    assert DEFAULT_COMIC_CAST["speaker_m"] == "pl-PL-MarekNeural"
+    assert DEFAULT_COMIC_CAST["speaker_f"] == "pl-PL-ZofiaNeural"
+
+    registry = EngineRegistry().discover()
+    audio_ids = {m["engine_id"] for m in registry.list_audio_engines()}
+    assert "elevenlabs" in audio_ids
+
+    # 1. Timeout 5s w list_saved_voices zwraca zapisany fallback zamiast pustej listy
+    monkeypatch.setattr("engines.audio.voices_catalog.shutil.which", lambda name: f"C:/bin/{name}.exe")
+
+    def fake_timeout_run(*args, **kwargs):
+        raise subprocess.TimeoutExpired(cmd="voicestudio", timeout=6)
+
+    monkeypatch.setattr("engines.audio.voices_catalog.subprocess.run", fake_timeout_run)
+    fallback_voices, err = asyncio.run(VoiceCatalogService.list_saved_voices(timeout_sec=5))
+    assert fallback_voices and err
+    assert any(v.get("id") == "53a45846" for v in fallback_voices)
+
+    # 2. Synteza ElevenLabsAudioEngine (mock httpx.AsyncClient + FFmpeg)
+    cfg = load_config(ROOT_DIR / "config.json")
+    cfg["audio"]["elevenlabs"]["api_key"] = "el_test_key"
+    cfg["audio"]["elevenlabs"]["custom_voices"] = [{"name": "Mój Lektor", "voice_id": "relIjtcZUm59LCnmL7vw"}]
+    engine = registry.get_audio_engine("elevenlabs", cfg)
+    assert isinstance(engine, ElevenLabsAudioEngine)
+
+    posted: list[dict] = []
+
+    class FakeResp:
+        status_code = 200
+        content = b"ID3" + b"\x00" * 4096
+        text = ""
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            posted.append({"url": url, "headers": headers, "json": json})
+            return FakeResp()
+
+    ffmpeg_cmds: list[list[str]] = []
+
+    class FakeProc:
+        returncode = 0
+        stdout = ""
+        stderr = ""
+
+    def fake_ffmpeg_run(cmd, **kwargs):
+        ffmpeg_cmds.append(cmd)
+        if "-ar" in cmd:
+            Path(cmd[-1]).write_bytes(b"RIFF" + b"\x00" * 5000)
+        return FakeProc()
+
+    monkeypatch.setattr("engines.audio.elevenlabs_engine.httpx.AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr("engines.audio.elevenlabs_engine.shutil.which", lambda name: f"C:/bin/{name}.exe")
+    monkeypatch.setattr("engines.audio.elevenlabs_engine.subprocess.run", fake_ffmpeg_run)
+
+    out_wav = tmp_path / "el_test.wav"
+    asset = asyncio.run(engine.synthesize("Test ElevenLabs", out_wav, voice="elevenlabs:relIjtcZUm59LCnmL7vw"))
+    assert asset.provider_mode == "elevenlabs"
+    assert out_wav.exists()
+    assert posted[0]["url"] == "https://api.elevenlabs.io/v1/text-to-speech/relIjtcZUm59LCnmL7vw?output_format=mp3_44100_128"
+    assert posted[0]["json"]["model_id"] == "eleven_flash_v2_5"
+    assert "-ar" in ffmpeg_cmds[0] and "48000" in ffmpeg_cmds[0] and "-ac" in ffmpeg_cmds[0] and "2" in ffmpeg_cmds[0]
+
+    # 2b. Bezpiecznik Free Tier: HTTP 429 / quota_exceeded -> płynny fallback na Edge Neural bez wyjątku
+    from engines.audio.elevenlabs_client import clear_elevenlabs_voices_cache, fetch_account_voices
+
+    class FakeQuotaResp:
+        status_code = 429
+        content = b""
+        text = '{"detail":{"status":"quota_exceeded","message":"Quota exceeded"}}'
+
+    class FakeQuotaClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            posted.append({"url": url, "headers": headers, "json": json})
+            return FakeQuotaResp()
+
+    class FakeEdgeCommunicate:
+        def __init__(self, text, voice, rate="+0%"):
+            self.voice = voice
+
+        async def save(self, path):
+            Path(path).write_bytes(b"ID3" + b"\x00" * 4096)
+
+    import edge_tts
+
+    monkeypatch.setattr("engines.audio.elevenlabs_engine.httpx.AsyncClient", FakeQuotaClient)
+    monkeypatch.setattr(edge_tts, "Communicate", FakeEdgeCommunicate)
+
+    logs_el: list[str] = []
+    quota_engine = ElevenLabsAudioEngine(cfg)
+    fb_asset1 = asyncio.run(quota_engine.synthesize("Test limitu", tmp_path / "fb1.wav", voice="elevenlabs:Rachel", log_cb=logs_el.append))
+    assert fb_asset1.provider_mode == "edge-tts-fallback"
+    assert Path(fb_asset1.audio_path).exists()
+    assert "[ElevenLabs] Darmowy limit 10k wykorzystany — przełączam płynnie na darmowy Edge Neural" in logs_el
+
+    calls_before = len(posted)
+    fb_asset2 = asyncio.run(quota_engine.synthesize("Kolejna kwestia", tmp_path / "fb2.wav", voice="elevenlabs:Rachel", log_cb=logs_el.append))
+    assert fb_asset2.provider_mode == "edge-tts-fallback"
+    assert len(posted) == calls_before  # Druga kwestia od razu idzie przez Edge Neural bez kolejnego HTTP
+
+    # 2c. Pobieranie konta /v1/voices (filtracja professional) + /api/voices/elevenlabs/subscription
+    clear_elevenlabs_voices_cache()
+
+    class FakeClientGet:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, headers=None):
+            class _R:
+                status_code = 200
+                content = b"{}"
+                text = ""
+
+                def json(self_inner):
+                    if "subscription" in url:
+                        return {"tier": "free", "character_count": 1580, "character_limit": 10000}
+                    return {
+                        "voices": [
+                            {"voice_id": "21m00Tcm4TlvDq8ikWAM", "name": "Rachel", "category": "premade"},
+                            {"voice_id": "pro123", "name": "Pro Paid", "category": "professional"},
+                        ]
+                    }
+
+            return _R()
+
+    monkeypatch.setattr("engines.audio.elevenlabs_client.httpx.AsyncClient", FakeClientGet)
+    free_acc, skipped_pro = asyncio.run(fetch_account_voices("el_test_key"))
+    assert skipped_pro == 1
+    assert [v["name"] for v in free_acc] == ["Rachel"]
+
+    # 3. Endpointy /api/voices/elevenlabs + /api/voices/elevenlabs/subscription + /api/voices + DELETE
+    import main as main_mod
+    tmp_cfg = tmp_path / "config.json"
+    tmp_cfg.write_text(json.dumps(cfg), encoding="utf-8")
+    monkeypatch.setattr(main_mod, "BASE_DIR", tmp_path)
+    monkeypatch.setattr(main_mod, "VOICE_PREVIEWS_DIR", tmp_path / "voice_previews")
+    client = TestClient(app)
+
+    sub_resp = client.get("/api/voices/elevenlabs/subscription")
+    assert sub_resp.status_code == 200
+    assert sub_resp.json()["label"] == "Pozostało: 8 420 / 10 000 kredytów"
+
+    add_resp = client.post("/api/voices/elevenlabs", json={"name": "Test EL", "voice_id": "relIjtcZUm59LCnmL7vw"})
+    assert add_resp.status_code == 200
+    assert add_resp.json()["ok"] is True
+
+    list_resp = client.get("/api/voices")
+    assert list_resp.status_code == 200
+    ids = [v["id"] for v in list_resp.json()["voices"]]
+    assert ids[:2] == ["edge_marek", "edge_zofia"]
+    assert "el_relIjtcZUm59LCnmL7vw" in ids
+    assert "el_21m00Tcm4TlvDq8ikWAM" in ids
+
+    del_resp = client.delete("/api/voices/elevenlabs/relIjtcZUm59LCnmL7vw")
+    assert del_resp.status_code == 200
+    assert del_resp.json()["deleted_id"] == "relIjtcZUm59LCnmL7vw"
+
+    ui_src = _read_ui_sources()
+    assert "elevenlabs-api-key" in ui_src and "elevenlabs-voice-id" in ui_src
+    assert "elevenlabs-model-id" in ui_src and "elevenlabs-check-credits-btn" in ui_src and "elevenlabs-credits-info" in ui_src
+    assert "finally {" in ui_src and "pl-PL-MarekNeural" in ui_src
+
 
 
 

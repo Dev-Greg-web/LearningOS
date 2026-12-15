@@ -1,0 +1,155 @@
+        <!-- NAKŁADKA: Wbudowany Odtwarzacz / Podgląd Artefaktów Learning OS -->
+        <div id="nm-artifact-modal" class="hidden absolute inset-0 z-30 bg-[#0B0E14]/95 backdrop-blur-md flex flex-col overflow-hidden">
+          <header class="shrink-0 border-b hairline bg-[#0E121B] px-5 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span id="nm-art-modal-badge" class="rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300">Artefakt</span>
+              <h2 id="nm-art-modal-title" class="font-display text-base font-bold text-ink">Podgląd artefaktu</h2>
+            </div>
+            <button type="button" id="nm-art-modal-close-btn"
+                    class="ui-smooth rounded-lg border hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:border-amber-400/45">
+              Zamknij podgląd
+            </button>
+          </header>
+          <div id="nm-art-modal-body" class="flex-1 min-h-0 overflow-y-auto p-6 lg:p-8 max-w-5xl w-full mx-auto space-y-4"></div>
+        </div>
+
+        <!-- NAKŁADKA: Interaktywna Mapa Myśli v2 (Horizontal Tree Graph + Mini-mapa + Active Recall) -->
+        <div id="nm-mindmap-modal" class="hidden absolute inset-0 z-30 bg-[#0B0E14]/95 backdrop-blur-md flex flex-col overflow-hidden">
+          <header class="shrink-0 border-b hairline bg-[#0E121B] px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex items-center gap-3">
+              <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/35">
+                <i data-lucide="git-branch" class="h-4 w-4"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="font-display text-sm sm:text-base font-bold text-ink">Interaktywna Mapa Myśli v2</h2>
+                  <span id="nm-mm-progress-pill" class="rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">Opanowano: 0/0</span>
+                </div>
+                <p class="text-[11px] text-muted">Poziomy graf drzewiasty z krzywymi SVG, Pan &amp; Zoom, Mini-mapą i Active Recall.</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative">
+                <input id="nm-mm-search-input" type="search" placeholder="Szukaj węzła (Ctrl+F)..."
+                       class="w-44 rounded-lg border hairline bg-canvas px-2.5 py-1 text-xs text-ink placeholder:text-muted focus:border-amber-400 focus:outline-none" />
+              </div>
+              <button type="button" id="nm-mm-focus-branch-btn"
+                      class="ui-smooth rounded-lg border hairline bg-surface px-2.5 py-1 text-xs text-muted hover:text-cyan-300">
+                Focus Branch
+              </button>
+              <button type="button" id="nm-mm-recall-btn"
+                      class="ui-smooth rounded-lg border hairline bg-surface px-2.5 py-1 text-xs text-muted hover:text-amber-300">
+                Active Recall
+              </button>
+              <div class="inline-flex items-center rounded-lg border hairline bg-surface p-0.5 text-xs">
+                <button type="button" id="nm-mm-zoom-out-btn" title="Oddal" class="px-2 py-1 text-muted hover:text-ink">-</button>
+                <button type="button" id="nm-mm-zoom-fit-btn" title="Dopasuj" class="px-2 py-1 text-[11px] text-muted hover:text-ink">Dopasuj</button>
+                <button type="button" id="nm-mm-zoom-in-btn" title="Przybliż" class="px-2 py-1 text-muted hover:text-ink">+</button>
+              </div>
+              <button type="button" id="nm-mm-add-toggle-btn"
+                      class="ui-smooth rounded-lg border border-cyan-400/45 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25">
+                + Dodaj kafelek / gałąź
+              </button>
+              <button type="button" id="nm-mindmap-enrich-btn"
+                      class="ui-smooth rounded-lg border border-amber-400/45 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/25">
+                Wzbogać kafelki (styl TapNote)
+              </button>
+              <button type="button" id="nm-mindmap-close-btn"
+                      class="ui-smooth rounded-lg border hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:border-amber-400/45">
+                Zamknij mapę
+              </button>
+            </div>
+          </header>
+
+          <!-- Formularz dodawania własnego kafelka -->
+          <div id="nm-mm-add-form" class="hidden shrink-0 border-b hairline bg-[#131722] px-6 py-3">
+            <div class="max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-[80px_1fr_1fr_auto] gap-2.5 items-center text-xs">
+              <input id="nm-mm-new-icon" type="text" value="💡" maxlength="4" placeholder="Ikona"
+                     class="rounded-lg border hairline bg-canvas px-2.5 py-1.5 text-center text-ink" />
+              <input id="nm-mm-new-label" type="text" placeholder="Tytuł nowego kafelka / gałęzi..."
+                     class="rounded-lg border hairline bg-canvas px-3 py-1.5 text-ink" />
+              <input id="nm-mm-new-summary" type="text" placeholder="Własny opis 2–3 zdaniowy..."
+                     class="rounded-lg border hairline bg-canvas px-3 py-1.5 text-ink" />
+              <button type="button" id="nm-mm-add-submit-btn"
+                      class="rounded-lg bg-amber-500 px-3.5 py-1.5 font-bold text-[#0B0E14]">Dodaj do mapy</button>
+            </div>
+          </div>
+
+          <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1fr_390px] overflow-hidden divide-y lg:divide-y-0 lg:divide-x divide-[#1E2433]">
+            <!-- Lewa kolumna: Płótno Pan & Zoom + SVG bezier + Pigułki + Mini-mapa -->
+            <div id="nm-mm-viewport" class="relative overflow-hidden bg-[#090C12] cursor-grab select-none min-h-[360px]"
+                 style="background-image: radial-gradient(rgba(148,163,184,0.12) 1px, transparent 1px); background-size: 24px 24px;">
+              <div id="nm-mm-stage" class="absolute top-0 left-0 origin-top-left" style="transform: translate(40px, 40px) scale(1);">
+                <svg id="nm-mm-edges-svg" class="pointer-events-none overflow-visible" width="1600" height="900"></svg>
+                <div id="nm-mindmap-tree" class="relative">
+                  <p class="text-xs text-muted p-4">Kliknij „Wzbogać kafelki (styl TapNote)” lub wygeneruj Mind Map w Studio, aby wczytać interaktywne drzewo węzłów.</p>
+                </div>
+              </div>
+              <!-- Mini-mapa / Radar w rogu -->
+              <div id="nm-mm-minimap" class="absolute bottom-4 right-4 w-44 h-28 rounded-xl border border-slate-700/80 bg-[#0E121B]/90 backdrop-blur p-1.5 shadow-xl cursor-pointer">
+                <div class="text-[9px] font-bold uppercase tracking-wider text-muted px-1 mb-0.5">Mini-mapa</div>
+                <svg id="nm-mm-minimap-svg" class="w-full h-[84px]" viewBox="0 0 160 84"></svg>
+              </div>
+            </div>
+
+            <aside id="nm-node-detail-card" class="p-5 bg-[#0E121B]/80 overflow-y-auto space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <span class="rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300">Karta szczegółów</span>
+                <span id="nm-node-status-pill" class="hidden rounded-full border px-2 py-0.5 text-[10px] font-semibold"></span>
+              </div>
+              <div id="nm-node-breadcrumbs" class="text-[11px] text-cyan-300/90 font-medium truncate">Temat główny</div>
+              <h3 id="nm-node-title" class="font-display text-lg font-bold text-ink">Wybierz kafelek na mapie</h3>
+
+              <div class="space-y-2">
+                <p id="nm-node-summary" class="text-sm text-muted leading-relaxed">
+                  Po kliknięciu węzła zobaczysz tutaj zwięzłe, 2–3 zdaniowe wyjaśnienie wygenerowane wyłącznie na podstawie źródeł z NotebookLM.
+                </p>
+                <button type="button" id="nm-node-reveal-btn" class="hidden rounded-lg border border-amber-400/45 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25">
+                  Sprawdź odpowiedź (Active Recall)
+                </button>
+                <button type="button" id="nm-node-copy-btn" class="hidden rounded-md border hairline bg-surface px-2.5 py-1 text-[11px] text-muted hover:text-ink">
+                  Kopiuj opis
+                </button>
+              </div>
+
+              <!-- Edycja kafelka + status nauki -->
+              <div id="nm-node-edit-box" class="hidden space-y-2.5 pt-2 border-t hairline text-xs">
+                <div class="grid grid-cols-[56px_1fr] gap-2">
+                  <input id="nm-node-edit-icon" type="text" maxlength="4" placeholder="💡"
+                         class="rounded-lg border hairline bg-canvas px-2 py-1.5 text-center text-ink" />
+                  <input id="nm-node-edit-label" type="text" placeholder="Tytuł kafelka"
+                         class="w-full rounded-lg border hairline bg-canvas px-3 py-1.5 text-ink" />
+                </div>
+                <textarea id="nm-node-edit-summary" rows="3" placeholder="Opis 2–3 zdaniowy..."
+                          class="w-full rounded-lg border hairline bg-canvas px-3 py-1.5 text-ink"></textarea>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" id="nm-node-save-edit-btn" class="rounded-lg bg-amber-500 px-3 py-1.5 font-bold text-[#0B0E14]">Zapisz zmiany</button>
+                  <button type="button" id="nm-node-add-child-btn" class="rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-2.5 py-1.5 text-cyan-200">+ Dodaj podkafelek tutaj</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" id="nm-node-status-mastered-btn" class="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1.5 text-emerald-300">Opanowane</button>
+                  <button type="button" id="nm-node-status-review-btn" class="rounded-lg border border-amber-400/40 bg-amber-500/10 px-2.5 py-1.5 text-amber-300">Do powtórki</button>
+                  <button type="button" id="nm-node-status-hard-btn" class="rounded-lg border border-red-400/40 bg-red-500/10 px-2.5 py-1.5 text-red-300">Trudne</button>
+                  <button type="button" id="nm-node-delete-btn" class="rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1.5 text-red-300 ml-auto">Usuń</button>
+                </div>
+              </div>
+
+              <div class="pt-3 border-t hairline space-y-2">
+                <button type="button" id="nm-node-ask-chat-btn" disabled
+                        class="ui-smooth w-full rounded-lg border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/25 disabled:opacity-40">
+                  Dopytaj na czacie o ten węzeł
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" id="nm-node-to-flashcards-btn" disabled
+                          class="ui-smooth rounded-lg border hairline bg-surface px-3 py-2 text-xs font-medium text-ink hover:border-cyan-400/45 disabled:opacity-40">
+                    Zamień gałąź w fiszki
+                  </button>
+                  <button type="button" id="nm-node-to-quiz-btn" disabled
+                          class="ui-smooth rounded-lg border hairline bg-surface px-3 py-2 text-xs font-medium text-ink hover:border-emerald-400/45 disabled:opacity-40">
+                    Zamień gałąź w quiz
+                  </button>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>

@@ -1,0 +1,272 @@
+                    <!-- TAB 3: LAYOUT -->
+                    <div data-inspector-panel="layout" class="sub-tab-panel hidden p-5 space-y-5 text-xs">
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                        <div>
+                          <span class="block text-xs text-muted mb-2">Proporcje podglądu (synchronizowane)</span>
+                          <div class="grid grid-cols-2 gap-2">
+                            <button type="button" data-sub-aspect="16:9" class="sub-aspect-btn ui-smooth rounded-[10px] border border-amber-400/30 bg-control py-2 text-xs font-semibold text-amber-300">16:9 Poziomo</button>
+                            <button type="button" data-sub-aspect="9:16" class="sub-aspect-btn ui-smooth rounded-[10px] border hairline bg-surface py-2 text-xs font-semibold text-muted hover:text-ink">9:16 Shorts</button>
+                          </div>
+                        </div>
+                        <div>
+                          <div class="flex items-center justify-between text-xs mb-2">
+                            <span class="text-muted">Maks. słów na ekranie</span>
+                            <span id="sub-max-words-val" class="val-badge">3 słowa</span>
+                          </div>
+                          <input id="sub-max-words" type="range" min="1" max="10" step="1" value="3" class="w-full" />
+                        </div>
+                      </div>
+
+                      <!-- Suwaki pozycji X / Y z synchronizacją 2-kierunkową -->
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 rounded-xl border hairline bg-surface/85 p-4">
+                        <div>
+                          <div class="flex items-center justify-between text-xs mb-2">
+                            <label for="sub-pos-x" class="text-muted">Pozycja pozioma (X)</label>
+                            <span id="sub-pos-x-val" class="val-badge text-amber-300">50%</span>
+                          </div>
+                          <input id="sub-pos-x" type="range" min="10" max="90" step="1" value="50" class="w-full" />
+                        </div>
+                        <div>
+                          <div class="flex items-center justify-between text-xs mb-2">
+                            <label for="sub-pos-y" class="text-muted">Pozycja pionowa (Y)</label>
+                            <span id="sub-pos-y-val" class="val-badge text-amber-300">80%</span>
+                          </div>
+                          <input id="sub-pos-y" type="range" min="10" max="90" step="1" value="80" class="w-full" />
+                        </div>
+                      </div>
+
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                        <div>
+                          <label for="sub-horizontal-align" class="block text-xs text-muted mb-1.5">Wyrównanie tekstu</label>
+                          <select id="sub-horizontal-align" class="h-9 w-full rounded-[10px] border hairline bg-surface px-3 text-xs text-ink">
+                            <option value="center">Środek</option>
+                            <option value="left">Lewo</option>
+                            <option value="right">Prawo</option>
+                          </select>
+                        </div>
+                        <div class="flex items-end">
+                          <button type="button" id="sub-center-xy-btn" class="ui-smooth h-9 w-full rounded-[10px] border border-amber-400/40 bg-amber-500/10 text-xs font-semibold text-amber-300 hover:bg-amber-500/20">
+                            Wyśrodkuj (X: 50%, Y: 80%)
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- TAB 4: ANIMATION & KARAOKE -->
+                    <div data-inspector-panel="animation" class="sub-tab-panel hidden p-5 space-y-4 text-xs">
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-3">
+                        <div>
+                          <label for="sub-animation" class="block text-xs text-muted mb-1.5">Animacja wejścia</label>
+                          <select id="sub-animation" class="h-9 w-full rounded-[10px] border hairline bg-surface px-2.5 text-xs text-ink">
+                            <option value="pop_bounce">pop_bounce</option>
+                            <option value="fade">fade</option>
+                            <option value="slide_up">slide_up</option>
+                            <option value="slide_down">slide_down</option>
+                            <option value="blur_in">blur_in</option>
+                            <option value="mask_reveal_up">mask_reveal_up</option>
+                            <option value="mask_reveal_left">mask_reveal_left</option>
+                            <option value="zoom_in_cinema">zoom_in_cinema</option>
+                            <option value="zoom_out_punch">zoom_out_punch</option>
+                            <option value="flip_3d_x">flip_3d_x</option>
+                            <option value="swing_in">swing_in</option>
+                            <option value="tracking_expand">tracking_expand</option>
+                            <option value="tracking_contract">tracking_contract</option>
+                            <option value="glitch_snap">glitch_snap</option>
+                            <option value="elastic_drop">elastic_drop</option>
+                            <option value="none">none</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label for="sub-exit-animation" class="block text-xs text-muted mb-1.5">Animacja wyjścia</label>
+                          <select id="sub-exit-animation" class="h-9 w-full rounded-[10px] border hairline bg-surface px-2.5 text-xs text-ink">
+                            <option value="fade">fade</option>
+                            <option value="pop_out">pop_out</option>
+                            <option value="slide_up">slide_up</option>
+                            <option value="slide_down">slide_down</option>
+                            <option value="blur_out">blur_out</option>
+                            <option value="mask_hide_down">mask_hide_down</option>
+                            <option value="mask_hide_right">mask_hide_right</option>
+                            <option value="slide_up_out">slide_up_out</option>
+                            <option value="zoom_in_out">zoom_in_out</option>
+                            <option value="zoom_out_vanish">zoom_out_vanish</option>
+                            <option value="flip_3d_out">flip_3d_out</option>
+                            <option value="tracking_disperse">tracking_disperse</option>
+                            <option value="glitch_out">glitch_out</option>
+                            <option value="drop_gravity">drop_gravity</option>
+                            <option value="none">none</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label for="sub-easing" class="block text-xs text-muted mb-1.5">Krzywa animacji</label>
+                          <select id="sub-easing" class="h-9 w-full rounded-[10px] border hairline bg-surface px-2.5 text-xs text-ink">
+                            <option value="spring_overshoot">spring_overshoot</option>
+                            <option value="ease-out">ease-out</option>
+                            <option value="linear">linear</option>
+                            <option value="ease_out_expo">ease_out_expo</option>
+                            <option value="ease_in_out_expo">ease_in_out_expo</option>
+                            <option value="ease_out_quint">ease_out_quint</option>
+                            <option value="ease_in_out_cubic">ease_in_out_cubic</option>
+                            <option value="snappy_ui">snappy_ui</option>
+                            <option value="back_out_soft">back_out_soft</option>
+                            <option value="back_in_out">back_in_out</option>
+                            <option value="anticipate_in">anticipate_in</option>
+                            <option value="whip_pan">whip_pan</option>
+                            <option value="steps_retro">steps_retro</option>
+                            <option value="custom_spline">Custom (Edytor Spline)</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <!-- Interaktywny edytor krzywej Custom Spline (DaVinci Resolve Style) -->
+                      <div id="sub-spline-editor-panel" class="hidden rounded-xl border border-amber-400/35 bg-[#0B0E14] p-3.5 space-y-3 shadow-inner">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="text-[11px] font-semibold text-amber-300 tracking-wide">Edytor Custom Spline (X: 0–1, Y: -0.6–1.6)</span>
+                          <span id="sub-spline-coords" class="font-mono text-[10px] text-muted">P1(0.25, 1.00) • P2(0.50, 1.00)</span>
+                        </div>
+                        <div class="rounded-lg border hairline bg-[#07090E] p-1.5">
+                          <svg id="sub-spline-svg" viewBox="0 0 320 200" class="w-full h-[188px] select-none touch-none overflow-visible">
+                            <!-- Siatka i obszar bazowy 0..1 -->
+                            <line x1="36" y1="16" x2="296" y2="16" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3" />
+                            <line x1="36" y1="184" x2="296" y2="184" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3" />
+                            <rect x="36" y="61.82" width="260" height="76.36" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.14)" stroke-width="1" />
+                            <line x1="101" y1="16" x2="101" y2="184" stroke="rgba(255,255,255,0.05)" />
+                            <line x1="166" y1="16" x2="166" y2="184" stroke="rgba(255,255,255,0.08)" />
+                            <line x1="231" y1="16" x2="231" y2="184" stroke="rgba(255,255,255,0.05)" />
+                            <line x1="36" y1="100" x2="296" y2="100" stroke="rgba(255,255,255,0.08)" />
+                            <text x="6" y="65" fill="rgba(255,255,255,0.45)" font-size="9" font-family="monospace">1.0</text>
+                            <text x="6" y="141" fill="rgba(255,255,255,0.45)" font-size="9" font-family="monospace">0.0</text>
+                            <text x="4" y="21" fill="rgba(245,158,11,0.55)" font-size="8.5" font-family="monospace">+1.6</text>
+                            <text x="4" y="186" fill="rgba(245,158,11,0.55)" font-size="8.5" font-family="monospace">-0.6</text>
+                            <!-- Linia odniesienia linear -->
+                            <line x1="36" y1="138.18" x2="296" y2="61.82" stroke="rgba(255,255,255,0.16)" stroke-dasharray="4 4" stroke-width="1" />
+                            <!-- Linie styczne (handles) -->
+                            <line id="sub-spline-handle-1" x1="36" y1="138.18" x2="101" y2="61.82" stroke="rgba(245,158,11,0.55)" stroke-width="1.5" />
+                            <line id="sub-spline-handle-2" x1="296" y1="61.82" x2="166" y2="61.82" stroke="rgba(56,189,248,0.55)" stroke-width="1.5" />
+                            <!-- Krzywa Beziera -->
+                            <path id="sub-spline-path" d="M 36 138.18 C 101 61.82, 166 61.82, 296 61.82" fill="none" stroke="#F59E0B" stroke-width="2.8" stroke-linecap="round" />
+                            <!-- Punkty bazowe P0 i P3 -->
+                            <circle cx="36" cy="138.18" r="4" fill="#94A3B8" />
+                            <circle cx="296" cy="61.82" r="4" fill="#94A3B8" />
+                            <!-- Przeciągalne punkty kontrolne P1 i P2 -->
+                            <circle id="sub-spline-p1" cx="101" cy="61.82" r="8" fill="#F59E0B" stroke="#0B0E14" stroke-width="2" class="cursor-grab active:cursor-grabbing" />
+                            <circle id="sub-spline-p2" cx="166" cy="61.82" r="8" fill="#38BDF8" stroke="#0B0E14" stroke-width="2" class="cursor-grab active:cursor-grabbing" />
+                          </svg>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <input id="sub-spline-formula" type="text" value="cubic-bezier(0.25, 1.00, 0.50, 1.00)"
+                                 class="flex-1 min-w-[200px] h-8 rounded-lg border hairline bg-surface px-2.5 font-mono text-[11px] text-amber-200 focus:outline-none focus:border-amber-400/70" />
+                          <button type="button" id="sub-spline-copy-btn"
+                                  class="ui-smooth h-8 rounded-lg border hairline bg-surface px-2.5 text-[11px] text-muted hover:text-ink" title="Kopiuj formułę CSS">
+                            Kopiuj
+                          </button>
+                          <button type="button" id="sub-spline-test-btn"
+                                  class="ui-smooth h-8 rounded-lg border border-amber-400/50 bg-amber-500/20 px-3 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/30">
+                            ▶ Testuj krzywą
+                          </button>
+                        </div>
+                      </div>
+
+                      <!-- Typografia kinetyczna: Stagger & Dynamic Tilt -->
+                      <div class="flex flex-wrap items-center gap-5 rounded-xl border hairline bg-surface/85 px-4 py-3 text-xs">
+                        <label class="inline-flex items-center gap-2 font-medium text-ink cursor-pointer">
+                          <input id="sub-word-stagger" type="checkbox" class="toggle-switch" />
+                          <span>Stagger (kaskada słów 40ms)</span>
+                        </label>
+                        <label class="inline-flex items-center gap-2 font-medium text-amber-300 cursor-pointer">
+                          <input id="sub-active-tilt" type="checkbox" class="toggle-switch" />
+                          <span>Dynamic Tilt (±2° aktywne słowo)</span>
+                        </label>
+                      </div>
+
+                      <!-- Sekcja Karaoke + Active Word Pill -->
+                      <div class="rounded-xl border border-amber-400/30 bg-surface/85 p-4 space-y-3.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <label class="inline-flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer">
+                            <input id="sub-karaoke" type="checkbox" checked class="toggle-switch" />
+                            <span>Podświetlaj aktywne słowo (Karaoke)</span>
+                          </label>
+                          <label class="inline-flex items-center gap-2 text-xs font-medium text-amber-300 cursor-pointer">
+                            <input id="sub-active-pill" type="checkbox" class="toggle-switch" />
+                            <span>Active Word Pill (przesuwany pill)</span>
+                          </label>
+                        </div>
+
+                        <div id="sub-karaoke-controls" class="space-y-3.5 pt-3 border-t hairline">
+                          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                            <div class="space-y-2">
+                              <div class="flex items-center justify-between text-xs">
+                                <span class="text-muted">Kolor aktywnego słowa</span>
+                                <input id="sub-active-color" type="color" value="#FFE600" class="h-7 w-10 rounded border hairline bg-transparent cursor-pointer" />
+                              </div>
+                              <div class="flex items-center gap-2">
+                                <span class="text-[11px] text-muted mr-1">Szybkie:</span>
+                                <button type="button" data-karaoke-swatch="#FFE600" class="h-5 w-5 rounded-full border border-white/40" style="background:#FFE600" title="Żółty viral"></button>
+                                <button type="button" data-karaoke-swatch="#22D3EE" class="h-5 w-5 rounded-full border border-white/40" style="background:#22D3EE" title="Neon Cyjan"></button>
+                                <button type="button" data-karaoke-swatch="#22C55E" class="h-5 w-5 rounded-full border border-white/40" style="background:#22C55E" title="Szmaragdowy"></button>
+                                <button type="button" data-karaoke-swatch="#FB7185" class="h-5 w-5 rounded-full border border-white/40" style="background:#FB7185" title="Koralowy"></button>
+                                <button type="button" data-karaoke-swatch="#FFFFFF" class="h-5 w-5 rounded-full border border-white/40" style="background:#FFFFFF" title="Biały"></button>
+                              </div>
+                            </div>
+                            <div>
+                              <div class="flex items-center justify-between text-xs mb-2">
+                                <span class="text-muted">Powiększenie aktywnego słowa</span>
+                                <span id="sub-active-scale-val" class="val-badge text-amber-300">112%</span>
+                              </div>
+                              <input id="sub-active-scale" type="range" min="100" max="140" step="2" value="112" class="w-full" />
+                            </div>
+                          </div>
+
+                          <div id="sub-pill-options" class="grid grid-cols-2 gap-x-6 gap-y-3 pt-3 border-t hairline">
+                            <div class="flex items-center justify-between text-xs">
+                              <span class="text-muted">Kolor Active Word Pill</span>
+                              <input id="sub-pill-color" type="color" value="#7C3AED" class="h-7 w-10 rounded border hairline bg-transparent cursor-pointer" />
+                            </div>
+                            <div>
+                              <div class="flex items-center justify-between text-[11px] text-muted mb-1.5"><span>Zaokrąglenie Pill</span><span id="sub-pill-radius-val" class="val-badge">10px</span></div>
+                              <input id="sub-pill-radius" type="range" min="0" max="24" step="2" value="10" class="w-full" />
+                            </div>
+                          </div>
+
+                          <!-- Przygaszanie niewypowiedzianych słów (Dim Upcoming Words) -->
+                          <div class="pt-3 border-t hairline space-y-2.5">
+                            <label for="sub-dim-upcoming" class="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+                              <input id="sub-dim-upcoming" type="checkbox" class="toggle-switch" />
+                              <span>Przygaszaj niewypowiedziane słowa (Dim Upcoming)</span>
+                            </label>
+                            <div id="sub-dim-opacity-row" class="hidden pl-1">
+                              <div class="flex items-center justify-between text-[11px] text-muted mb-1.5">
+                                <span>Krycie niewypowiedzianych słów</span>
+                                <span id="sub-dim-opacity-val" class="val-badge">35%</span>
+                              </div>
+                              <input id="sub-dim-opacity" type="range" min="15" max="80" step="5" value="35" class="w-full" />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Smart Highlight dla liczb i dat -->
+                      <div class="rounded-xl border border-sky-400/25 bg-surface/85 p-4 space-y-3">
+                        <label for="sub-smart-numbers" class="inline-flex items-center gap-2 text-xs font-semibold text-sky-300 cursor-pointer">
+                          <input id="sub-smart-numbers" type="checkbox" class="toggle-switch" />
+                          <span>Smart Highlight dla liczb</span>
+                        </label>
+                        <div id="sub-smart-numbers-controls" class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 pt-2 border-t hairline">
+                          <div class="flex items-center justify-between text-xs">
+                            <span class="text-muted">Kolor liczb i dat</span>
+                            <input id="sub-number-color" type="color" value="#38BDF8" class="h-7 w-10 rounded border hairline bg-transparent cursor-pointer" />
+                          </div>
+                          <div>
+                            <div class="flex items-center justify-between text-[11px] text-muted mb-1.5">
+                              <span>Skala liczb</span>
+                              <span id="sub-number-scale-val" class="val-badge text-sky-300">112%</span>
+                            </div>
+                            <input id="sub-number-scale" type="range" min="100" max="130" step="2" value="112" class="w-full" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>

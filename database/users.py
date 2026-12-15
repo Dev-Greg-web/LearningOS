@@ -71,6 +71,7 @@ def _public_user(row: Any) -> dict[str, Any]:
         "permissions": perms,
         "is_active": bool(d["is_active"]),
         "created_at": d["created_at"],
+        "last_login_at": d.get("last_login_at") or "",
     }
 
 
@@ -116,7 +117,11 @@ class UserRepository:
                 return None
             if not verify_password(password, row["password_hash"]):
                 return None
-            return _public_user(row)
+            now = _now_iso()
+            conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now, row["id"]))
+            conn.commit()
+            updated = conn.execute("SELECT * FROM users WHERE id = ?", (row["id"],)).fetchone()
+            return _public_user(updated)
 
     def get_by_id(self, user_id: int) -> dict[str, Any] | None:
         with get_connection(self.db_path) as conn:
@@ -142,7 +147,7 @@ class UserRepository:
                 (clean_name, hash_password(password), clean_role, json.dumps(perms), now),
             )
             conn.commit()
-            row = conn.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
+            row = conn.execute("SELECT * FROM users WHERE username = ?", (clean_name,)).fetchone()
             return _public_user(row)
 
     def update_user(
@@ -175,10 +180,67 @@ class UserRepository:
             updated = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
             return _public_user(updated)
 
-    def delete_user(self, user_id: int) -> bool:
+    def list_users_with_stats(self) -> list[dict[str, Any]]:
+        """Zwraca listę użytkowników wraz z liczbą przypisanych zasobów edukacyjnych."""
+        users = self.list_users()
+        with get_connection(self.db_path) as conn:
+            fc_decks = {
+                int(r["user_id"]): int(r["cnt"])
+                for r in conn.execute("SELECT user_id, COUNT(*) AS cnt FROM flashcard_decks GROUP BY user_id").fetchall()
+            }
+            fc_cards = {
+                int(r["user_id"]): int(r["cnt"])
+                for r in conn.execute(
+                    "SELECT d.user_id, COUNT(f.id) AS cnt FROM flashcards f JOIN flashcard_decks d ON f.deck_id = d.id GROUP BY d.user_id"
+                ).fetchall()
+            }
+            dd_decks = {
+                int(r["user_id"]): int(r["cnt"])
+                for r in conn.execute("SELECT user_id, COUNT(*) AS cnt FROM desk_dash_decks GROUP BY user_id").fetchall()
+            }
+        for u in users:
+            uid = u["id"]
+            u["flashcard_decks_count"] = fc_decks.get(uid, 0)
+            u["flashcards_count"] = fc_cards.get(uid, 0)
+            u["desk_dash_count"] = dd_decks.get(uid, 0)
+        return users
+
+    def get_overview_stats(self) -> dict[str, Any]:
+        """Zwraca globalne statystyki KPI dla centrum dowodzenia Super Admina."""
+        from database.pg_adapter import is_postgres_enabled
+
+        with get_connection(self.db_path) as conn:
+            total_users = int(conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"])
+            active_users = int(conn.execute("SELECT COUNT(*) AS c FROM users WHERE is_active = 1").fetchone()["c"])
+            fc_decks = int(conn.execute("SELECT COUNT(*) AS c FROM flashcard_decks").fetchone()["c"])
+            dd_decks = int(conn.execute("SELECT COUNT(*) AS c FROM desk_dash_decks").fetchone()["c"])
+            canva_q = int(conn.execute("SELECT COUNT(*) AS c FROM canva_queue_items").fetchone()["c"])
+            last_row = conn.execute(
+                "SELECT username, last_login_at FROM users WHERE last_login_at != '' ORDER BY last_login_at DESC LIMIT 1"
+            ).fetchone()
+        return {
+            "total_users": total_users,
+            "active_users": active_users,
+            "flashcard_decks_total": fc_decks,
+            "desk_dash_decks_total": dd_decks,
+            "canva_queue_total": canva_q,
+            "db_engine": "Neon PostgreSQL (Cloud)" if is_postgres_enabled() else "Lokalny SQLite",
+            "last_login_user": last_row["username"] if last_row else "",
+            "last_login_at": last_row["last_login_at"] if last_row else "",
+        }
+
+    def delete_user(self, user_id: int, cleanup_data: bool = False) -> bool:
         if user_id == 1:
             return False
         with get_connection(self.db_path) as conn:
-            cur = conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+            exists = conn.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+            if exists is None:
+                return False
+            if cleanup_data:
+                conn.execute("DELETE FROM flashcard_decks WHERE user_id = ?", (user_id,))
+                conn.execute("DELETE FROM desk_dash_decks WHERE user_id = ?", (user_id,))
+                conn.execute("DELETE FROM canva_queue_items WHERE user_id = ?", (user_id,))
+                conn.execute("DELETE FROM user_settings WHERE user_id = ?", (user_id,))
+            conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
             conn.commit()
-            return cur.rowcount > 0
+            return True

@@ -1,0 +1,113 @@
+          <!-- ZAKŁADKA STUDIO 4: PRZEJŚCIA (Pełnoszerokościowy Grid 2-kolumnowy: 460px Konfiguracja | 1fr Podgląd na żywo) -->
+          <div data-studio-panel="transitions" class="studio-tab-panel hidden">
+            <div class="grid grid-cols-1 xl:grid-cols-[460px_1fr] gap-6 items-start">
+
+              <!-- LEWA KOLUMNA: Ustawienia globalne, Smart Auto-Transitions i konfigurator per-para -->
+              <div id="vf-transitions-card" class="saas-card p-5 sm:p-6 space-y-4 border-cyan-400/30">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 class="text-[15px] sm:text-base font-semibold text-cyan-300">Przejścia między slajdami</h2>
+                    <p class="text-xs text-muted mt-0.5">Pełna biblioteka 25 przejść FFmpeg xfade oraz lokalny tryb Auto.</p>
+                  </div>
+                  <label for="vf-tr-enabled" class="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+                    <input id="vf-tr-enabled" type="checkbox" checked class="toggle-switch shrink-0" />
+                    <span>Włącz przejścia</span>
+                  </label>
+                </div>
+
+                <div class="rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-2.5 text-xs text-cyan-100/90 leading-relaxed">
+                  <span class="font-semibold text-cyan-300">✨ Auto (Inteligentny dobór bez AI):</span> lokalny silnik analizuje przez Pillow jasność, różnicę kadrów, gęstość tekstu i tempo lektora, dobierając optymalne przejście bez powtórzeń pod rząd.
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label for="vf-tr-default" class="block text-xs text-muted mb-1.5">Domyślne przejście</label>
+                    <select id="vf-tr-default" class="h-10 w-full rounded-[10px] border hairline bg-canvas px-2.5 text-xs font-medium text-ink"></select>
+                  </div>
+                  <div>
+                    <div class="flex items-center justify-between text-xs text-muted mb-1.5">
+                      <label for="vf-tr-duration">Czas trwania</label>
+                      <span id="vf-tr-duration-val" class="val-badge text-cyan-300">0.4s</span>
+                    </div>
+                    <input id="vf-tr-duration" type="range" min="0.2" max="1.0" step="0.1" value="0.4" class="w-full mt-2" />
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                  <button type="button" id="vf-tr-randomize"
+                          class="w-full sm:w-auto rounded-lg border border-amber-400/45 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/25">
+                    🎲 Losuj spójne przejścia
+                  </button>
+                </div>
+
+                <div class="pt-2 border-t hairline space-y-2">
+                  <div class="text-xs font-semibold text-ink">Konfigurator per-para slajdów [🔀]</div>
+                  <div id="vf-tr-slides-list" class="space-y-1.5 text-xs text-muted max-h-[420px] overflow-y-auto pr-1">
+                    Załaduj Slide Deck z Notebook Managera („1-Click do AI Video Factory”) lub wygeneruj slajdy, aby wybrać konkretne slajdy i indywidualne przejścia między parami.
+                  </div>
+                </div>
+              </div>
+
+              <!-- PRAWA KOLUMNA: Duży Podgląd przejścia na żywo + szybkie pigułki -->
+              <div class="saas-card p-5 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 class="text-[15px] sm:text-base font-semibold text-ink">Podgląd przejścia na żywo</h2>
+                    <p class="text-xs text-muted mt-0.5">Kliknij pigułkę przejścia poniżej lub naciśnij Odtwórz, aby przetestować animację.</p>
+                  </div>
+                  <div class="flex items-center gap-2.5">
+                    <label for="vf-tr-preview-loop" class="inline-flex items-center gap-1.5 text-xs text-muted cursor-pointer">
+                      <input id="vf-tr-preview-loop" type="checkbox" class="accent-cyan-400" />
+                      <span>Pętla</span>
+                    </label>
+                    <button type="button" id="vf-tr-play-preview"
+                            class="rounded-lg border border-cyan-400/50 bg-cyan-500/15 px-3.5 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25">
+                      ▶ Odtwórz
+                    </button>
+                  </div>
+                </div>
+
+                <div id="vf-tr-preview-stage" class="relative w-full h-56 sm:h-64 rounded-xl overflow-hidden border hairline bg-black select-none shadow-inner">
+                  <div id="vf-tr-slide-a"
+                       class="absolute inset-0 p-5 flex flex-col justify-between bg-gradient-to-br from-emerald-950 via-slate-900 to-cyan-950"
+                       style="z-index: 2;">
+                    <div class="flex items-center justify-between">
+                      <span class="rounded bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 text-xs font-bold text-emerald-300">SLAJD A</span>
+                      <span class="text-xs text-cyan-200/75">Wprowadzenie do tematu</span>
+                    </div>
+                    <div class="space-y-2.5 max-w-md">
+                      <div class="h-3.5 w-3/4 rounded bg-emerald-300/80"></div>
+                      <div class="h-2.5 w-1/2 rounded bg-slate-300/40"></div>
+                      <div class="h-2.5 w-2/3 rounded bg-slate-300/30"></div>
+                    </div>
+                  </div>
+                  <div id="vf-tr-slide-b"
+                       class="absolute inset-0 p-5 flex flex-col justify-between bg-gradient-to-br from-amber-950 via-slate-900 to-indigo-950"
+                       style="z-index: 1; opacity: 0;">
+                    <div class="flex items-center justify-between">
+                      <span class="rounded bg-amber-500/20 border border-amber-400/40 px-2 py-0.5 text-xs font-bold text-amber-300">SLAJD B</span>
+                      <span class="text-xs text-amber-200/75">Kluczowy wniosek</span>
+                    </div>
+                    <div class="flex items-end gap-2.5 h-20 pt-2">
+                      <div class="w-6 h-8 rounded-t bg-amber-400/70"></div>
+                      <div class="w-6 h-14 rounded-t bg-amber-400/85"></div>
+                      <div class="w-6 h-20 rounded-t bg-cyan-400/90"></div>
+                      <div class="flex-1 space-y-2 pl-3">
+                        <div class="h-3 w-full rounded bg-amber-200/75"></div>
+                        <div class="h-2.5 w-4/5 rounded bg-slate-300/40"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="vf-tr-preview-desc" class="rounded-lg border hairline bg-control/70 px-3.5 py-2.5 text-xs text-cyan-200/95 leading-relaxed">
+                  Cross Dissolve — płynne przenikanie obu slajdów.
+                </div>
+
+                <div class="space-y-2">
+                  <div class="text-xs font-semibold text-muted">Szybki wybór przejścia (Auto + 25 przejść)</div>
+                  <div id="vf-tr-quick-pills" class="flex flex-wrap gap-1.5"></div>
+                </div>
+              </div>
+            </div>
+          </div>

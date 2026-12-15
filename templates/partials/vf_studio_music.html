@@ -1,0 +1,120 @@
+          <!-- ZAKŁADKA STUDIO 5: MUZYKA & AUDIO (Podkład muzyczny, odtwarzacz, ducking i 5 presetów WAV) -->
+          <div data-studio-panel="music" class="studio-tab-panel hidden">
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+
+              <!-- LEWA KOLUMNA: Wybór podkładu, odtwarzacz podglądu oraz Inteligentny Audio Ducking -->
+              <div class="saas-card p-5 sm:p-6 space-y-5">
+                <div>
+                  <h2 class="text-[15px] sm:text-base font-semibold text-ink">Podkład muzyczny i Audio Ducking</h2>
+                  <p class="text-xs text-muted mt-0.5">Wybierz utwór z katalogu <code class="font-mono text-amber-300">music/</code>, odsłuchaj go przed renderem i dopasuj automatyczne ściszanie pod lektora (z kinowym Intro Swell i Fade-Out).</p>
+                </div>
+
+                <div class="space-y-2">
+                  <label for="music-select" class="block text-[13px] font-medium text-muted">Podkład muzyczny</label>
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <select id="music-select" class="h-10 flex-1 min-w-[200px] rounded-[10px] border px-3 text-sm font-medium">
+                      <option value="">Bez podkładu</option>
+                    </select>
+                    <button type="button" id="vf-music-play-btn"
+                            class="h-10 inline-flex items-center gap-1.5 rounded-[10px] border border-cyan-400/45 bg-cyan-500/15 px-3.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-40">
+                      ▶ Odsłuchaj
+                    </button>
+                  </div>
+                  <div id="vf-music-preview-status" class="text-[11px] text-muted">Wybierz plik muzyczny, aby odsłuchać podgląd przed montażem.</div>
+                </div>
+
+                <div class="rounded-xl border border-amber-400/25 bg-control/80 px-4 py-3.5 space-y-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label for="audio-ducking-enabled" class="flex items-center gap-2.5 text-xs font-medium text-ink cursor-pointer">
+                      <input id="audio-ducking-enabled" type="checkbox" checked class="toggle-switch shrink-0" />
+                      <span>Inteligentny Audio Ducking (sidechain lektor → muzyka)</span>
+                    </label>
+                    <span id="audio-ducking-level-val" class="val-badge text-amber-300">20% (~-14 dB)</span>
+                  </div>
+                  <div class="flex items-center gap-3 text-xs text-muted">
+                    <span>Głośność muzyki w trakcie mowy:</span>
+                    <input id="audio-ducking-level" type="range" min="5" max="60" step="1" value="20" class="flex-1" />
+                  </div>
+                  <p class="text-[11px] text-muted leading-relaxed">
+                    Intro wchodzi miękkim fade-in (0.8s), podczas mowy podkład jest automatycznie ściszany przez sidechain, a końcówka wycisza się kinowym fade-out (2.2s).
+                  </p>
+                </div>
+              </div>
+
+              <!-- PRAWA KOLUMNA: 5 wielowarstwowych presetów muzycznych (NumPy WAV — bez AI) -->
+              <div class="saas-card p-5 sm:p-6 space-y-4 border-emerald-400/25">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 class="text-[15px] sm:text-base font-semibold text-emerald-300">5 uniwersalnych presetów muzycznych</h2>
+                    <p class="text-xs text-muted mt-0.5">4-warstwowa synteza stereo 48 kHz (32s pętla z 2s crossfadem, bez AI) zapisywana do <code class="font-mono text-emerald-300">music/</code>.</p>
+                  </div>
+                  <button type="button" data-music-preset="all"
+                          class="rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25">
+                    Wygeneruj wszystkie 5 presetów do music/
+                  </button>
+                </div>
+
+                <div class="space-y-2">
+                  <div class="rounded-xl border hairline bg-control/75 p-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-ink">Cinematic Minimal Ambient</div>
+                      <div class="text-[11px] text-muted mt-0.5">Pady Am–F–C–G (72 BPM), spokojny dokument/nauka — <code class="font-mono text-amber-300">cinematic_ambient.wav</code></div>
+                    </div>
+                    <button type="button" data-music-preset="cinematic_ambient"
+                            class="shrink-0 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25">
+                      Generuj / Odśwież
+                    </button>
+                  </div>
+
+                  <div class="rounded-xl border hairline bg-control/75 p-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-ink">Clean Study Lo-Fi</div>
+                      <div class="text-[11px] text-muted mt-0.5">Rhodes/pad Dm7–G7–Cmaj7–Am7 (80 BPM) + miękki winyl — <code class="font-mono text-cyan-300">study_lofi_pad.wav</code></div>
+                    </div>
+                    <button type="button" data-music-preset="study_lofi_pad"
+                            class="shrink-0 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/25">
+                      Generuj / Odśwież
+                    </button>
+                  </div>
+
+                  <div class="rounded-xl border hairline bg-control/75 p-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-ink">Modern Tech Pulse</div>
+                      <div class="text-[11px] text-muted mt-0.5">Syntezatorowy puls Em–C–G–D (104 BPM) pod AI/Tech — <code class="font-mono text-emerald-300">modern_tech_pulse.wav</code></div>
+                    </div>
+                    <button type="button" data-music-preset="modern_tech_pulse"
+                            class="shrink-0 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25">
+                      Generuj / Odśwież
+                    </button>
+                  </div>
+
+                  <div class="rounded-xl border hairline bg-control/75 p-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-ink">Deep Focus &amp; Physics</div>
+                      <div class="text-[11px] text-muted mt-0.5">Minimalizm Cm–Ab–Eb–Bb (66 BPM), zero perkusji — <code class="font-mono text-indigo-300">deep_focus_drone.wav</code></div>
+                    </div>
+                    <button type="button" data-music-preset="deep_focus_drone"
+                            class="shrink-0 rounded-lg border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-semibold text-indigo-200 hover:bg-indigo-500/25">
+                      Generuj / Odśwież
+                    </button>
+                  </div>
+
+                  <div class="rounded-xl border hairline bg-control/75 p-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-ink">Warm Keys &amp; Inspire</div>
+                      <div class="text-[11px] text-muted mt-0.5">Pianino elektryczne F–C–Am–G (92 BPM) pod Shortsy — <code class="font-mono text-amber-300">warm_acoustic_keys.wav</code></div>
+                    </div>
+                    <button type="button" data-music-preset="warm_acoustic_keys"
+                            class="shrink-0 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25">
+                      Generuj / Odśwież
+                    </button>
+                  </div>
+                </div>
+
+                <div id="vf-music-gen-status" class="rounded-lg border hairline bg-canvas/70 px-3 py-2 text-xs text-muted">
+                  Presety są gotowe do użycia lub regeneracji w dowolnym momencie (100% lokalnie).
+                </div>
+              </div>
+
+            </div>
+          </div>

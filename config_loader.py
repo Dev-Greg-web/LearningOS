@@ -22,7 +22,15 @@ import json
 from pathlib import Path
 from typing import Any
 
-DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent / "config.json"
+PROJECT_ROOT: Path = Path(__file__).resolve().parent
+DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.json"
+
+
+def resolve_project_path(raw_path: str | Path) -> Path:
+    """Rozwiązuje ścieżkę względem głównego katalogu projektu (`PROJECT_ROOT`), chyba że jest bezwzględna."""
+    path = Path(raw_path)
+    return path if path.is_absolute() else (PROJECT_ROOT / path).resolve()
+
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "server": {
@@ -44,9 +52,17 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "api_endpoint": "/api/tts",
             "cli_command": "voicestudio",
             "voice": "pl_default",
+            "default_narrator_voice": "91f28acb",
             "speed": 1.0,
             "timeout_sec": 30,
             "fallback_to_mock": True,
+            "mastering_enabled": True,
+        },
+        "elevenlabs": {
+            "api_key": "",
+            "model_id": "eleven_flash_v2_5",
+            "output_format": "mp3_44100_128",
+            "custom_voices": [],
         },
     },
     "gemini_web": {

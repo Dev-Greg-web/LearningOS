@@ -1,110 +1,38 @@
 """
 Cel pliku:
-    Silnik syntezy mowy integrujący lokalny program VoiceStudio wyłącznie przez
-    oficjalne CLI (`voicestudio voices list --json`, `voicestudio speak`) oraz
-    awaryjny polski lektor neuralny `edge-tts` (`pl-PL-MarekNeural`), gdy CLI
-    zwróci niezerowy kod wyjścia.
+    Silnik syntezy mowy `VoiceStudioAudioEngine` (CLI `voicestudio speak` + fallback `edge-tts`).
 
 Format danych wejściowych:
-    - `text` (`str`): treść narracji do przeczytania.
-    - `output_path` (`Path`): docelowa ścieżka pliku audio (`.wav` / `.mp3`).
-    - `voice` (`str | None`), `speed` (`float`): opcjonalne parametry lektora.
+    `text`, `output_path`, opcjonalny `voice` i `speed`.
 
 Format danych wyjściowych:
-    - `AudioAsset`: ścieżka do wygenerowanego pliku audio (> 2 KB),
-      rzeczywisty czas trwania w sekundach oraz użyty tryb (`cli`, `edge-tts`).
+    Obiekt `AudioAsset` ze ścieżką pliku audio i zmierzonym czasem trwania.
 
 Klucze używane z `config.json`:
-    - `audio.voicestudio.mode` (`"auto" | "cli" | "edge-tts"`)
-    - `audio.voicestudio.cli_command`
-    - `audio.voicestudio.voice`
-    - `audio.voicestudio.speed`
-    - `audio.voicestudio.timeout_sec`
-    - `audio.voicestudio.fallback_to_mock`
+    `audio.voicestudio.*`.
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
-import re
+
+import asyncio
 import shutil
 import subprocess
 import wave
 from pathlib import Path
 from typing import Any, Callable
 
+from engines.audio.elevenlabs_engine import ElevenLabsAudioEngine
+from engines.audio.tts_mastering import master_voice_ffmpeg, normalize_polish_tts_text
+from engines.audio.voicestudio_parsers import (  # noqa: F401
+    DEFAULT_POLISH_VOICE_ID,
+    FALLBACK_VOICESTUDIO_VOICES,
+    parse_voices_cli_text,
+    parse_voices_json_payload,
+    resolve_voicestudio_voice_id,
+)
 from engines.base import AudioAsset, BaseAudioEngine
-
-DEFAULT_POLISH_VOICE_ID = "53a45846"
-
-FALLBACK_VOICESTUDIO_VOICES: list[dict[str, str]] = [
-    {"id": "ac40cdf6", "name": "Natalia", "language": "Polish", "kind": "clone"},
-    {"id": "ebe9e232", "name": "Bartek", "language": "Polish", "kind": "clone"},
-    {"id": "6ba08ea7", "name": "Ola", "language": "Polish", "kind": "clone"},
-    {"id": "e92f7e3f", "name": "Kuba", "language": "Polish", "kind": "clone"},
-    {"id": "53a45846", "name": "Marek", "language": "Polish", "kind": "clone"},
-    {"id": "d77572db", "name": "Zuzanna", "language": "Polish", "kind": "clone"},
-    {"id": "71567259", "name": "Lektor 2", "language": "Polish", "kind": "clone"},
-    {"id": "aad2554b", "name": "Lektor 1", "language": "Polish", "kind": "clone"},
-    {"id": "04279f83", "name": "Polish Explainer", "language": "Polish", "kind": "design"},
-    {"id": "91f28acb", "name": "Polish Narrator", "language": "Polish", "kind": "design"},
-]
-
-
-def resolve_voicestudio_voice_id(
-    voice_input: str | None,
-    voices: list[dict[str, Any]] | None = None,
-    log_cb: Callable[[str], None] | None = None,
-) -> str:
-    """Zamienia nazwę, ID lub pusty/stary głos na istniejące 8-znakowe ID z bazy VoiceStudio."""
-    voice_list = [dict(v) for v in (voices or []) if isinstance(v, dict) and str(v.get("id") or "").strip()]
-    if not voice_list:
-        voice_list = [dict(v) for v in FALLBACK_VOICESTUDIO_VOICES]
-
-    candidate = (voice_input or "").strip()
-    if candidate and candidate.lower() not in ("auto", "pl_default", "default"):
-        for item in voice_list:
-            vid = str(item.get("id") or "").strip()
-            if vid.lower() == candidate.lower():
-                return vid
-        for item in voice_list:
-            vname = str(item.get("name") or "").strip()
-            vid = str(item.get("id") or "").strip()
-            if vname and vname.lower() == candidate.lower() and vid:
-                if log_cb:
-                    log_cb(f"[VoiceStudio CLI] Zmapowano nazwę głosu „{candidate}” -> ID {vid}.")
-                return vid
-        if log_cb:
-            log_cb(
-                f"[VoiceStudio CLI] Głos „{candidate}” nie istnieje w aktualnej bazie VoiceStudio — "
-                "wybieram domyślny polski głos."
-            )
-
-    for item in voice_list:
-        if str(item.get("id") or "").strip().lower() == DEFAULT_POLISH_VOICE_ID.lower():
-            vid = str(item["id"]).strip()
-            vname = str(item.get("name") or "Marek").strip()
-            if log_cb:
-                log_cb(f"[VoiceStudio CLI] Wybrano domyślny polski głos: {vname} (ID: {vid}).")
-            return vid
-
-    for item in voice_list:
-        lang = str(item.get("language") or "").strip().lower()
-        if "polish" in lang or lang in ("pl", "pl-pl", "polski"):
-            vid = str(item["id"]).strip()
-            vname = str(item.get("name") or vid).strip()
-            if log_cb:
-                log_cb(f"[VoiceStudio CLI] Wybrano pierwszy polski głos: {vname} (ID: {vid}).")
-            return vid
-
-    first = voice_list[0]
-    vid = str(first["id"]).strip()
-    vname = str(first.get("name") or vid).strip()
-    if log_cb:
-        log_cb(f"[VoiceStudio CLI] Wybrano pierwszy dostępny głos: {vname} (ID: {vid}).")
-    return vid
-
 
 class VoiceStudioAudioEngine(BaseAudioEngine):
     """Silnik TTS oparty o oficjalne CLI `voicestudio` z awaryjnym fallbackiem `edge-tts`."""
@@ -119,29 +47,16 @@ class VoiceStudioAudioEngine(BaseAudioEngine):
         super().__init__(config)
         self._cached_cli_voice: str | None = None
         self._cached_voices_list: list[dict[str, str]] | None = None
+        self._elevenlabs_engine: ElevenLabsAudioEngine | None = None
 
     def _settings(self) -> dict[str, Any]:
         return self.config.get("audio", {}).get("voicestudio", {})
 
+
     @staticmethod
     def parse_voices_json(raw_json: str) -> list[dict[str, Any]]:
-        """Parsuje wyjście JSON z `voicestudio voices list --json` (lista lub słownik z listą głosów)."""
-        text = (raw_json or "").strip()
-        if not text:
-            return []
-        try:
-            payload = json.loads(text)
-        except json.JSONDecodeError:
-            return []
-
-        if isinstance(payload, list):
-            return [item for item in payload if isinstance(item, dict)]
-        if isinstance(payload, dict):
-            for key in ("voices", "items", "data", "results"):
-                val = payload.get(key)
-                if isinstance(val, list):
-                    return [item for item in val if isinstance(item, dict)]
-        return []
+        """Parsuje wyjście JSON z `voicestudio voices list --json`."""
+        return parse_voices_json_payload(raw_json)
 
     async def check_status(self) -> dict[str, Any]:
         """Sprawdza dostępność CLI `voicestudio` oraz status lokalnego backendu VoiceStudio."""
@@ -150,101 +65,21 @@ class VoiceStudioAudioEngine(BaseAudioEngine):
         if shutil.which(cli_cmd):
             try:
                 res = await asyncio.to_thread(
-                    subprocess.run,
-                    [cli_cmd, "status"],
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=5,
+                    subprocess.run, [cli_cmd, "status"],
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
                 )
                 status_text = (res.stdout or res.stderr or "").strip()
                 if res.returncode == 0:
-                    return {
-                        "online": True,
-                        "label": f"VoiceStudio CLI ({status_text or 'online'})",
-                        "details": {"mode": "cli", "cli_command": cli_cmd},
-                    }
-                return {
-                    "online": True,
-                    "label": f"VoiceStudio offline ({status_text or f'kod {res.returncode}'}) — fallback Edge-TTS",
-                    "details": {"mode": "edge-tts", "cli_status": status_text},
-                }
+                    return {"online": True, "label": f"VoiceStudio CLI ({status_text or 'online'})", "details": {"mode": "cli", "cli_command": cli_cmd}}
+                return {"online": True, "label": f"VoiceStudio offline ({status_text or f'kod {res.returncode}'}) — fallback Edge-TTS", "details": {"mode": "edge-tts", "cli_status": status_text}}
             except Exception as exc:
-                return {
-                    "online": True,
-                    "label": f"VoiceStudio CLI błąd ({exc}) — fallback Edge-TTS",
-                    "details": {"mode": "edge-tts"},
-                }
-
-        return {
-            "online": True,
-            "label": f"Edge-TTS ({self.DEFAULT_EDGE_VOICE}) gotowy (brak CLI '{cli_cmd}')",
-            "details": {"mode": "edge-tts", "voice": self.DEFAULT_EDGE_VOICE},
-        }
+                return {"online": True, "label": f"VoiceStudio CLI błąd ({exc}) — fallback Edge-TTS", "details": {"mode": "edge-tts"}}
+        return {"online": True, "label": f"Edge-TTS ({self.DEFAULT_EDGE_VOICE}) gotowy (brak CLI '{cli_cmd}')", "details": {"mode": "edge-tts", "voice": self.DEFAULT_EDGE_VOICE}}
 
     @classmethod
     def parse_voices_cli_output(cls, raw_output: str) -> list[dict[str, str]]:
-        """Parsuje wyjście `voicestudio voices list` (TSV/tekst lub JSON) do `{id, name, language, kind}`."""
-        text = (raw_output or "").strip()
-        if not text:
-            return []
-
-        json_items = cls.parse_voices_json(text)
-        parsed: list[dict[str, str]] = []
-        seen_ids: set[str] = set()
-        if json_items:
-            for item in json_items:
-                vid = str(item.get("id") or "").strip()
-                name = str(item.get("name") or vid).strip()
-                if not vid:
-                    continue
-                key = vid.lower()
-                if key in seen_ids:
-                    continue
-                seen_ids.add(key)
-                parsed.append(
-                    {
-                        "id": vid,
-                        "name": name or vid,
-                        "language": str(item.get("language") or "Polish").strip() or "Polish",
-                        "kind": str(item.get("kind") or item.get("type") or "clone").strip() or "clone",
-                    }
-                )
-            return parsed
-
-        for line in text.splitlines():
-            raw_line = line.strip()
-            if not raw_line or set(raw_line) <= {"-", "=", "|", "+", " "}:
-                continue
-            if "\t" in line:
-                cols = [c.strip() for c in line.split("\t")]
-            elif "|" in raw_line:
-                cols = [c.strip() for c in raw_line.strip("|").split("|")]
-            else:
-                cols = [c.strip() for c in re.split(r"\s{2,}", raw_line) if c.strip()]
-
-            if len(cols) < 2:
-                continue
-            vid = cols[0].strip()
-            name = cols[1].strip()
-            if not vid or vid.lower() in ("id", "voice_id") or not re.fullmatch(r"[a-zA-Z0-9_-]{4,32}", vid):
-                continue
-            key = vid.lower()
-            if key in seen_ids:
-                continue
-            seen_ids.add(key)
-            language = (cols[2].strip() if len(cols) >= 3 and cols[2].strip() else "Polish")
-            kind = (cols[3].strip() if len(cols) >= 4 and cols[3].strip() else "clone")
-            parsed.append(
-                {
-                    "id": vid,
-                    "name": name or vid,
-                    "language": language,
-                    "kind": kind,
-                }
-            )
-        return parsed
+        """Parsuje wyjście `voicestudio voices list` (TSV/tekst lub JSON) do {id, name, language, kind}."""
+        return parse_voices_cli_text(raw_output)
 
     @classmethod
     async def fetch_voicestudio_voices(
@@ -272,7 +107,7 @@ class VoiceStudioAudioEngine(BaseAudioEngine):
                         text=True,
                         encoding="utf-8",
                         errors="replace",
-                        timeout=max(15, int(timeout_sec)) + 5,
+                        timeout=max(2, int(timeout_sec)) + 1,
                     )
                     if res.returncode == 0:
                         parsed = cls.parse_voices_cli_output(res.stdout or "")
@@ -300,18 +135,11 @@ class VoiceStudioAudioEngine(BaseAudioEngine):
             raise FileNotFoundError(f"Brak polecenia '{cli_cmd}' w PATH.")
 
         if self._cached_voices_list is None:
-            voices, source, err = await self.fetch_voicestudio_voices(
-                cli_cmd=cli_cmd, timeout_sec=90, retry_on_startup=True
-            )
+            voices, source, err = await self.fetch_voicestudio_voices(cli_cmd=cli_cmd, timeout_sec=5, retry_on_startup=False)
             self._cached_voices_list = voices
             if source == "fallback" and err:
                 self._log(log_cb, f"[VoiceStudio CLI] Ostrzeżenie listy głosów ({err}) — używam lokalnej mapy ID.")
-
-        resolved_id = resolve_voicestudio_voice_id(
-            requested_voice,
-            voices=self._cached_voices_list,
-            log_cb=log_cb,
-        )
+        resolved_id = resolve_voicestudio_voice_id(requested_voice, voices=self._cached_voices_list, log_cb=log_cb)
         self._cached_cli_voice = resolved_id
         return resolved_id
 
@@ -328,28 +156,12 @@ class VoiceStudioAudioEngine(BaseAudioEngine):
             raise FileNotFoundError(f"Brak polecenia '{cli_cmd}' w PATH.")
 
         cmd = [
-            cli_cmd,
-            "speak",
-            "--voice",
-            voice,
-            "--speed",
-            f"{max(0.5, min(2.0, float(speed or 1.0))):.2f}",
-            "--timeout",
-            "120",
-            "--overwrite",
-            "-o",
-            str(output_path),
-            "--",
-            text,
+            cli_cmd, "speak", "--voice", voice,
+            "--speed", f"{max(0.5, min(2.0, float(speed or 1.0))):.2f}",
+            "--timeout", "120", "--overwrite", "-o", str(output_path), "--", text,
         ]
         res = await asyncio.to_thread(
-            subprocess.run,
-            cmd,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=130,
+            subprocess.run, cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=130,
         )
         if res.returncode != 0:
             for cand in (output_path, output_path.with_suffix(".mp3"), output_path.with_suffix(".wav")):
@@ -379,21 +191,25 @@ class VoiceStudioAudioEngine(BaseAudioEngine):
         target_voice = voice if voice is not None else str(cfg.get("voice", "auto"))
         target_speed = float(speed or cfg.get("speed", 1.0))
         fallback_enabled = bool(cfg.get("fallback_to_mock", True))
-        clean_text = (tts_text or text or "").strip() or "Slajd prezentacji."
+        clean_text = normalize_polish_tts_text(tts_text or text)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         slide_id = output_path.stem
 
-        if mode not in ("edge-tts", "mock"):
+        if ElevenLabsAudioEngine.is_elevenlabs_voice(target_voice, self.config):
+            if self._elevenlabs_engine is None:
+                self._elevenlabs_engine = ElevenLabsAudioEngine(self.config)
+            return await self._elevenlabs_engine.synthesize(
+                text=text, output_path=output_path, voice=target_voice, speed=target_speed, log_cb=log_cb, tts_text=tts_text,
+            )
+
+        if mode not in ("edge-tts", "mock") and not self._is_explicit_edge_voice(target_voice):
             try:
                 resolved_voice = await self._resolve_cli_voice(cli_cmd, target_voice, log_cb=log_cb)
                 await self._synthesize_cli(clean_text, output_path, resolved_voice, target_speed, cli_cmd)
+                await asyncio.to_thread(master_voice_ffmpeg, output_path, output_path, bool(cfg.get("mastering_enabled", True)))
                 duration = self.measure_audio_duration(output_path, clean_text, target_speed)
-                self._log(
-                    log_cb,
-                    f"[VoiceStudio CLI ({resolved_voice})] Lektor dla {slide_id} -> {output_path.name} "
-                    f"({output_path.stat().st_size} B, {duration:.2f}s).",
-                )
+                self._log(log_cb, f"[VoiceStudio CLI ({resolved_voice})] Lektor dla {slide_id} -> {output_path.name} ({output_path.stat().st_size} B, {duration:.2f}s).")
                 return AudioAsset(slide_id=slide_id, audio_path=str(output_path), duration_sec=duration, provider_mode="cli")
             except Exception as exc:
                 if mode == "cli" and not fallback_enabled:
@@ -407,19 +223,21 @@ class VoiceStudioAudioEngine(BaseAudioEngine):
             raise RuntimeError(f"Plik audio Edge-TTS ({mp3_path.name}) ma rozmiar <= 2 KB — synteza nie powiodła się.")
 
         duration = self.measure_audio_duration(mp3_path, clean_text, target_speed)
-        self._log(
-            log_cb,
-            f"[Edge-TTS ({edge_voice})] Wygenerowano lektora dla {slide_id} -> {mp3_path.name} "
-            f"({mp3_path.stat().st_size} B, {duration:.2f}s).",
-        )
+        self._log(log_cb, f"[Edge-TTS ({edge_voice})] Wygenerowano lektora dla {slide_id} -> {mp3_path.name} ({mp3_path.stat().st_size} B, {duration:.2f}s).")
         return AudioAsset(slide_id=slide_id, audio_path=str(mp3_path), duration_sec=duration, provider_mode="edge-tts")
+
+    @staticmethod
+    def _is_explicit_edge_voice(voice: str | None) -> bool:
+        val = (voice or "").strip().lower()
+        return val.startswith("pl-pl-") or val in ("edge_marek", "edge_zofia")
 
     @classmethod
     def _resolve_edge_voice(cls, voice: str | None) -> str:
         val = (voice or "").strip()
         if val.startswith("pl-PL-"):
             return val
-        if "zofia" in val.lower():
+        low = val.lower()
+        if "zofia" in low or "natalia" in low or "female" in low or "kobieta" in low:
             return "pl-PL-ZofiaNeural"
         return cls.DEFAULT_EDGE_VOICE
 
@@ -429,19 +247,11 @@ class VoiceStudioAudioEngine(BaseAudioEngine):
         delta_pct = int(round((safe_speed - 1.0) * 100))
         return f"+{delta_pct}%" if delta_pct >= 0 else f"{delta_pct}%"
 
-    async def _synthesize_edge_tts(
-        self,
-        text: str,
-        output_path: Path,
-        voice: str,
-        speed: float,
-    ) -> None:
+    async def _synthesize_edge_tts(self, text: str, output_path: Path, voice: str, speed: float) -> None:
         """Syntezuje polskie nagranie mowy za pomocą biblioteki `edge-tts`."""
         import edge_tts
 
-        rate = self._format_edge_rate(speed)
-        communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate)
-        await communicate.save(str(output_path))
+        await edge_tts.Communicate(text=text, voice=voice, rate=self._format_edge_rate(speed)).save(str(output_path))
 
     @staticmethod
     def measure_audio_duration(audio_path: Path, text: str = "", speed: float = 1.0) -> float:
@@ -460,18 +270,8 @@ class VoiceStudioAudioEngine(BaseAudioEngine):
         if ffprobe_bin and audio_path.exists():
             try:
                 res = subprocess.run(
-                    [
-                        ffprobe_bin,
-                        "-v",
-                        "quiet",
-                        "-print_format",
-                        "json",
-                        "-show_format",
-                        str(audio_path),
-                    ],
-                    capture_output=True,
-                    text=True,
-                    timeout=10,
+                    [ffprobe_bin, "-v", "quiet", "-print_format", "json", "-show_format", str(audio_path)],
+                    capture_output=True, text=True, timeout=10,
                 )
                 if res.returncode == 0 and res.stdout:
                     dur_val = float(json.loads(res.stdout).get("format", {}).get("duration", 0))

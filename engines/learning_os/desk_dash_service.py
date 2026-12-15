@@ -75,11 +75,12 @@ def _slugify_id(text: str) -> str:
 class DeskDashService:
     """Zarządza zestawami JSON oraz integracją Desk Dash w Learning OS."""
 
-    def __init__(self, base_dir: Path) -> None:
+    def __init__(self, base_dir: Path, data_dir: Path | None = None) -> None:
         self.base_dir = Path(base_dir)
-        self.data_file = self.base_dir / "data" / "desk_dash_decks.json"
-        self.ghosts_file = self.base_dir / "data" / "desk_dash_ghosts.json"
-        self.mistakes_file = self.base_dir / "data" / "desk_dash_mistakes.json"
+        self.data_dir = Path(data_dir) if data_dir is not None else self.base_dir / "data"
+        self.data_file = self.data_dir / "desk_dash_decks.json"
+        self.ghosts_file = self.data_dir / "desk_dash_ghosts.json"
+        self.mistakes_file = self.data_dir / "desk_dash_mistakes.json"
         self.data_file.parent.mkdir(parents=True, exist_ok=True)
         self._ensure_seeded()
 

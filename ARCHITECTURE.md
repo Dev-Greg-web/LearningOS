@@ -337,3 +337,23 @@ Plik `batch.json` stanowi standardowy kontrakt wejściowy dla silników opartych
 1. **Nowy silnik wizualny/audio**: utwórz plik w `engines/visual/` lub `engines/audio/` z wymaganym 4-sekcyjnym docstringiem modułowym (`Cel pliku`, `Format danych wejściowych`, `Format danych wyjściowych`, `Klucze używane z config.json`) i klasą dziedziczącą po `BaseVisualEngine` lub `BaseAudioEngine`. `EngineRegistry` zarejestruje go automatycznie.
 2. **Nowy endpoint**: dodaj trasę we właściwym pliku w `routers/` (lub utwórz nowy mały router i podepnij go w `routers/__init__.py` oraz `main.py`).
 3. **Nowy widok UI**: utwórz partial w `templates/partials/`, włącz go w `templates/index.html` przez `{% include %}` oraz dodaj skrypt JS w `static/js/modules/` podpięty w `templates/index.html` jako `<script defer src="..."></script>`.
+
+
+---
+
+## 8. Konfiguracja Vercel i Optymalizacje Wydajności
+
+- **`vercel.json` (23 L)**: region `fra1` (Frankfurt, EU) dla minimalnego TTFB oraz nagłówki `Cache-Control: public, max-age=31536000, immutable` dla `/static/(.*)` i zasobów `.woff2`, `.webp`, `.avif`, `.svg`.
+- **Optymalizacja GPU (`static/css/login.css`, 139 L)**: zastąpienie ciężkiego `filter: blur(110px)` na animowanych kulach tła (`.orb`) miękkimi gradientami `radial-gradient(...)` oraz dodanie `will-change: transform; transform: translateZ(0)`.
+- **Redukcja blokowania renderowania (`templates/index.html`, 118 L; `templates/login.html`, 157 L)**: atrybut `defer` na skrypcie `lucide@latest` oraz `preconnect` + `display=swap` dla Google Fonts.
+
+### Hybrydowa Baza Danych (Neon.tech PostgreSQL + SQLite) & Tryb Cloud (`IS_VERCEL`)
+- **`database/pg_adapter.py`**: lekki adapter `psycopg` (`PgConnection`, `is_postgres_enabled()`) tłumaczący zapytania `?` / `INSERT OR IGNORE` na składnię PostgreSQL z `sslmode=require`.
+- **`database/connection.py`**: automatyczny wybór **Neon.tech PostgreSQL** (gdy ustawiono `DATABASE_URL`) lub lokalnego SQLite (`data/learning_os.db`, a na Vercel awaryjnie `/tmp/learning_os.db`).
+- **`routers/system.py`**: flaga `IS_VERCEL` oraz lekki endpoint `GET /api/system/status` zwracający natychmiastowy status chmurowy (`cloud_disabled`, `neon_connected` / `sqlite_tmp`) bez odpytywania lokalnych portów.
+- **`static/js/main.js`**: nieblokujące wywołanie `fetch('/api/system/status', { signal: AbortSignal.timeout(2500) })` przy starcie UI.
+
+### Dedykowany Panel Super Administratora (`/admin`)
+- **`routers/admin.py`**: chroniony serwerowo widok `GET /admin` oraz API `/api/admin/overview`, `/api/admin/users`, `/api/admin/users/{id}/reset-password`, `/api/admin/logs` z ochroną konta `id=1`.
+- **`database/audit_log.py`**: repozytorium `AuditLogRepository` (`admin_audit_logs`) rejestrujące operacje na kontach i logowania.
+- **`templates/admin.html` + `static/css/admin.css` + `static/js/admin_console.js`**: pełnoekranowe centrum dowodzenia (KPI, kreator kont z generatorem haseł i kafelkami modułów, wyszukiwarka/filtry kont, dziennik bezpieczeństwa).

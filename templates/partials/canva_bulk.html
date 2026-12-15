@@ -1,0 +1,331 @@
+      <!-- WIDOK AKTYWNY: Canva Bulk Create (Szablon -> Prompt & Bulk Create -> Auto-Unzip & YouTube 18:00) -->
+      <section id="os-module-canva-bulk" aria-label="Canva Bulk Create" class="hidden h-full w-full flex flex-col overflow-hidden">
+        <header class="cosmic-topbar shrink-0 px-5 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" id="canva-bulk-back-home-btn"
+                    class="os-back-home-btn cosmic-btn-glass shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium">
+              <i data-lucide="arrow-left" class="h-3.5 w-3.5 shrink-0"></i>
+              <span>Wróć do Menu / Dashboard</span>
+            </button>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="font-display text-lg font-bold tracking-tight text-ink">Canva Bulk Create</h1>
+                <span id="cb-summary-pill" class="val-badge text-[10px] text-amber-300">0 klipów</span>
+              </div>
+              <p class="text-[11px] text-muted">Szablon Canvy → Prompt &amp; Bulk Create → Auto-Unzip (.zip) i zgoda → Publikacja YouTube o 18:00</p>
+            </div>
+          </div>
+
+          <!-- 3-etapowy przełącznik kroków -->
+          <nav class="cosmic-pill-nav inline-flex flex-wrap items-center gap-1 rounded-full p-1" aria-label="Etapy Canva Bulk Create">
+            <button type="button" data-cb-step="1"
+                    class="cb-step-btn ui-smooth rounded-full px-3.5 py-1.5 text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/40">
+              1. Szablon Canva
+            </button>
+            <button type="button" data-cb-step="2"
+                    class="cb-step-btn ui-smooth rounded-full px-3.5 py-1.5 text-xs font-medium text-muted hover:text-ink border border-transparent">
+              2. Prompt &amp; Bulk Create
+            </button>
+            <button type="button" data-cb-step="3"
+                    class="cb-step-btn ui-smooth rounded-full px-3.5 py-1.5 text-xs font-medium text-muted hover:text-ink border border-transparent">
+              3. Auto-Unzip &amp; YouTube 18:00
+            </button>
+          </nav>
+        </header>
+
+        <div class="flex-1 min-h-0 overflow-y-auto p-5 lg:px-8 lg:py-6">
+          <div class="w-full max-w-[1440px] mx-auto space-y-6">
+
+            <!-- KROK 1: Szablon w Canvie -->
+            <div id="cb-step-1" class="cb-step-panel saas-card p-6 sm:p-8 space-y-5">
+              <div class="flex flex-wrap items-start justify-between gap-4">
+                <div class="space-y-2 max-w-2xl">
+                  <span class="rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">Krok 1 z 3</span>
+                  <h2 class="font-display text-2xl font-bold text-ink">Otwórz szablon w Canvie</h2>
+                  <p class="text-sm text-muted leading-relaxed">
+                    Otwórz gotowy projekt szablonu w Canvie w nowej karcie. W kolejnym kroku skopiujesz prompt, wygenerujesz tabelę zagadek i wrócisz tutaj, aby uruchomić Bulk Create oraz wyeksportować paczkę <code class="text-ink">.zip</code>.
+                  </p>
+                </div>
+                <a id="cb-template-link" href="https://www.canva.com/design/DAHczVCpzf8/P_k8y6MlCldDpbbu_nGhJQ/edit" target="_blank" rel="noopener noreferrer"
+                   class="cosmic-btn-gold shrink-0 whitespace-nowrap inline-flex items-center gap-2 rounded-[10px] px-5 py-3 font-display text-sm font-bold">
+                  <i data-lucide="external-link" class="h-4 w-4 shrink-0"></i>
+                  <span>Otwórz szablon w Canvie</span>
+                </a>
+              </div>
+
+              <div class="flex justify-end pt-2 border-t hairline">
+                <button type="button" data-cb-next="2"
+                        class="ui-smooth rounded-lg border border-amber-400/40 bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/25">
+                  Dalej: Krok 2 — Prompt &amp; Bulk Create →
+                </button>
+              </div>
+            </div>
+
+            <!-- KROK 2: Prompt oraz Bulk Create w Canvie (bez kroku 2B) -->
+            <div id="cb-step-2" class="cb-step-panel hidden space-y-5">
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Prompt + Gemini / ChatGPT -->
+                <div class="saas-card p-6 space-y-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span class="rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300">Krok 2 z 3 · Prompt</span>
+                      <h2 class="font-display text-lg font-bold text-ink mt-1">Prompt na 30 zagadek w tabeli</h2>
+                    </div>
+                    <button type="button" id="cb-copy-prompt-btn"
+                            class="ui-smooth inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/25">
+                      <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+                      <span>Kopiuj prompt</span>
+                    </button>
+                  </div>
+
+                  <textarea id="cb-prompt-input" rows="4"
+                            class="w-full rounded-xl border hairline bg-[#090B10] p-3.5 text-xs text-ink leading-relaxed focus:border-amber-400/70 focus:outline-none">Daj mi trzydzieści zagadek i odpowiedzi w tabeli. Dodaj zmieszaną albo pytającą emotkę na końcu pytań i dodawaj emotki do odpowiedzi, gdzie jest to możliwe.</textarea>
+                  <p id="cb-copy-confirm" class="hidden text-xs font-semibold text-emerald-400">Skopiowano prompt do schowka!</p>
+
+                  <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                    <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer"
+                       class="ui-smooth inline-flex items-center gap-1.5 rounded-lg border hairline bg-control px-3.5 py-2 text-xs font-semibold text-ink hover:border-amber-400/50 hover:text-amber-300">
+                      <i data-lucide="sparkles" class="h-3.5 w-3.5 text-amber-300"></i>
+                      <span>Otwórz Gemini</span>
+                    </a>
+                    <a href="https://chatgpt.com" target="_blank" rel="noopener noreferrer"
+                       class="ui-smooth inline-flex items-center gap-1.5 rounded-lg border hairline bg-control px-3.5 py-2 text-xs font-semibold text-ink hover:border-emerald-400/50 hover:text-emerald-300">
+                      <i data-lucide="message-square" class="h-3.5 w-3.5 text-emerald-300"></i>
+                      <span>Otwórz ChatGPT</span>
+                    </a>
+                  </div>
+                </div>
+
+                <!-- Checklista Bulk Create w Canvie -->
+                <div class="saas-card p-6 space-y-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span class="rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">Przewodnik w Canvie</span>
+                      <h2 class="font-display text-lg font-bold text-ink mt-1">Wykonaj Bulk Create w Canvie</h2>
+                    </div>
+                    <a href="https://www.canva.com/design/DAHczVCpzf8/P_k8y6MlCldDpbbu_nGhJQ/edit" target="_blank" rel="noopener noreferrer"
+                       class="text-xs font-medium text-amber-300 hover:underline">
+                      Wróć do szablonu ↗
+                    </a>
+                  </div>
+
+                  <ol id="cb-bulk-checklist" class="space-y-2.5 text-xs">
+                    <li class="flex items-start gap-2.5 rounded-xl border hairline bg-canvas/70 px-3.5 py-2.5">
+                      <span class="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/20 text-[11px] font-bold text-amber-300">1</span>
+                      <span class="text-ink pt-0.5">Wróć do szablonu w Canvie.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5 rounded-xl border hairline bg-canvas/70 px-3.5 py-2.5">
+                      <span class="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/20 text-[11px] font-bold text-amber-300">2</span>
+                      <span class="text-ink pt-0.5">Kliknij <strong class="text-amber-300">Bulk Create</strong> (Tworzenie zbiorcze) w lewym panelu Canvy.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5 rounded-xl border hairline bg-canvas/70 px-3.5 py-2.5">
+                      <span class="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/20 text-[11px] font-bold text-amber-300">3</span>
+                      <span class="text-ink pt-0.5">Wpisz / wklej tabelę z zagadkami i odpowiedziami skopiowaną z Gemini lub ChatGPT.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5 rounded-xl border hairline bg-canvas/70 px-3.5 py-2.5">
+                      <span class="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/20 text-[11px] font-bold text-amber-300">4</span>
+                      <span class="text-ink pt-0.5">Podepnij dane z kolumn do odpowiednich pól/warstw w szablonie.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5 rounded-xl border hairline bg-canvas/70 px-3.5 py-2.5">
+                      <span class="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/20 text-[11px] font-bold text-amber-300">5</span>
+                      <span class="text-ink pt-0.5">Wyeksportuj plik jako osobne pliki — paczka pobierze się jako <code class="text-amber-300">.zip</code> w Twoim folderze pobierania.</span>
+                    </li>
+                  </ol>
+
+                  <div class="flex justify-end pt-1">
+                    <button type="button" id="cb-go-step-3-btn" data-cb-next="3"
+                            class="ui-smooth rounded-[10px] bg-gradient-to-r from-[#F59E0B] to-[#D97706] px-5 py-2.5 font-display text-xs font-bold text-[#0B0E14] shadow-lg shadow-amber-500/20">
+                      Dalej: Krok 3 — Auto-Unzip &amp; YouTube 18:00 →
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- KROK 3: Trwała ścieżka pobierania, Auto-Unzip, Zgoda i Planowanie 18:00 -->
+            <div id="cb-step-3" class="cb-step-panel hidden space-y-5">
+
+              <!-- Żądanie zgody użytkownika przed przeniesieniem do docelowego folderu wideo -->
+              <div id="cb-move-consent-card" class="hidden rounded-2xl border-2 border-amber-400/60 bg-amber-500/10 p-5 space-y-3.5 shadow-xl">
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                  <div class="space-y-1">
+                    <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+                      <i data-lucide="shield-alert" class="h-4 w-4"></i>
+                      <span>Wymagana zgoda przed przeniesieniem plików</span>
+                    </div>
+                    <h3 class="font-display text-base font-bold text-ink">Rozpakowano nowe klipy z archiwum .zip Canvy</h3>
+                    <p class="text-xs text-muted">
+                      Docelowy folder wideo: <code id="cb-pending-target-dir" class="text-amber-200 font-mono"></code>
+                    </p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button type="button" id="cb-consent-cancel-btn"
+                            class="ui-smooth rounded-lg border hairline bg-surface px-4 py-2 text-xs font-semibold text-muted hover:border-red-400/50 hover:text-red-300">
+                      Anuluj
+                    </button>
+                    <button type="button" id="cb-consent-approve-btn"
+                            class="ui-smooth rounded-[10px] bg-gradient-to-r from-[#F59E0B] to-[#D97706] px-4 py-2 font-display text-xs font-bold text-[#0B0E14] shadow-lg shadow-amber-500/25">
+                      Zezwól i przenieś
+                    </button>
+                  </div>
+                </div>
+                <div id="cb-pending-files-list" class="max-h-40 overflow-y-auto rounded-xl border hairline bg-[#090B10] p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 text-[11px] font-mono text-ink"></div>
+              </div>
+
+              <div class="grid grid-cols-1 xl:grid-cols-[440px_1fr] gap-6">
+                <!-- Lewa kolumna: Trwałe ścieżki folderów + Planowanie/Publikacja YouTube 18:00 -->
+                <div class="space-y-5">
+                  <div class="saas-card p-5 space-y-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <h2 class="font-display text-sm font-bold text-ink">1. Trwałe foldery &amp; Auto-Unzip (.zip)</h2>
+                      <span id="cb-zip-count-badge" class="val-badge text-[10px] text-muted">0 .zip</span>
+                    </div>
+
+                    <div class="space-y-2.5 text-xs">
+                      <div>
+                        <label for="cb-downloads-dir-input" class="block text-[11px] text-muted mb-1">Folder pobierania (zapamiętany na stałe — np. Downloads)</label>
+                        <input id="cb-downloads-dir-input" type="text" placeholder="np. C:\Users\Asus\Downloads"
+                               class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink font-mono focus:border-amber-400/70 focus:outline-none" />
+                      </div>
+                      <div>
+                        <label for="cb-target-dir-input" class="block text-[11px] text-muted mb-1">Docelowy folder na klipy wideo (pod YouTube)</label>
+                        <input id="cb-target-dir-input" type="text" placeholder="np. D:\FullStackRoad\VideoFactory\output\canva_bulk_clips"
+                               class="w-full rounded-lg border hairline bg-canvas px-3 py-2 text-xs text-ink font-mono focus:border-amber-400/70 focus:outline-none" />
+                      </div>
+                      <label class="flex items-center gap-2 text-[11px] text-muted cursor-pointer pt-0.5">
+                        <input id="cb-auto-watch-toggle" type="checkbox" checked class="accent-amber-500 rounded" />
+                        <span>Automatycznie monitoruj folder pobierania i rozpakowuj nowe pliki .zip</span>
+                      </label>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                      <button type="button" id="cb-save-folders-btn"
+                              class="ui-smooth rounded-lg border hairline bg-control px-3 py-2 text-xs font-medium text-ink hover:border-amber-400/50">
+                        Zapisz ścieżki na stałe
+                      </button>
+                      <button type="button" id="cb-scan-zips-btn"
+                              class="ui-smooth rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/25">
+                        Skanuj i rozpakuj nowe .zip
+                      </button>
+                    </div>
+                    <p id="cb-folders-status" class="hidden text-[11px]"></p>
+                  </div>
+
+                  <div class="saas-card p-5 space-y-3.5">
+                    <div class="flex items-center justify-between">
+                      <h2 class="font-display text-sm font-bold text-ink">2. Kolejka &amp; planowanie YouTube (18:00)</h2>
+                      <span id="cb-pub-state-pill" class="val-badge text-[10px] text-muted">idle</span>
+                    </div>
+
+                    <div class="space-y-2.5 text-xs">
+                      <div>
+                        <label for="cb-yt-title" class="block text-[11px] text-muted mb-1">Szablon tytułu (<code class="text-ink">{index}</code>, <code class="text-ink">{filename}</code>, <code class="text-ink">{scheduled_at}</code>)</label>
+                        <input id="cb-yt-title" type="text" value="Zagadka #{index} 🤔 Sprawdź czy zgadniesz! #shorts"
+                               class="w-full rounded-lg border hairline bg-canvas px-3 py-1.5 text-xs text-ink focus:border-amber-400/70 focus:outline-none" />
+                      </div>
+                      <div>
+                        <label for="cb-yt-desc" class="block text-[11px] text-muted mb-1">Szablon opisu</label>
+                        <textarea id="cb-yt-desc" rows="2"
+                                  class="w-full rounded-lg border hairline bg-canvas px-3 py-1.5 text-xs text-ink focus:border-amber-400/70 focus:outline-none"></textarea>
+                      </div>
+                      <div>
+                        <label for="cb-yt-tags" class="block text-[11px] text-muted mb-1">Tagi (po przecinku)</label>
+                        <input id="cb-yt-tags" type="text" value="zagadka,shorts,quiz,ciekawostki"
+                               class="w-full rounded-lg border hairline bg-canvas px-3 py-1.5 text-xs text-ink focus:border-amber-400/70 focus:outline-none" />
+                      </div>
+
+                      <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label for="cb-yt-privacy" class="block text-[11px] text-muted mb-1">Prywatność</label>
+                          <select id="cb-yt-privacy"
+                                  class="w-full rounded-lg border hairline bg-canvas px-2.5 py-1.5 text-xs text-ink focus:border-amber-400/70 focus:outline-none">
+                            <option value="unlisted">Niepubliczny (unlisted)</option>
+                            <option value="private">Prywatny (private)</option>
+                            <option value="public">Publiczny (public)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label for="cb-yt-mode" class="block text-[11px] text-muted mb-1">Tryb wysyłki</label>
+                          <select id="cb-yt-mode"
+                                  class="w-full rounded-lg border hairline bg-canvas px-2.5 py-1.5 text-xs text-ink focus:border-amber-400/70 focus:outline-none">
+                            <option value="youtube_studio_bot">Chrome YouTube Studio</option>
+                            <option value="simulate">Symulacja kolejki (Test)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label for="cb-yt-interval" class="block text-[11px] text-muted mb-1">Interwał (sekundy)</label>
+                          <input id="cb-yt-interval" type="number" min="0" max="86400" value="60"
+                                 class="w-full rounded-lg border hairline bg-canvas px-2.5 py-1.5 text-xs text-ink tabular focus:border-amber-400/70 focus:outline-none" />
+                        </div>
+                        <div>
+                          <label for="cb-yt-daily-limit" class="block text-[11px] text-muted mb-1">Limit dzienny</label>
+                          <input id="cb-yt-daily-limit" type="number" min="1" max="100" value="30"
+                                 class="w-full rounded-lg border hairline bg-canvas px-2.5 py-1.5 text-xs text-ink tabular focus:border-amber-400/70 focus:outline-none" />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 pt-2 border-t hairline">
+                      <button type="button" id="cb-yt-save-btn"
+                              class="ui-smooth rounded-lg border hairline bg-control px-3 py-1.5 text-xs font-medium text-ink hover:border-amber-400/45">
+                        Zapisz ustawienia
+                      </button>
+                      <button type="button" id="cb-pub-start-btn"
+                              class="ui-smooth rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#D97706] px-3.5 py-1.5 font-display text-xs font-bold text-[#0B0E14]">
+                        Start publikacji YouTube
+                      </button>
+                      <button type="button" id="cb-pub-pause-btn"
+                              class="ui-smooth rounded-lg border hairline bg-control px-2.5 py-1.5 text-xs text-muted hover:text-ink">
+                        Pauza
+                      </button>
+                      <button type="button" id="cb-pub-resume-btn"
+                              class="ui-smooth rounded-lg border hairline bg-control px-2.5 py-1.5 text-xs text-muted hover:text-ink">
+                        Wznów
+                      </button>
+                      <button type="button" id="cb-pub-stop-btn"
+                              class="ui-smooth rounded-lg border border-red-400/35 bg-red-500/10 px-2.5 py-1.5 text-xs text-red-300 hover:bg-red-500/20">
+                        Stop
+                      </button>
+                      <button type="button" id="cb-pub-retry-btn"
+                              class="ui-smooth rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1.5 text-xs text-cyan-300 hover:bg-cyan-500/20">
+                        Ponów błędy
+                      </button>
+                    </div>
+
+                    <div id="cb-pub-logs" class="h-36 overflow-y-auto rounded-xl border hairline bg-[#07080C] p-2.5 font-mono text-[11px] text-muted space-y-1">
+                      <div>Zapisz ścieżkę pobierania, rozpakuj paczkę .zip i potwierdź przeniesienie klipów.</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Prawa kolumna: Kolejka klipów z wyznaczoną datą publikacji 18:00 -->
+                <div class="saas-card p-5 space-y-3 overflow-hidden flex flex-col">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="font-display text-sm font-bold text-ink">Kolejka klipów i harmonogram 18:00</h2>
+                    <span id="cb-counts-bar" class="text-[11px] text-muted tabular">Oczekuje zgody: 0 · Zaplanowano: 0 · Wysłano: 0 · Błąd: 0</span>
+                  </div>
+                  <div class="overflow-x-auto max-h-[640px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                      <thead class="sticky top-0 bg-surface border-b hairline text-[11px] text-muted">
+                        <tr>
+                          <th class="py-2 pr-3 font-medium">#</th>
+                          <th class="py-2 pr-3 font-medium">Plik MP4</th>
+                          <th class="py-2 pr-3 font-medium">Termin publikacji</th>
+                          <th class="py-2 font-medium">Status / YouTube</th>
+                        </tr>
+                      </thead>
+                      <tbody id="cb-clips-table" class="divide-y divide-[#1E2433]">
+                        <tr>
+                          <td colspan="4" class="py-6 text-center text-muted">Brak przeniesionych klipów. Wyeksportuj .zip z Canvy, zeskanuj folder pobierania i potwierdź przeniesienie.</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+

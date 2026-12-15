@@ -84,6 +84,8 @@ class VisualAsset(BaseModel):
     title: str = ""
     width: int = 1920
     height: int = 1080
+    dialogues: list[dict[str, Any]] = Field(default_factory=list)
+    focus_box: list[float] | None = None
 
     def get_subtitle_text(self) -> str:
         """Zwraca wyłącznie tekst napisów na ekranie (z zachowaniem zgodności dla starszego `narration`)."""

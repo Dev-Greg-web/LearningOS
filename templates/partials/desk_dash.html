@@ -1,0 +1,46 @@
+      <!-- WIDOK AKTYWNY: Desk Dash (Prawdziwa aplikacja z d:\FullStackRoad\DeskDash osadzona w zakładce) -->
+      <section id="os-module-desk-dash" aria-label="Desk Dash" class="hidden h-full w-full flex flex-col overflow-hidden">
+        <header class="shrink-0 border-b hairline bg-[#0E121B]/95 backdrop-blur-md px-5 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" id="desk-dash-back-home-btn"
+                    class="os-back-home-btn ui-smooth shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg border hairline bg-surface px-3 py-1.5 text-xs font-medium text-muted hover:border-amber-400/45 hover:text-amber-300">
+              <i data-lucide="arrow-left" class="h-3.5 w-3.5 shrink-0"></i>
+              <span>Wróć do Menu / Dashboard</span>
+            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="font-display text-lg font-bold tracking-tight text-ink">Desk Dash</h1>
+              <span class="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">Szkolny Quiz Runner 3D</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="dd-app-url-input" type="text" value="/desk-dash-app/" placeholder="/desk-dash-app/ lub http://localhost:5173"
+                   class="w-44 sm:w-56 rounded-lg border hairline bg-canvas px-3 py-1.5 text-xs text-ink focus:border-amber-400/70 focus:outline-none" />
+            <button type="button" id="dd-save-config-btn"
+                    class="ui-smooth shrink-0 rounded-lg border hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:border-amber-400/50">
+              Zapisz
+            </button>
+            <button type="button" id="dd-reload-iframe-btn"
+                    class="ui-smooth shrink-0 rounded-lg border hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:border-amber-400/50">
+              Odśwież
+            </button>
+            <button type="button" id="dd-fullscreen-btn"
+                    class="ui-smooth shrink-0 rounded-lg border hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:border-amber-400/50">
+              Pełny ekran
+            </button>
+            <a id="dd-open-app-btn" href="/desk-dash-app/" target="_blank" rel="noopener noreferrer"
+               class="ui-smooth shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-[10px] bg-gradient-to-r from-[#F59E0B] to-[#D97706] px-3.5 py-1.5 font-display text-xs font-bold text-[#0B0E14] shadow-lg shadow-amber-500/20 hover:shadow-amber-500/35">
+              <i data-lucide="external-link" class="h-3.5 w-3.5 shrink-0"></i>
+              <span>Nowa karta</span>
+            </a>
+          </div>
+        </header>
+
+        <div class="flex-1 min-h-0 w-full relative bg-[#0B0E14]">
+          <iframe id="desk-dash-iframe"
+                  data-src="/desk-dash-app/"
+                  title="Desk Dash — Szkolny Quiz Runner 3D"
+                  class="h-full w-full border-0 block"
+                  allow="fullscreen; autoplay"></iframe>
+        </div>
+      </section>
