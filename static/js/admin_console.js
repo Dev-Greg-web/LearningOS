@@ -97,7 +97,7 @@
       return `<div class="profile-card rounded-2xl p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
-            <div class="p-[2px] rounded-full ${ringCls}"><div class="flex h-10 w-10 items-center justify-center rounded-full bg-[#090c14] text-xs font-extrabold text-white">${u.username.slice(0, 2).toUpperCase()}</div></div>
+            <div class="p-[2px] rounded-full ${ringCls}"><div class="flex h-12 w-12 items-center justify-center rounded-full bg-[#090c14] text-sm font-extrabold text-white">${u.username.slice(0, 2).toUpperCase()}</div></div>
             <div>
               <div class="flex flex-wrap items-center gap-2"><span class="text-sm font-bold text-white">${u.username}</span>${roleBadge}${statusBadge}</div>
               <div class="mt-1 flex flex-wrap gap-2 text-[11px] text-gray-400">

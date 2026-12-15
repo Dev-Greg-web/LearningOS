@@ -1,4 +1,4 @@
-/* Learning OS — Super Admin Command Center (Cyber-Glassmorphism) */
+/* Learning OS — Super Admin Command Center (Cyber-Glassmorphism v3) */
 
 body.admin-body {
   background-color: #07080d;
@@ -62,11 +62,23 @@ body.admin-body {
 
 .glass-card {
   position: relative;
-  background: rgba(13, 16, 26, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  background: rgba(13, 16, 26, 0.84);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
+}
+
+.glass-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(255, 153, 0, 0.7), rgba(139, 92, 246, 0.65), rgba(16, 185, 129, 0.5));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
 }
 
 .card-top-glow {
@@ -74,67 +86,47 @@ body.admin-body {
   top: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: 55%;
+  width: 56%;
   height: 2px;
-  background: linear-gradient(90deg, transparent, rgba(245, 158, 11, 0.85), rgba(139, 92, 246, 0.85), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 153, 0, 0.9), rgba(139, 92, 246, 0.85), transparent);
+  box-shadow: 0 0 18px rgba(255, 153, 0, 0.75);
 }
 
-/* 4 KPI Cards with 1.5px gradient border (mask-composite: exclude) */
-.kpi-card {
-  position: relative;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.kpi-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  padding: 1.5px;
-  border-radius: inherit;
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
-
+.kpi-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
 .kpi-card:hover { transform: translateY(-3px); }
-.kpi-amber::before { background: linear-gradient(135deg, rgba(245, 158, 11, 0.7), rgba(245, 158, 11, 0.12)); }
-.kpi-amber { box-shadow: 0 12px 32px rgba(245, 158, 11, 0.1); }
-.kpi-purple::before { background: linear-gradient(135deg, rgba(139, 92, 246, 0.7), rgba(139, 92, 246, 0.12)); }
-.kpi-purple { box-shadow: 0 12px 32px rgba(139, 92, 246, 0.1); }
-.kpi-emerald::before { background: linear-gradient(135deg, rgba(16, 185, 129, 0.7), rgba(16, 185, 129, 0.12)); }
-.kpi-emerald { box-shadow: 0 12px 32px rgba(16, 185, 129, 0.1); }
-.kpi-sky::before { background: linear-gradient(135deg, rgba(56, 189, 248, 0.7), rgba(236, 72, 153, 0.45)); }
-.kpi-sky { box-shadow: 0 12px 32px rgba(56, 189, 248, 0.1); }
+.kpi-amber { background: linear-gradient(160deg, rgba(245, 158, 11, 0.12), rgba(13, 16, 26, 0.88)); box-shadow: 0 14px 36px rgba(245, 158, 11, 0.25); }
+.kpi-purple { background: linear-gradient(160deg, rgba(139, 92, 246, 0.12), rgba(13, 16, 26, 0.88)); box-shadow: 0 14px 36px rgba(139, 92, 246, 0.25); }
+.kpi-emerald { background: linear-gradient(160deg, rgba(16, 185, 129, 0.12), rgba(13, 16, 26, 0.88)); box-shadow: 0 14px 36px rgba(16, 185, 129, 0.25); }
+.kpi-sky { background: linear-gradient(160deg, rgba(56, 189, 248, 0.12), rgba(13, 16, 26, 0.88)); box-shadow: 0 14px 36px rgba(56, 189, 248, 0.25); }
 
-/* Segmented Role Control */
 .role-seg-btn {
   transition: all 0.2s ease;
   color: #9ca3af;
+  border: 1px solid transparent;
 }
 .role-seg-btn.active {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(139, 92, 246, 0.24));
-  color: #fde68a;
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  box-shadow: 0 0 16px rgba(245, 158, 11, 0.2);
+  background: linear-gradient(135deg, rgba(255, 157, 0, 0.32), rgba(139, 92, 246, 0.28));
+  color: #fef3c7;
+  border-color: rgba(245, 158, 11, 0.6);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.28);
 }
 
-/* Module Toggle Rows + Cyber Switch */
 .module-row {
   transition: all 0.18s ease;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(15, 19, 32, 0.65);
+  background: rgba(15, 19, 32, 0.72);
 }
 .module-row.active {
-  border-color: rgba(245, 158, 11, 0.55);
-  background: linear-gradient(90deg, rgba(245, 158, 11, 0.12), rgba(139, 92, 246, 0.1));
-  box-shadow: 0 0 20px rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.65);
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.16), rgba(139, 92, 246, 0.14));
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.18);
 }
+
 .cyber-switch {
-  width: 38px;
-  height: 20px;
+  width: 40px;
+  height: 22px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
   position: relative;
   transition: background 0.2s ease;
   flex-shrink: 0;
@@ -142,8 +134,8 @@ body.admin-body {
 .cyber-switch::after {
   content: "";
   position: absolute;
-  top: 2px;
-  left: 2px;
+  top: 3px;
+  left: 3px;
   width: 16px;
   height: 16px;
   border-radius: 9999px;
@@ -151,54 +143,57 @@ body.admin-body {
   transition: transform 0.2s ease, background 0.2s ease;
 }
 .module-row.active .cyber-switch {
-  background: linear-gradient(90deg, #f59e0b, #ec4899);
+  background: linear-gradient(90deg, #ff9d00, #e11d48);
 }
 .module-row.active .cyber-switch::after {
   transform: translateX(18px);
   background: #ffffff;
 }
 
-/* Shimmer Submit Button */
+#create-user-btn,
 .btn-shimmer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  background: linear-gradient(135deg, #ff9d00 0%, #ff6a00 55%, #e11d48 100%);
+  color: #ffffff;
+  font-weight: 700;
+  border: none;
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 8px 28px rgba(255, 123, 0, 0.45);
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #ff9d00 0%, #ff6a00 55%, #e11d48 100%);
-  box-shadow: 0 8px 28px rgba(255, 123, 0, 0.42);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
-.btn-shimmer::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 60%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-  transition: left 0.55s ease;
+#create-user-btn:hover,
+.btn-shimmer:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 34px rgba(255, 123, 0, 0.65);
 }
-.btn-shimmer:hover::after { left: 130%; }
 
-/* Profile Cards & Avatar Rings */
 .profile-card {
-  background: rgba(15, 19, 32, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(15, 19, 32, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 .profile-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(245, 158, 11, 0.35);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  border-color: rgba(245, 158, 11, 0.45);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
 }
 .avatar-ring-super {
   background: linear-gradient(135deg, #f59e0b, #ff6a00);
-  box-shadow: 0 0 16px rgba(245, 158, 11, 0.45);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.5);
 }
 .avatar-ring-user {
   background: linear-gradient(135deg, #8b5cf6, #06b6d4);
-  box-shadow: 0 0 14px rgba(139, 92, 246, 0.35);
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.4);
 }
 .filter-pill.active {
-  background: rgba(245, 158, 11, 0.22);
-  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(245, 158, 11, 0.6);
   color: #fde68a;
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.2);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.24);
 }
