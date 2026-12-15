@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
   <meta name="description" content="Learning OS — bezpieczne logowanie do centrum nauki i produkcji wideo." />
+  <link rel="prefetch" href="/index.html" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
@@ -149,6 +150,18 @@
         submitLabel.textContent = 'Zaloguj się';
       }
     });
+    let _warmedUp = false;
+    function warmUpBackend() {
+      if (_warmedUp) return;
+      _warmedUp = true;
+      fetch('/api/system/status', { priority: 'low' }).catch(() => {});
+    }
+    document.getElementById('username')?.addEventListener('input', warmUpBackend, { once: true });
+    document.getElementById('password')?.addEventListener('input', warmUpBackend, { once: true });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+    }
   </script>
 </body>
 </html>

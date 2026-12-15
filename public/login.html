@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Logowanie — Learning OS</title>
+  <link rel="stylesheet" href="/static/css/tailwind.min.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <meta name="description" content="Learning OS — bezpieczne logowanie do centrum nauki i produkcji wideo." />
+  <link rel="prefetch" href="/index.html" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="/static/css/login.css" />
+</head>
+<body class="login-body relative min-h-screen w-full text-gray-100 antialiased flex items-center justify-center p-4 overflow-hidden">
+  <!-- Ambient Mesh Glow Orbs -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+    <div class="orb orb-purple"></div>
+    <div class="orb orb-amber"></div>
+    <div class="orb orb-emerald"></div>
+  </div>
+
+  <main class="login-card relative z-10 w-full max-w-md rounded-2xl p-8">
+    <div class="card-top-glow" aria-hidden="true"></div>
+
+    <div class="mb-7">
+      <div class="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-gradient-to-r from-amber-500/20 to-purple-500/15 px-3 py-1 text-[11px] font-semibold tracking-wide text-amber-200 shadow-[0_0_18px_rgba(245,158,11,0.28)] mb-4">
+        <span>✦ Learning OS</span>
+      </div>
+
+      <div class="flex items-center gap-3.5">
+        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/35 via-orange-500/25 to-purple-600/30 text-amber-200 border border-amber-400/40 shadow-[inset_0_0_14px_rgba(245,158,11,0.28),0_0_22px_rgba(139,92,246,0.25)]">
+          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+        </div>
+        <div>
+          <h1 class="brand-title font-display text-2xl font-extrabold tracking-tight">Learning OS</h1>
+          <p class="text-xs text-[#94a3b8] mt-0.5">AI Video Factory — Centrum dowodzenia</p>
+        </div>
+      </div>
+    </div>
+
+    <form id="login-form" class="space-y-4">
+      <div>
+        <label for="login-input" class="block text-xs font-medium text-gray-300 mb-1.5">Login</label>
+        <div class="relative">
+          <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-amber-300/75">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </span>
+          <input
+            id="login-input"
+            name="login"
+            type="text"
+            autocomplete="username"
+            placeholder="Wpisz login"
+            required
+            class="login-input w-full rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-gray-100 placeholder:text-gray-500 focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label for="password-input" class="block text-xs font-medium text-gray-300 mb-1.5">Hasło</label>
+        <div class="relative">
+          <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-purple-300/75">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>
+          </span>
+          <input
+            id="password-input"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Wpisz hasło"
+            required
+            class="login-input w-full rounded-xl pl-10 pr-11 py-2.5 text-sm text-gray-100 placeholder:text-gray-500 focus:outline-none"
+          />
+          <button
+            id="toggle-password-btn"
+            type="button"
+            aria-label="Pokaż lub ukryj hasło"
+            class="absolute inset-y-0 right-2.5 flex items-center px-1.5 text-gray-400 hover:text-amber-300 transition focus:outline-none"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <p id="login-error" class="hidden rounded-xl border border-red-500/50 bg-red-500/15 px-3.5 py-2.5 text-xs text-red-200 shadow-[0_0_22px_rgba(239,68,68,0.22)]"></p>
+
+      <button
+        id="login-submit"
+        type="submit"
+        class="login-btn w-full flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+      >
+        <svg id="login-submit-icon" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></svg>
+        <span id="login-submit-label">Zaloguj się</span>
+      </button>
+    </form>
+  </main>
+
+  <script>
+    const EYE_SVG = '<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
+    const EYE_OFF_SVG = '<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
+
+    const form = document.getElementById('login-form');
+    const loginInput = document.getElementById('login-input');
+    const passwordInput = document.getElementById('password-input');
+    const toggleBtn = document.getElementById('toggle-password-btn');
+    const errorBox = document.getElementById('login-error');
+    const submitBtn = document.getElementById('login-submit');
+    const submitLabel = document.getElementById('login-submit-label');
+
+    toggleBtn.addEventListener('click', () => {
+      const isHidden = passwordInput.type === 'password';
+      passwordInput.type = isHidden ? 'text' : 'password';
+      toggleBtn.innerHTML = isHidden ? EYE_OFF_SVG : EYE_SVG;
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      errorBox.classList.add('hidden');
+      errorBox.textContent = '';
+      submitBtn.disabled = true;
+      submitLabel.textContent = 'Logowanie...';
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            login: loginInput.value,
+            password: passwordInput.value
+          })
+        });
+
+        if (res.ok) {
+          window.location.href = '/';
+          return;
+        }
+
+        const data = await res.json().catch(() => ({}));
+        errorBox.textContent = data.detail || 'Nieprawidłowy login lub hasło';
+        errorBox.classList.remove('hidden');
+      } catch (_err) {
+        errorBox.textContent = 'Błąd połączenia z serwerem';
+        errorBox.classList.remove('hidden');
+      } finally {
+        submitBtn.disabled = false;
+        submitLabel.textContent = 'Zaloguj się';
+      }
+    });
+    let _warmedUp = false;
+    function warmUpBackend() {
+      if (_warmedUp) return;
+      _warmedUp = true;
+      fetch('/api/system/status', { priority: 'low' }).catch(() => {});
+    }
+    document.getElementById('username')?.addEventListener('input', warmUpBackend, { once: true });
+    document.getElementById('password')?.addEventListener('input', warmUpBackend, { once: true });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>

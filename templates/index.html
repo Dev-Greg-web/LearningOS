@@ -65,5 +65,10 @@
   <script defer src="/static/js/core/sse_drawer.js"></script>
   <script defer src="/static/js/admin_panel.js"></script>
   <script defer src="/static/js/main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+    }
+  </script>
 </body>
 </html>
