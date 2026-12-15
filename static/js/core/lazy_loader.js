@@ -47,11 +47,10 @@
       '/static/js/nm/node_actions.js',
     ],
     'book-reader': [
-      '/static/js/reader/pdf_bridge.js',
-      '/static/js/reader/page_flip_3d.js',
-      '/static/js/reader/notes_panel.js',
-      '/static/js/reader/book_workbook.js',
-      '/static/js/reader/book_reader.js',
+      '/static/js/reader/pdf_bridge.js?v=5',
+      '/static/js/reader/page_flip_3d.js?v=5',
+      '/static/js/reader/notes_panel.js?v=5',
+      '/static/js/reader/book_reader.js?v=5',
     ],
   };
 

@@ -242,6 +242,15 @@
     link.click();
   }
 
+  function resolvePageNum(overlayId, numElId) {
+    const ov = document.getElementById(overlayId);
+    const cur = Number(ov?.dataset.page || 0);
+    if (cur > 0) return cur;
+    const raw = document.getElementById(numElId)?.textContent || '';
+    const parsed = parseInt(raw.replace(/\D+/g, ''), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  }
+
   function initToolbar() {
     bindOverlayEvents('br-overlay-left', 'br-canvas-left');
     bindOverlayEvents('br-overlay-right', 'br-canvas-current');
@@ -259,8 +268,8 @@
           b.classList.toggle('border-amber-400/40', active);
         });
         renderSpreadOverlays(
-          Number(document.getElementById('br-overlay-left')?.dataset.page || 0),
-          Number(document.getElementById('br-overlay-right')?.dataset.page || 0)
+          resolvePageNum('br-overlay-left', 'br-num-left'),
+          resolvePageNum('br-overlay-right', 'br-num-right') || 1
         );
       });
     });
@@ -290,6 +299,7 @@
     });
   }
 
+  initToolbar();
   document.addEventListener('DOMContentLoaded', initToolbar);
   window.BookWorkbook = { loadForBook, renderSpreadOverlays, exportCurrentPagePng };
 })();

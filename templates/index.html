@@ -60,16 +60,20 @@
   </script>
   <script defer src="/static/js/core/state.js"></script>
   <script defer src="/static/js/core/sound_fx.js"></script>
-  <script defer src="/static/js/core/lazy_loader.js"></script>
+  <script defer src="/static/js/core/lazy_loader.js?v=5"></script>
   <script defer src="/static/js/core/navigation.js"></script>
   <script defer src="/static/js/core/sse_drawer.js"></script>
   <script defer src="/static/js/admin_panel.js"></script>
+  <script defer src="/static/js/reader/book_workbook.js?v=5"></script>
   <script defer src="/static/js/main.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations()
         .then((rs) => rs.forEach((r) => r.unregister()))
         .catch(() => {});
+    }
+    if ('caches' in window) {
+      caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
     }
   </script>
 </body>
