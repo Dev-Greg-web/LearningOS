@@ -25,6 +25,8 @@ chrome_profile/
 *.mp3
 *.sqlite*
 *.db
+data/*.db*
+data/backups/
 
 # OS / IDE
 .DS_Store

@@ -1,0 +1,118 @@
+"""
+Cel pliku:
+    Zarządzanie połączeniem SQLite (`data/learning_os.db`), trybem WAL, schematem tabel oraz automatycznym backupem dziennym.
+
+Format danych wejściowych:
+    Opcjonalna ścieżka `db_path` (domyślnie `PROJECT_ROOT / "data" / "learning_os.db"`).
+
+Format danych wyjściowych:
+    Obiekt `sqlite3.Connection` z `row_factory = sqlite3.Row` oraz zainicjalizowany schemat tabel.
+
+Klucze używane z `config.json`:
+    Brak.
+"""
+
+from __future__ import annotations
+
+import shutil
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+
+from config_loader import PROJECT_ROOT
+
+MAX_BACKUPS = 7
+
+
+def get_db_path(db_path: Path | None = None) -> Path:
+    """Zwraca ścieżkę do pliku bazy danych SQLite."""
+    if db_path is not None:
+        return Path(db_path)
+    return PROJECT_ROOT / "data" / "learning_os.db"
+
+
+def get_connection(db_path: Path | None = None) -> sqlite3.Connection:
+    """Otwiera połączenie SQLite z włączonym WAL i foreign_keys."""
+    target = get_db_path(db_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(target), check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA foreign_keys=ON;")
+    return conn
+
+
+def _backup_database(db_file: Path) -> None:
+    """Tworzy dzienny backup bazy w `data/backups/learning_os_YYYY-MM-DD.db` (maks. 7 kopii)."""
+    if not db_file.is_file() or db_file.stat().st_size == 0:
+        return
+    backups_dir = db_file.parent / "backups"
+    backups_dir.mkdir(parents=True, exist_ok=True)
+    today_name = f"learning_os_{datetime.now().strftime('%Y-%m-%d')}.db"
+    backup_target = backups_dir / today_name
+    if not backup_target.exists():
+        shutil.copy2(db_file, backup_target)
+
+    backups = sorted(backups_dir.glob("learning_os_*.db"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for old in backups[MAX_BACKUPS:]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+
+
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, definition: str) -> None:
+    """Addytywna migracja kolumny — bezpieczna dla istniejących danych."""
+    cols = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
+def init_db(db_path: Path | None = None) -> Path:
+    """Inicjalizuje schemat bazy `data/learning_os.db` i wykonuje dzienny backup."""
+    target = get_db_path(db_path)
+    _backup_database(target)
+
+    with get_connection(target) as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS flashcard_decks (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                subject TEXT NOT NULL DEFAULT 'Ogólne',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS flashcards (
+                id TEXT PRIMARY KEY,
+                deck_id TEXT NOT NULL,
+                front TEXT NOT NULL,
+                back TEXT NOT NULL,
+                ease_factor REAL NOT NULL DEFAULT 2.5,
+                interval_days INTEGER NOT NULL DEFAULT 0,
+                next_review TEXT NOT NULL,
+                reps INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY (deck_id) REFERENCES flashcard_decks(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS desk_dash_decks (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'Ogólne',
+                cards_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS canva_queue_items (
+                id TEXT PRIMARY KEY,
+                template_id TEXT NOT NULL DEFAULT '',
+                payload_json TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'queued',
+                scheduled_at TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+            """
+        )
+        conn.commit()
+    return target

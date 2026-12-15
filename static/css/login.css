@@ -1,0 +1,138 @@
+/* Learning OS — Cyber-Glass & Ambient Mesh Glow Login Styles */
+
+body.login-body {
+  background-color: #07080d;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.font-display {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+@keyframes floatOrb {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(18px, -22px) scale(1.06); }
+}
+
+.orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(110px);
+  animation: floatOrb 12s ease-in-out infinite;
+}
+
+.orb-purple {
+  top: -120px;
+  left: -90px;
+  width: 440px;
+  height: 440px;
+  background: rgba(139, 92, 246, 0.38);
+}
+
+.orb-amber {
+  bottom: -130px;
+  right: -80px;
+  width: 460px;
+  height: 460px;
+  background: rgba(255, 140, 0, 0.32);
+  animation-delay: -4s;
+}
+
+.orb-emerald {
+  top: 12%;
+  right: 18%;
+  width: 360px;
+  height: 360px;
+  background: rgba(16, 185, 129, 0.22);
+  animation-delay: -8s;
+}
+
+.login-card {
+  position: relative;
+  background: rgba(13, 16, 26, 0.82);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow:
+    0 28px 90px rgba(0, 0, 0, 0.78),
+    0 0 55px -12px rgba(255, 140, 0, 0.28),
+    0 0 65px -14px rgba(139, 92, 246, 0.32);
+}
+
+.login-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 153, 0, 0.75),
+    rgba(139, 92, 246, 0.65),
+    rgba(16, 185, 129, 0.55)
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.card-top-glow {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 45%;
+  height: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #ff9900, #a855f7);
+  box-shadow: 0 0 20px rgba(255, 153, 0, 0.8);
+}
+
+.brand-title {
+  background: linear-gradient(90deg, #ffffff 0%, #fde68a 50%, #c4b5fd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.login-input {
+  background: rgba(9, 11, 19, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.login-input:focus {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22), 0 0 22px rgba(139, 92, 246, 0.25);
+}
+
+.login-btn {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #ff9d00 0%, #ff6a00 55%, #e11d48 100%);
+  box-shadow: 0 8px 30px rgba(255, 123, 0, 0.45);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.login-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 70%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-22deg);
+  transition: left 0.55s ease;
+}
+
+.login-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 36px rgba(255, 123, 0, 0.65);
+}
+
+.login-btn:hover:not(:disabled)::after {
+  left: 140%;
+}

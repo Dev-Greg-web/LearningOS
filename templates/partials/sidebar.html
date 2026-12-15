@@ -1,0 +1,171 @@
+    <!-- Lewy Sidebar 256px -->
+    <aside id="app-sidebar"
+           class="cosmic-sidebar fixed inset-y-0 left-0 z-50 flex w-[256px] shrink-0 -translate-x-full flex-col p-4 transition-transform duration-200 lg:static lg:translate-x-0 lg:my-2.5 lg:ml-2.5 lg:rounded-2xl">
+      <div class="flex-1 min-h-0 overflow-y-auto space-y-5 pr-0.5">
+        <div class="flex items-start justify-between px-1 pt-0.5">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="cosmic-brand-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+              <i data-lucide="cpu" class="h-4 w-4"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="font-display text-base font-bold tracking-tight text-ink leading-tight">Learning OS</div>
+              <div id="sidebar-active-module-label" class="text-[11px] font-medium text-amber-200/80 truncate mt-0.5">Widok: Menu / Dashboard</div>
+            </div>
+          </div>
+          <button type="button" id="close-sidebar-btn" aria-label="Zamknij menu" class="lg:hidden text-muted hover:text-ink">
+            <i data-lucide="x" class="h-5 w-5"></i>
+          </button>
+        </div>
+
+        <nav class="space-y-1.5" aria-label="Moduły Learning OS">
+          <!-- 0. Ekran startowy: Menu / Dashboard -->
+          <button type="button" data-os-module="home"
+                  class="os-module-btn os-module-btn-active flex w-full items-center justify-between gap-1.5 rounded-xl px-3 py-2.5 text-[13px] transition-all duration-150">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <i data-lucide="home" class="h-4 w-4 shrink-0"></i>
+              <span class="truncate">Menu / Dashboard</span>
+            </span>
+          </button>
+
+          <!-- 1. Aktywny moduł główny: AI Video Factory + podwidoki -->
+          <div class="space-y-1">
+            <button type="button" data-os-module="video-factory"
+                    class="os-module-btn os-module-btn-idle flex w-full items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-[13px] transition-all duration-150">
+              <span class="flex items-center gap-2.5 min-w-0">
+                <i data-lucide="clapperboard" class="h-4 w-4 shrink-0"></i>
+                <span class="truncate">AI Video Factory</span>
+              </span>
+            </button>
+            <div id="video-factory-subnav" class="pl-3 ml-3 border-l border-white/10 space-y-0.5">
+              <button type="button" data-view="studio"
+                      class="nav-tab nav-tab-idle flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs transition-all duration-150">
+                <i data-lucide="sparkles" class="h-3.5 w-3.5 shrink-0 text-amber-300"></i>
+                <span>Studio</span>
+              </button>
+              <button type="button" data-view="gallery"
+                      class="nav-tab nav-tab-idle flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs transition-all duration-150">
+                <i data-lucide="film" class="h-3.5 w-3.5 shrink-0"></i>
+                <span>Galeria wideo</span>
+              </button>
+              <button type="button" data-view="settings"
+                      class="nav-tab nav-tab-idle flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs transition-all duration-150">
+                <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5 shrink-0"></i>
+                <span>Ustawienia</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2–5. Moduły Learning OS -->
+          <button type="button" data-os-module="fiszki"
+                  class="os-module-btn os-module-btn-idle flex w-full items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-[13px] transition-all duration-150">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <i data-lucide="layers" class="h-4 w-4 shrink-0"></i>
+              <span class="truncate">Fiszki</span>
+            </span>
+          </button>
+
+          <button type="button" data-os-module="desk-dash"
+                  class="os-module-btn os-module-btn-idle flex w-full items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-[13px] transition-all duration-150">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <i data-lucide="layout-dashboard" class="h-4 w-4 shrink-0"></i>
+              <span class="truncate">Desk Dash</span>
+            </span>
+          </button>
+
+          <button type="button" data-os-module="canva-bulk"
+                  class="os-module-btn os-module-btn-idle flex w-full items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-[13px] transition-all duration-150">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <i data-lucide="grid" class="h-4 w-4 shrink-0"></i>
+              <span class="truncate">Canva Bulk Create</span>
+            </span>
+          </button>
+
+          <button type="button" data-os-module="notebook-manager"
+                  class="os-module-btn os-module-btn-idle flex w-full items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-[13px] transition-all duration-150">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <i data-lucide="book-open" class="h-4 w-4 shrink-0"></i>
+              <span class="truncate">Notebook Manager</span>
+            </span>
+          </button>
+        </nav>
+
+        <div class="border-t hairline pt-4 space-y-2">
+          <button type="button" id="sidebar-open-chrome-btn"
+                  class="cosmic-btn-glass flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium">
+            <i data-lucide="globe" class="h-4 w-4 shrink-0 text-amber-300"></i>
+            <span class="leading-snug">Otwórz okno bota (Jednorazowe logowanie Google)</span>
+          </button>
+          <button type="button" id="sidebar-reset-bot-btn"
+                  class="cosmic-btn-glass flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-muted hover:!border-red-500/45 hover:!text-red-300">
+            <i data-lucide="rotate-ccw" class="h-3.5 w-3.5 shrink-0"></i>
+            <span>Resetuj bota</span>
+          </button>
+          <button type="button" id="sidebar-logout-btn"
+                  class="cosmic-btn-glass flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-muted hover:!border-amber-500/45 hover:!text-amber-300">
+            <i data-lucide="log-out" class="h-3.5 w-3.5 shrink-0"></i>
+            <span>Wyloguj się</span>
+          </button>
+          <p id="sidebar-chrome-hint" class="hidden text-xs text-muted px-1 leading-relaxed"></p>
+        </div>
+        <script>
+          (function () {
+            const logoutBtn = document.getElementById('sidebar-logout-btn');
+            if (!logoutBtn) return;
+            logoutBtn.addEventListener('click', async () => {
+              logoutBtn.disabled = true;
+              try {
+                await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+              } finally {
+                window.location.href = '/login';
+              }
+            });
+          })();
+        </script>
+
+        <!-- Status systemu wyżej (zaraz pod przyciskami bota, margin-bottom: 64px od dołu) -->
+        <div id="sidebar-status-panel" class="space-y-2.5 rounded-xl border border-amber-400/35 bg-gradient-to-b from-amber-500/[0.08] to-purple-500/[0.06] p-3 mb-16 shadow-[0_0_24px_rgba(255,148,28,0.12)]">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-muted shrink-0">Gemini Web</span>
+            <span id="status-google" class="status-pill inline-flex items-center gap-1.5 rounded-full border hairline bg-control px-2.5 py-0.5 text-[11px] font-medium text-muted truncate">
+              <span class="h-1.5 w-1.5 rounded-full bg-slate-500 shrink-0"></span>
+              <span class="truncate">...</span>
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-muted shrink-0">GPU NVENC</span>
+            <span id="status-nvenc" class="status-pill inline-flex items-center gap-1.5 rounded-full border hairline bg-control px-2.5 py-0.5 text-[11px] font-medium text-muted truncate">
+              <span class="h-1.5 w-1.5 rounded-full bg-slate-500 shrink-0"></span>
+              <span class="truncate">...</span>
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-muted shrink-0">VoiceStudio</span>
+            <span id="status-voicestudio" class="status-pill inline-flex items-center gap-1.5 rounded-full border hairline bg-control px-2.5 py-0.5 text-[11px] font-medium text-muted truncate">
+              <span class="h-1.5 w-1.5 rounded-full bg-slate-500 shrink-0"></span>
+              <span class="truncate">...</span>
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-muted shrink-0">ComfyUI</span>
+            <span id="status-comfyui" class="status-pill inline-flex items-center gap-1.5 rounded-full border hairline bg-control px-2.5 py-0.5 text-[11px] font-medium text-muted truncate">
+              <span class="h-1.5 w-1.5 rounded-full bg-slate-500 shrink-0"></span>
+              <span class="truncate">...</span>
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-muted shrink-0">Canva API</span>
+            <span id="status-canva" class="status-pill inline-flex items-center gap-1.5 rounded-full border hairline bg-control px-2.5 py-0.5 text-[11px] font-medium text-muted truncate">
+              <span class="h-1.5 w-1.5 rounded-full bg-slate-500 shrink-0"></span>
+              <span class="truncate">Niepołączono</span>
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-2 border-t hairline text-xs text-muted">
+            <span class="inline-flex items-center gap-1.5 shrink-0">
+              <i data-lucide="smartphone" class="h-3.5 w-3.5 text-muted"></i>
+              <span>Telefon</span>
+            </span>
+            <span id="studio-lan-url" class="text-[11px] text-ink/85 font-mono truncate select-all">...</span>
+          </div>
+        </div>
+      </div>
+    </aside>

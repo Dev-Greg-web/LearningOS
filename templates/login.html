@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Logowanie — Learning OS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/login.css" />
+</head>
+<body class="login-body relative min-h-screen w-full text-gray-100 antialiased flex items-center justify-center p-4 overflow-hidden">
+  <!-- Ambient Mesh Glow Orbs -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+    <div class="orb orb-purple"></div>
+    <div class="orb orb-amber"></div>
+    <div class="orb orb-emerald"></div>
+  </div>
+
+  <main class="login-card relative z-10 w-full max-w-md rounded-2xl p-8">
+    <div class="card-top-glow" aria-hidden="true"></div>
+
+    <div class="mb-7">
+      <div class="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-gradient-to-r from-amber-500/20 to-purple-500/15 px-3 py-1 text-[11px] font-semibold tracking-wide text-amber-200 shadow-[0_0_18px_rgba(245,158,11,0.28)] mb-4">
+        <span>✦ Learning OS</span>
+      </div>
+
+      <div class="flex items-center gap-3.5">
+        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/35 via-orange-500/25 to-purple-600/30 text-amber-200 border border-amber-400/40 shadow-[inset_0_0_14px_rgba(245,158,11,0.28),0_0_22px_rgba(139,92,246,0.25)]">
+          <i data-lucide="shield-check" class="h-6 w-6"></i>
+        </div>
+        <div>
+          <h1 class="brand-title font-display text-2xl font-extrabold tracking-tight">Learning OS</h1>
+          <p class="text-xs text-[#94a3b8] mt-0.5">AI Video Factory — Centrum dowodzenia</p>
+        </div>
+      </div>
+    </div>
+
+    <form id="login-form" class="space-y-4">
+      <div>
+        <label for="login-input" class="block text-xs font-medium text-gray-300 mb-1.5">Login</label>
+        <div class="relative">
+          <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-amber-300/75">
+            <i data-lucide="user" class="h-4 w-4"></i>
+          </span>
+          <input
+            id="login-input"
+            name="login"
+            type="text"
+            autocomplete="username"
+            placeholder="Wpisz login"
+            required
+            class="login-input w-full rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-gray-100 placeholder:text-gray-500 focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label for="password-input" class="block text-xs font-medium text-gray-300 mb-1.5">Hasło</label>
+        <div class="relative">
+          <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-purple-300/75">
+            <i data-lucide="key-round" class="h-4 w-4"></i>
+          </span>
+          <input
+            id="password-input"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Wpisz hasło"
+            required
+            class="login-input w-full rounded-xl pl-10 pr-11 py-2.5 text-sm text-gray-100 placeholder:text-gray-500 focus:outline-none"
+          />
+          <button
+            id="toggle-password-btn"
+            type="button"
+            aria-label="Pokaż lub ukryj hasło"
+            class="absolute inset-y-0 right-2.5 flex items-center px-1.5 text-gray-400 hover:text-amber-300 transition focus:outline-none"
+          >
+            <i data-lucide="eye" class="h-4 w-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <p id="login-error" class="hidden rounded-xl border border-red-500/50 bg-red-500/15 px-3.5 py-2.5 text-xs text-red-200 shadow-[0_0_22px_rgba(239,68,68,0.22)]"></p>
+
+      <button
+        id="login-submit"
+        type="submit"
+        class="login-btn w-full flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+      >
+        <i id="login-submit-icon" data-lucide="log-in" class="h-4 w-4"></i>
+        <span id="login-submit-label">Zaloguj się</span>
+      </button>
+    </form>
+  </main>
+
+  <script>
+    if (window.lucide) {
+      window.lucide.createIcons();
+    }
+
+    const form = document.getElementById('login-form');
+    const loginInput = document.getElementById('login-input');
+    const passwordInput = document.getElementById('password-input');
+    const toggleBtn = document.getElementById('toggle-password-btn');
+    const errorBox = document.getElementById('login-error');
+    const submitBtn = document.getElementById('login-submit');
+    const submitLabel = document.getElementById('login-submit-label');
+
+    toggleBtn.addEventListener('click', () => {
+      const isHidden = passwordInput.type === 'password';
+      passwordInput.type = isHidden ? 'text' : 'password';
+      toggleBtn.innerHTML = `<i data-lucide="${isHidden ? 'eye-off' : 'eye'}" class="h-4 w-4"></i>`;
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      errorBox.classList.add('hidden');
+      errorBox.textContent = '';
+      submitBtn.disabled = true;
+      submitLabel.textContent = 'Logowanie...';
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            login: loginInput.value,
+            password: passwordInput.value
+          })
+        });
+
+        if (res.ok) {
+          window.location.href = '/';
+          return;
+        }
+
+        const data = await res.json().catch(() => ({}));
+        errorBox.textContent = data.detail || 'Nieprawidłowy login lub hasło';
+        errorBox.classList.remove('hidden');
+      } catch (_err) {
+        errorBox.textContent = 'Błąd połączenia z serwerem';
+        errorBox.classList.remove('hidden');
+      } finally {
+        submitBtn.disabled = false;
+        submitLabel.textContent = 'Zaloguj się';
+      }
+    });
+  </script>
+</body>
+</html>
