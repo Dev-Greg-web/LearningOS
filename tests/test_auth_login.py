@@ -38,7 +38,7 @@ def test_login_panel_and_auth_flow() -> None:
         json={"login": expected_login, "password": expected_password},
     )
     assert ok_res.status_code == 200
-    assert ok_res.json() == {"ok": True}
+    assert ok_res.json()["ok"] is True
 
     res_root_auth = client.get("/", follow_redirects=False)
     assert res_root_auth.status_code == 200

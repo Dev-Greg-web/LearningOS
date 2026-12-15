@@ -33,15 +33,21 @@ class FlashcardRepository:
     def __init__(self, db_path: Path | None = None) -> None:
         self.db_path = db_path
 
-    def list_decks(self) -> list[dict[str, Any]]:
+    def list_decks(self, user_id: int = 1) -> list[dict[str, Any]]:
         with get_connection(self.db_path) as conn:
-            decks = [dict(r) for r in conn.execute("SELECT * FROM flashcard_decks ORDER BY updated_at DESC").fetchall()]
+            decks = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT * FROM flashcard_decks WHERE user_id = ? ORDER BY updated_at DESC",
+                    (user_id,),
+                ).fetchall()
+            ]
             for deck in decks:
                 cards = conn.execute("SELECT * FROM flashcards WHERE deck_id = ? ORDER BY rowid ASC", (deck["id"],)).fetchall()
                 deck["cards"] = [dict(c) for c in cards]
             return decks
 
-    def upsert_deck(self, deck: dict[str, Any]) -> dict[str, Any]:
+    def upsert_deck(self, deck: dict[str, Any], user_id: int = 1) -> dict[str, Any]:
         now = _now_iso()
         deck_id = str(deck.get("id") or f"deck_{uuid.uuid4().hex[:10]}")
         name = str(deck.get("name") or "Nowa talia").strip()
@@ -52,11 +58,12 @@ class FlashcardRepository:
         with get_connection(self.db_path) as conn:
             conn.execute(
                 """
-                INSERT INTO flashcard_decks (id, name, subject, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO flashcard_decks (id, user_id, name, subject, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET name=excluded.name, subject=excluded.subject, updated_at=excluded.updated_at
+                WHERE flashcard_decks.user_id = excluded.user_id
                 """,
-                (deck_id, name, subject, created_at, now),
+                (deck_id, user_id, name, subject, created_at, now),
             )
             conn.execute("DELETE FROM flashcards WHERE deck_id = ?", (deck_id,))
             for card in cards:
@@ -89,9 +96,9 @@ class FlashcardRepository:
             conn.commit()
             return cur.rowcount > 0
 
-    def delete_deck(self, deck_id: str) -> bool:
+    def delete_deck(self, deck_id: str, user_id: int = 1) -> bool:
         with get_connection(self.db_path) as conn:
-            cur = conn.execute("DELETE FROM flashcard_decks WHERE id = ?", (deck_id,))
+            cur = conn.execute("DELETE FROM flashcard_decks WHERE id = ? AND user_id = ?", (deck_id, user_id))
             conn.commit()
             return cur.rowcount > 0
 
@@ -102,9 +109,9 @@ class DeskDashRepository:
     def __init__(self, db_path: Path | None = None) -> None:
         self.db_path = db_path
 
-    def list_decks(self) -> list[dict[str, Any]]:
+    def list_decks(self, user_id: int = 1) -> list[dict[str, Any]]:
         with get_connection(self.db_path) as conn:
-            rows = conn.execute("SELECT * FROM desk_dash_decks ORDER BY updated_at DESC").fetchall()
+            rows = conn.execute("SELECT * FROM desk_dash_decks WHERE user_id = ? ORDER BY updated_at DESC", (user_id,)).fetchall()
             result: list[dict[str, Any]] = []
             for row in rows:
                 item = dict(row)
@@ -115,25 +122,26 @@ class DeskDashRepository:
                 result.append(item)
             return result
 
-    def upsert_deck(self, deck_id: str, title: str, category: str, cards: Any) -> dict[str, Any]:
+    def upsert_deck(self, deck_id: str, title: str, category: str, cards: Any, user_id: int = 1) -> dict[str, Any]:
         now = _now_iso()
         cards_json = cards if isinstance(cards, str) else json.dumps(cards, ensure_ascii=False)
         with get_connection(self.db_path) as conn:
             conn.execute(
                 """
-                INSERT INTO desk_dash_decks (id, title, category, cards_json, updated_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO desk_dash_decks (id, user_id, title, category, cards_json, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET title=excluded.title, category=excluded.category,
                     cards_json=excluded.cards_json, updated_at=excluded.updated_at
+                WHERE desk_dash_decks.user_id = excluded.user_id
                 """,
-                (deck_id, title, category, cards_json, now),
+                (deck_id, user_id, title, category, cards_json, now),
             )
             conn.commit()
-        return {"id": deck_id, "title": title, "category": category, "updated_at": now}
+        return {"id": deck_id, "user_id": user_id, "title": title, "category": category, "updated_at": now}
 
-    def delete_deck(self, deck_id: str) -> bool:
+    def delete_deck(self, deck_id: str, user_id: int = 1) -> bool:
         with get_connection(self.db_path) as conn:
-            cur = conn.execute("DELETE FROM desk_dash_decks WHERE id = ?", (deck_id,))
+            cur = conn.execute("DELETE FROM desk_dash_decks WHERE id = ? AND user_id = ?", (deck_id, user_id))
             conn.commit()
             return cur.rowcount > 0
 

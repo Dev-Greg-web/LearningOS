@@ -14,6 +14,7 @@ Klucze używane z `config.json`:
 
 from __future__ import annotations
 
+import os
 import shutil
 import sqlite3
 from datetime import datetime
@@ -25,9 +26,11 @@ MAX_BACKUPS = 7
 
 
 def get_db_path(db_path: Path | None = None) -> Path:
-    """Zwraca ścieżkę do pliku bazy danych SQLite."""
+    """Zwraca ścieżkę do pliku bazy danych SQLite (na Vercel używa /tmp)."""
     if db_path is not None:
         return Path(db_path)
+    if os.getenv("VERCEL"):
+        return Path("/tmp/learning_os.db")
     return PROJECT_ROOT / "data" / "learning_os.db"
 
 
@@ -76,6 +79,22 @@ def init_db(db_path: Path | None = None) -> Path:
     with get_connection(target) as conn:
         conn.executescript(
             """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'user',
+                permissions_json TEXT NOT NULL DEFAULT '[]',
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS user_settings (
+                user_id INTEGER PRIMARY KEY,
+                settings_json TEXT NOT NULL DEFAULT '{}',
+                updated_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS flashcard_decks (
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -114,5 +133,8 @@ def init_db(db_path: Path | None = None) -> Path:
             );
             """
         )
+        _ensure_column(conn, "flashcard_decks", "user_id", "INTEGER NOT NULL DEFAULT 1")
+        _ensure_column(conn, "desk_dash_decks", "user_id", "INTEGER NOT NULL DEFAULT 1")
+        _ensure_column(conn, "canva_queue_items", "user_id", "INTEGER NOT NULL DEFAULT 1")
         conn.commit()
     return target

@@ -19,6 +19,7 @@ from database.repositories import (
     DeskDashRepository,
     FlashcardRepository,
 )
+from database.users import ALL_MODULES, UserRepository, hash_password, verify_password
 
 __all__ = [
     "get_db_path",
@@ -28,4 +29,8 @@ __all__ = [
     "FlashcardRepository",
     "DeskDashRepository",
     "CanvaQueueRepository",
+    "UserRepository",
+    "ALL_MODULES",
+    "hash_password",
+    "verify_password",
 ]

@@ -27,9 +27,11 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 
+from database import UserRepository, init_db
 from routers import dependencies as deps
 
 router = APIRouter()
+_USER_REPO = UserRepository()
 
 SESSION_COOKIE_NAME = "vf_session"
 RATE_LIMIT_MAX_ATTEMPTS = 5
@@ -110,9 +112,53 @@ def _get_expected_credentials() -> tuple[str, str]:
     return login, password
 
 
-def _build_session_token(login: str, password: str) -> str:
-    secret = (os.getenv("APP_SESSION_SECRET") or password or "vf-default-secret").encode("utf-8")
-    return hmac.new(secret, login.encode("utf-8"), hashlib.sha256).hexdigest()
+def _session_secret() -> bytes:
+    _, password = _get_expected_credentials()
+    return (os.getenv("APP_SESSION_SECRET") or password or "vf-default-secret").encode("utf-8")
+
+
+def _build_session_token(user_id: int, username: str) -> str:
+    payload = f"{user_id}:{username}"
+    sig = hmac.new(_session_secret(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{payload}:{sig}"
+
+
+def _sync_admin() -> None:
+    init_db()
+    expected_login, expected_password = _get_expected_credentials()
+    if expected_login and expected_password:
+        _USER_REPO.sync_super_admin(expected_login, expected_password)
+
+
+def get_current_user(request: Request) -> dict | None:
+    """Zwraca słownik zalogowanego użytkownika z sesji lub None."""
+    _sync_admin()
+    cookie_token = request.cookies.get(SESSION_COOKIE_NAME, "")
+    if not cookie_token:
+        return None
+    parts = cookie_token.split(":", 2)
+    if len(parts) != 3:
+        return None
+    uid_str, username, sig = parts
+    if not uid_str.isdigit():
+        return None
+    expected_sig = hmac.new(_session_secret(), f"{uid_str}:{username}".encode("utf-8"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected_sig):
+        return None
+    user = _USER_REPO.get_by_id(int(uid_str))
+    if not user or not user.get("is_active"):
+        return None
+    return user
+
+
+def require_module(request: Request, module_key: str) -> dict:
+    """Wymaga zalogowanego użytkownika z uprawnieniem do modułu (401/403)."""
+    user = get_current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Wymagane logowanie")
+    if user.get("role") != "admin" and module_key not in (user.get("permissions") or []):
+        raise HTTPException(status_code=403, detail=f"Brak dostępu do modułu: {module_key}")
+    return user
 
 
 def is_authenticated(request: Request) -> bool:
@@ -120,11 +166,7 @@ def is_authenticated(request: Request) -> bool:
     expected_login, expected_password = _get_expected_credentials()
     if not expected_login or not expected_password:
         return True
-    cookie_token = request.cookies.get(SESSION_COOKIE_NAME, "")
-    if not cookie_token:
-        return False
-    expected_token = _build_session_token(expected_login, expected_password)
-    return hmac.compare_digest(cookie_token, expected_token)
+    return get_current_user(request) is not None
 
 
 @router.get("/login", include_in_schema=False)
@@ -153,19 +195,15 @@ async def api_login(payload: LoginRequest, request: Request) -> JSONResponse:
             headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"},
         )
 
-    expected_login, expected_password = _get_expected_credentials()
-    if not expected_login or not expected_password:
-        raise HTTPException(status_code=500, detail="Brak konfiguracji logowania w pliku .env")
-
-    login_ok = hmac.compare_digest(payload.login.strip(), expected_login)
-    password_ok = hmac.compare_digest(payload.password, expected_password)
-    if not (login_ok and password_ok):
+    _sync_admin()
+    user = _USER_REPO.authenticate(payload.login.strip(), payload.password)
+    if user is None:
         _record_failed_attempt(ip)
         raise HTTPException(status_code=401, detail="Nieprawidłowy login lub hasło")
 
     _clear_failed_attempts(ip)
-    token = _build_session_token(expected_login, expected_password)
-    resp = JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
+    token = _build_session_token(user["id"], user["username"])
+    resp = JSONResponse({"ok": True, "user": user}, headers={"Cache-Control": "no-store"})
     resp.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=token,
@@ -174,6 +212,15 @@ async def api_login(payload: LoginRequest, request: Request) -> JSONResponse:
         path="/",
     )
     return resp
+
+
+@router.get("/api/auth/me")
+async def api_me(request: Request) -> JSONResponse:
+    """Zwraca profil i uprawnienia aktualnie zalogowanego użytkownika."""
+    user = get_current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Brak aktywnej sesji")
+    return JSONResponse(user, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/api/auth/logout")

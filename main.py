@@ -29,6 +29,7 @@ from database import init_db, run_migrations
 from engines.audio.music_synth import ensure_default_music_presets
 
 from routers import (
+    admin,
     auth,
     canva,
     canva_bulk,
@@ -99,6 +100,7 @@ if _desk_dash_dist.is_dir():
     app.mount("/desk-dash-app", StaticFiles(directory=str(_desk_dash_dist), html=True), name="desk_dash_app")
 
 for _router in (
+    admin.router,
     auth.router,
     system.router,
     video_factory.router,
