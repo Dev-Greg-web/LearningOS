@@ -1,10 +1,12 @@
 {
   "regions": ["fra1"],
   "rewrites": [
-    { "source": "/", "destination": "/public/index.html" },
+    { "source": "/api/(.*)", "destination": "/api/index.py" },
+    { "source": "/admin", "destination": "/api/index.py" },
+    { "source": "/desk-dash-app/(.*)", "destination": "/api/index.py" },
+    { "source": "/static/(.*)", "destination": "/static/$1" },
     { "source": "/login", "destination": "/public/login.html" },
-    { "source": "/api/(.*)", "destination": "/main.py" },
-    { "source": "/admin", "destination": "/main.py" }
+    { "source": "/(.*)", "destination": "/public/index.html" }
   ],
   "headers": [
     {
