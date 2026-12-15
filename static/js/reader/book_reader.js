@@ -322,16 +322,57 @@
       document.getElementById('br-next-btn')?.addEventListener('click', () => stepPage(1));
       document.getElementById('br-set-bookmark-btn')?.addEventListener('click', setManualBookmark);
       document.getElementById('br-bookmark-btn')?.addEventListener('click', () => goToPage(_bookmarkPage, 'next'));
-      document.getElementById('br-zoom-btn')?.addEventListener('click', async (e) => {
+      const updateZoomUi = (z) => {
+        const lbl = document.getElementById('br-zoom-reset-btn');
+        if (lbl) lbl.textContent = `${Math.round(z * 100)}%`;
+      };
+      const applyZoom = async (nextZ, instantCss = false) => {
         const stage = document.getElementById('br-stage-wrap');
         const sx = stage?.scrollLeft || 0, sy = stage?.scrollTop || 0;
-        const z = window.BookPageFlip3D.toggleZoom();
-        e.currentTarget.innerHTML = `<i data-lucide="zoom-in" class="h-3.5 w-3.5"></i><span>${Math.round(z * 100)}%</span>`;
-        if (typeof refreshIcons === 'function') refreshIcons();
+        const z = window.BookPageFlip3D.setZoomFactor(nextZ, instantCss);
+        updateZoomUi(z);
+        if (!instantCss) {
+          await window.BookPageFlip3D.renderSpread(_currentPage);
+          syncWorkbookOverlays();
+          if (stage) { stage.scrollLeft = sx; stage.scrollTop = sy; }
+        }
+        return z;
+      };
+      document.getElementById('br-zoom-in-btn')?.addEventListener('click', () => applyZoom(window.BookPageFlip3D.getZoomFactor() + 0.2));
+      document.getElementById('br-zoom-out-btn')?.addEventListener('click', () => applyZoom(window.BookPageFlip3D.getZoomFactor() - 0.2));
+      document.getElementById('br-zoom-reset-btn')?.addEventListener('click', () => applyZoom(1.0));
+      document.getElementById('br-zoom-fit-btn')?.addEventListener('click', async () => {
+        const stage = document.getElementById('br-stage-wrap');
+        const z = window.BookPageFlip3D.fitToWidth(stage);
+        updateZoomUi(z);
         await window.BookPageFlip3D.renderSpread(_currentPage);
         syncWorkbookOverlays();
-        if (stage) { stage.scrollLeft = sx; stage.scrollTop = sy; }
       });
+      let _wheelZoomTimer = null;
+      document.getElementById('br-stage-wrap')?.addEventListener('wheel', (e) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        const stage = e.currentTarget, book = document.getElementById('br-book-3d');
+        if (!stage || !book) return;
+        const bRect = book.getBoundingClientRect();
+        const relX = bRect.width ? (e.clientX - bRect.left) / bRect.width : 0.5;
+        const relY = bRect.height ? (e.clientY - bRect.top) / bRect.height : 0.5;
+        const factor = e.deltaY < 0 ? 1.1 : 0.9;
+        const z = window.BookPageFlip3D.setZoomFactor(window.BookPageFlip3D.getZoomFactor() * factor, true);
+        updateZoomUi(z);
+        const nRect = book.getBoundingClientRect();
+        stage.scrollLeft += (nRect.left + relX * nRect.width) - e.clientX;
+        stage.scrollTop += (nRect.top + relY * nRect.height) - e.clientY;
+        syncWorkbookOverlays();
+        clearTimeout(_wheelZoomTimer);
+        _wheelZoomTimer = setTimeout(async () => {
+          const sx = stage.scrollLeft, sy = stage.scrollTop;
+          window.BookPageFlip3D.setZoomFactor(z, false);
+          await window.BookPageFlip3D.renderSpread(_currentPage);
+          syncWorkbookOverlays();
+          stage.scrollLeft = sx; stage.scrollTop = sy;
+        }, 140);
+      }, { passive: false });
       window.BookPageFlip3D.bindSwipeGestures(() => stepPage(-1), () => stepPage(1));
       window.BookNotesPanel.bindEvents((p) => goToPage(p));
     }

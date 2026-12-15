@@ -2,9 +2,9 @@
 (function () {
   const S = () => window.WorkbookStore;
   const R = () => window.WorkbookRender;
-  let _tool = 'browse', _color = '#1d4ed8', _fontSize = 15, _fontFamily = 'Inter, sans-serif';
-  let _bold = true, _italic = false, _align = 'left', _strokeWidth = 3, _hlWidth = 14, _opacity = 0.36;
-  let _shapeType = 'rect', _eraserSize = 24, _focusId = null;
+  let _tool = 'browse', _color = '#0f172a', _fontSize = 15, _fontFamily = "Georgia, 'Times New Roman', serif";
+  let _bold = false, _italic = false, _align = 'left', _strokeWidth = 3, _hlWidth = 14, _opacity = 0.36;
+  let _shapeType = 'rect', _textMode = 'smart', _eraserSize = 24, _focusId = null;
   let _drag = null, _action = null, _erasingDrag = false;
 
   const getPages = () => ({
@@ -27,7 +27,9 @@
     const mode = sel ? sel.type : _tool;
     document.getElementById('br-wb-text-props')?.classList.toggle('hidden', mode !== 'text');
     document.getElementById('br-wb-shape-props')?.classList.toggle('hidden', mode !== 'shape');
+    document.getElementById('br-wb-mask-props')?.classList.toggle('hidden', mode !== 'mask');
     document.getElementById('br-wb-opacity-wrap')?.classList.toggle('hidden', mode !== 'highlight' && mode !== 'pen');
+    document.querySelectorAll('.wb-textmode-btn').forEach((b) => b.classList.toggle('wb-active', b.dataset.wbTextmode === _textMode));
     const c = sel?.color || _color;
     document.querySelectorAll('#br-workbook-toolbar .wb-color-btn').forEach((b) => {
       b.classList.toggle('wb-active', (b.dataset.wbColor || '').toLowerCase() === c.toLowerCase());
@@ -67,8 +69,9 @@
     onItemPointerDown: (e, overlay, item, el) => {
       e.stopPropagation();
       if (_tool === 'eraser') { S().removeIds([item.id]); return renderSpread(); }
-      if (e.shiftKey || e.ctrlKey || e.metaKey) S().toggleSelect(item.id);
-      else if (!S().getSelectedIds().has(item.id)) S().select(item.id, false);
+      let selChanged = false;
+      if (e.shiftKey || e.ctrlKey || e.metaKey) { S().toggleSelect(item.id); selChanged = true; }
+      else if (!S().getSelectedIds().has(item.id)) { S().select(item.id, false); selChanged = true; }
       const rect = overlay.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       S().pushHistory();
@@ -76,8 +79,8 @@
         it, origX: it.x, origY: it.y, origX1: it.x1, origY1: it.y1, origX2: it.x2, origY2: it.y2,
         origPts: Array.isArray(it.points) ? it.points.map((p) => [...p]) : null,
       }));
-      _action = { kind: 'move', rect, startX: e.clientX, startY: e.clientY, moved: false, items, el };
-      renderSpread();
+      _action = { kind: 'move', rect, startX: e.clientX, startY: e.clientY, moved: false, items, el, clickedMask: item.type === 'mask' ? item : null };
+      if (selChanged) renderSpread();
     },
     onResizeStart: (e, overlay, item, dir) => {
       const rect = overlay.getBoundingClientRect();
@@ -138,17 +141,21 @@
       e.preventDefault(); e.stopPropagation();
 
       if (_tool === 'text') {
-        const canvas = document.getElementById(canvasId);
-        const slot = window.WorkbookLineFit
-          ? await window.WorkbookLineFit.detectLineSlot(page, canvas, x, y)
-          : { x, baselineY: y, lineHeightPct: 2.3, maxWidth: Math.max(15, 95 - x) };
         const id = `a_${Date.now()}`; _focusId = id;
-        const autoPx = Math.max(9, Math.min(28, Math.round((slot.lineHeightPct / 100) * (rect.height || 700) * 0.78)));
-        S().addItem({
-          id, page, type: 'text', x: slot.x, y: slot.baselineY, baselineY: slot.baselineY,
-          lineHeightPct: slot.lineHeightPct, maxWidth: slot.maxWidth, text: '', color: _color,
-          fontSize: autoPx, manualFontSize: false, fontFamily: _fontFamily, bold: _bold, italic: _italic, align: _align,
-        });
+        if (_textMode === 'smart' && window.WorkbookLineFit) {
+          const slot = await window.WorkbookLineFit.detectLineSlot(page, document.getElementById(canvasId), x, y);
+          const autoPx = Math.max(9, Math.min(28, Math.round((slot.lineHeightPct / 100) * (rect.height || 700) * 0.78)));
+          S().addItem({
+            id, page, type: 'text', lineMode: 'smart', x: slot.x, y: slot.baselineY, baselineY: slot.baselineY,
+            lineHeightPct: slot.lineHeightPct, maxWidth: slot.maxWidth, text: '', color: _color,
+            fontSize: autoPx, manualFontSize: false, fontFamily: _fontFamily, bold: _bold, italic: _italic, align: _align,
+          });
+        } else {
+          S().addItem({
+            id, page, type: 'text', lineMode: 'normal', x, y, text: '', color: _color,
+            fontSize: _fontSize, manualFontSize: true, fontFamily: _fontFamily, bold: _bold, italic: _italic, align: _align,
+          });
+        }
         return renderSpread();
       }
       if (_tool === 'note') {
@@ -166,6 +173,15 @@
         path.setAttribute('stroke-opacity', _tool === 'highlight' ? String(_opacity) : '1');
         svg?.appendChild(path);
         _drag = { kind: 'stroke', overlay, page, points: [[x, y]], path, rect };
+        return;
+      }
+      if (_tool === 'shape') {
+        const svg = overlay.querySelector('svg');
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('stroke', _color); g.setAttribute('stroke-width', (_strokeWidth * 0.16).toFixed(2));
+        g.setAttribute('fill', 'none');
+        svg?.appendChild(g);
+        _drag = { kind: 'shape', overlay, canvasId, page, startX: x, startY: y, rect, g };
         return;
       }
       const box = document.createElement('div');
@@ -217,7 +233,13 @@
     const { rect } = _drag;
     const cx = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
     const cy = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-    if (_drag.kind === 'stroke') {
+    if (_drag.kind === 'shape') {
+      const { startX, startY, g } = _drag;
+      const x = Math.min(startX, cx), y = Math.min(startY, cy), w = Math.max(0.5, Math.abs(cx - startX)), h = Math.max(0.5, Math.abs(cy - startY));
+      if (_shapeType === 'circle') g.innerHTML = `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" />`;
+      else if (_shapeType === 'line' || _shapeType === 'arrow') g.innerHTML = `<line x1="${startX}" y1="${startY}" x2="${cx}" y2="${cy}" stroke-linecap="round" />`;
+      else g.innerHTML = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="0.6" />`;
+    } else if (_drag.kind === 'stroke') {
       const last = _drag.points[_drag.points.length - 1];
       if (Math.hypot(cx - last[0], cy - last[1]) > 0.35) {
         _drag.points.push([cx, cy]);
@@ -233,8 +255,10 @@
   window.addEventListener('pointerup', (e) => {
     _erasingDrag = false;
     if (_action) {
-      if (_action.kind === 'move' && _action.moved && _action.el) _action.el.dataset.justMoved = '1';
-      _action = null; S().scheduleSync(); syncHistoryBtns();
+      const mask = _action.kind === 'move' && !_action.moved ? _action.clickedMask : null;
+      _action = null;
+      if (mask) { mask.revealed = !mask.revealed; S().scheduleSync(); renderSpread(); return; }
+      S().scheduleSync(); syncHistoryBtns();
       return;
     }
     if (!_drag) return;
@@ -246,6 +270,16 @@
         id: `a_${Date.now()}`, page: d.page, type: _tool, points: d.points, color: _color,
         strokeWidth: _tool === 'highlight' ? _hlWidth : _strokeWidth, opacity: _tool === 'highlight' ? _opacity : 1,
       });
+      return renderSpread();
+    }
+    if (d.kind === 'shape') {
+      d.g?.remove();
+      const ex = Math.max(0, Math.min(100, ((e.clientX - d.rect.left) / d.rect.width) * 100));
+      const ey = Math.max(0, Math.min(100, ((e.clientY - d.rect.top) / d.rect.height) * 100));
+      const x = Math.min(d.startX, ex), y = Math.min(d.startY, ey), w = Math.max(2, Math.abs(ex - d.startX)), h = Math.max(1.5, Math.abs(ey - d.startY));
+      if (w < 2.2 && h < 2.2) return;
+      S().addItem({ id: `a_${Date.now()}`, page: d.page, type: 'shape', shapeType: _shapeType, x, y, w, h, x1: d.startX, y1: d.startY, x2: ex, y2: ey, color: _color, strokeWidth: _strokeWidth });
+      S().clearSelection();
       return renderSpread();
     }
     d.box.remove();
@@ -306,6 +340,12 @@
     document.getElementById('br-wb-italic-btn')?.addEventListener('click', () => { _italic = !_italic; if (!applyPropToSelected((it) => { if (it.type === 'text') it.italic = !it.italic; })) syncPropsBar(); });
     tb.querySelectorAll('.wb-align-btn').forEach((b) => b.addEventListener('click', () => { _align = b.dataset.wbAlign || 'left'; if (!applyPropToSelected((it) => { if (it.type === 'text') it.align = _align; })) syncPropsBar(); }));
     tb.querySelectorAll('.wb-shape-btn').forEach((b) => b.addEventListener('click', () => { _shapeType = b.dataset.wbShape || 'rect'; if (!applyPropToSelected((it) => { if (it.type === 'shape') it.shapeType = _shapeType; })) syncPropsBar(); }));
+    tb.querySelectorAll('.wb-textmode-btn').forEach((b) => b.addEventListener('click', () => { _textMode = b.dataset.wbTextmode || 'smart'; syncPropsBar(); }));
+    document.getElementById('br-wb-clear-masks-btn')?.addEventListener('click', () => {
+      const { left, right } = getPages(), pages = new Set([left, right].filter((p) => p > 0));
+      const maskIds = S().getAll().filter((a) => a.type === 'mask' && pages.has(a.page)).map((a) => a.id);
+      if (maskIds.length && confirm('Usunąć wszystkie zasłony z otwartych stron?') && S().removeIds(maskIds)) renderSpread();
+    });
     document.getElementById('br-wb-undo-btn')?.addEventListener('click', () => { if (S().undo()) renderSpread(); });
     document.getElementById('br-wb-redo-btn')?.addEventListener('click', () => { if (S().redo()) renderSpread(); });
     document.getElementById('br-wb-dup-btn')?.addEventListener('click', () => { if (S().duplicateSelected().length) renderSpread(); });

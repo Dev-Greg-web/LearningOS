@@ -13,8 +13,8 @@
 
   function releaseCanvas(canvas) {
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const ctx = canvas._ctx2d || canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+    if (ctx) { canvas._ctx2d = ctx; ctx.clearRect(0, 0, canvas.width, canvas.height); }
     canvas.width = 0;
     canvas.height = 0;
     canvas.style.width = '';
@@ -58,6 +58,8 @@
     off.height = Math.floor(vp.height * dpr);
     off.style.width = `${Math.floor(vp.width)}px`;
     off.style.height = `${Math.floor(vp.height)}px`;
+    off.dataset.baseW = String(Math.floor(vp.width / _zoomFactor));
+    off.dataset.baseH = String(Math.floor(vp.height / _zoomFactor));
 
     const ctx = off.getContext('2d', { alpha: false });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -83,7 +85,11 @@
     targetCanvas.height = off.height;
     targetCanvas.style.width = off.style.width;
     targetCanvas.style.height = off.style.height;
-    targetCanvas.getContext('2d', { alpha: false })?.drawImage(off, 0, 0);
+    targetCanvas.dataset.baseW = off.dataset.baseW || '';
+    targetCanvas.dataset.baseH = off.dataset.baseH || '';
+    const tCtx = targetCanvas._ctx2d || targetCanvas.getContext('2d', { alpha: false, willReadFrequently: true });
+    targetCanvas._ctx2d = tCtx;
+    tCtx?.drawImage(off, 0, 0);
   }
 
   function playFlipAnimation(direction) {
@@ -189,14 +195,43 @@
     });
   }
 
+  function setZoomFactor(nextZoom, cssOnly = false) {
+    _zoomFactor = Math.max(0.5, Math.min(3.0, Number(nextZoom) || 1.0));
+    if (cssOnly) {
+      ['br-canvas-left', 'br-canvas-current'].forEach((id) => {
+        const c = document.getElementById(id);
+        const bw = Number(c?.dataset.baseW || 0), bh = Number(c?.dataset.baseH || 0);
+        if (c && bw > 0 && bh > 0) {
+          c.style.width = `${Math.floor(bw * _zoomFactor)}px`;
+          c.style.height = `${Math.floor(bh * _zoomFactor)}px`;
+        }
+      });
+    } else {
+      clearCache();
+    }
+    return _zoomFactor;
+  }
+
+  function fitToWidth(stageEl) {
+    const leftC = document.getElementById('br-canvas-left');
+    const rightC = document.getElementById('br-canvas-current');
+    const pages = (!leftC?.parentElement?.classList.contains('hidden') && Number(leftC?.dataset.baseW || 0) > 0 ? 1 : 0) +
+                  (!rightC?.parentElement?.classList.contains('hidden') && Number(rightC?.dataset.baseW || 0) > 0 ? 1 : 0);
+    const baseW = Number(rightC?.dataset.baseW || leftC?.dataset.baseW || 0);
+    if (!stageEl || !baseW || !pages) return _zoomFactor;
+    const avail = Math.max(240, stageEl.clientWidth - 64);
+    return setZoomFactor(avail / (baseW * pages), false);
+  }
+
   window.BookPageFlip3D = {
     isDesktopSpread,
     setPdfDoc(doc) { clearCache(); _pdfDoc = doc; },
     getPdfDoc() { return _pdfDoc; },
+    getZoomFactor() { return _zoomFactor; },
+    setZoomFactor,
+    fitToWidth,
     toggleZoom() {
-      _zoomFactor = _zoomFactor > 1.05 ? 1.0 : 1.35;
-      clearCache();
-      return _zoomFactor;
+      return setZoomFactor(_zoomFactor > 1.05 ? 1.0 : 1.35, false);
     },
     renderSpread,
     playFlipAnimation,

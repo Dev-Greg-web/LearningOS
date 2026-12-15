@@ -121,10 +121,10 @@
     return svgEl;
   }
 
-  function buildTextNode(item, selected, isEraser, focusId, handlers, overlayEl, el) {
+  function buildTextNode(item, selected, isEraser, focusId, handlers, overlayEl, el, tool) {
     el.className = 'wb-text-wrap';
     if (item.w) el.style.width = `${item.w}%`;
-    if (item.maxWidth) el.style.maxWidth = `${item.maxWidth}%`;
+    if (item.maxWidth && item.lineMode !== 'normal') el.style.maxWidth = `${item.maxWidth}%`;
     const baseTrans = item.baselineY ? 'translateY(-86%)' : '';
     el.style.transform = `${baseTrans}${item.rotation ? ` rotate(${item.rotation}deg)` : ''}`.trim();
 
@@ -132,9 +132,11 @@
     ed.className = 'wb-text-input';
     ed.textContent = item.text || '';
     const ovH = overlayEl.clientHeight || 700;
-    ed.style.cssText = `color:${item.color || '#1d4ed8'};font-size:${item.fontSize || 15}px;font-family:${item.fontFamily || 'Inter, sans-serif'};font-weight:${item.bold === false ? '400' : '700'};font-style:${item.italic ? 'italic' : 'normal'};text-align:${item.align || 'left'};white-space:pre-wrap;word-break:break-word;overflow:hidden;`;
+    const fontFam = item.fontFamily || "Georgia, 'Times New Roman', serif";
+    const scaledPx = Math.max(9, (item.fontSize || 15) * (ovH / 700));
+    ed.style.cssText = `color:${item.color || '#0f172a'};font-size:${scaledPx.toFixed(1)}px;font-family:${fontFam};font-weight:${item.bold === false ? '400' : '600'};font-style:${item.italic ? 'italic' : 'normal'};text-align:${item.align || 'left'};white-space:pre-wrap;word-break:break-word;overflow:hidden;`;
     el.appendChild(ed);
-    if (window.WorkbookLineFit) window.WorkbookLineFit.fitElementToLine(ed, ovH, item);
+    if (item.lineMode !== 'normal' && window.WorkbookLineFit) window.WorkbookLineFit.fitElementToLine(ed, ovH, item);
 
     const startEdit = () => {
       if (isEraser) return;
@@ -151,7 +153,7 @@
 
     ed.oninput = () => {
       item.text = ed.innerText;
-      if (window.WorkbookLineFit) window.WorkbookLineFit.fitElementToLine(ed, overlayEl.clientHeight || 700, item);
+      if (item.lineMode !== 'normal' && window.WorkbookLineFit) window.WorkbookLineFit.fitElementToLine(ed, overlayEl.clientHeight || 700, item);
     };
     ed.onblur = () => {
       ed.contentEditable = 'false';
@@ -165,7 +167,7 @@
       if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); ed.blur(); }
     };
 
-    if (selected && !isEraser) {
+    if (selected && !isEraser && tool === 'browse') {
       el.classList.add('wb-selected-ring');
       addResizeHandles(el, item, overlayEl, handlers);
     }
@@ -213,7 +215,7 @@
       }
 
       if (item.type === 'text') {
-        buildTextNode(item, sel, isEraser, focusId, handlers, overlayEl, el);
+        buildTextNode(item, sel, isEraser, focusId, handlers, overlayEl, el, tool);
       } else if (item.type === 'note') {
         el.className = 'wb-sticky-pin inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer select-none';
         el.innerHTML = `<i data-lucide="sticky-note" class="h-3.5 w-3.5"></i><span>${(item.text || 'Notatka').slice(0, 18)}</span>`;
@@ -225,16 +227,12 @@
         if (item.type === 'highlight') {
           el.style.cssText += `background:${item.color || '#facc15'};opacity:${item.opacity ?? 0.35};border-radius:4px;mix-blend-mode:multiply;cursor:${isEraser ? 'none' : 'move'};`;
         } else {
-          el.className = 'flex items-center justify-center rounded-md border-2 border-amber-400 bg-slate-900/95 text-[11px] font-bold text-amber-200 cursor-pointer select-none shadow-md';
-          el.textContent = 'Odsłoń';
-          el.onclick = (e) => {
-            e.stopPropagation();
-            if (isEraser || el.dataset.justMoved === '1') { el.dataset.justMoved = '0'; return; }
-            const rev = el.dataset.revealed === '1';
-            el.dataset.revealed = rev ? '0' : '1'; el.style.opacity = rev ? '1' : '0.12';
-          };
+          const rev = !!item.revealed;
+          el.className = `${rev ? 'wb-curtain-revealed' : 'wb-curtain-covered'} flex items-center justify-center gap-1 rounded-md text-[11px] font-semibold cursor-pointer select-none transition-all duration-150`;
+          el.innerHTML = rev ? '<i data-lucide="eye" class="h-3.5 w-3.5"></i>' : '<i data-lucide="eye-off" class="h-3.5 w-3.5"></i><span>Odsłoń</span>';
+          el.title = rev ? 'Kliknij, aby ponownie zasłonić' : 'Kliknij, aby odsłonić';
         }
-        if (sel && !isEraser) { el.classList.add('wb-selected-ring'); addResizeHandles(el, item, overlayEl, handlers); }
+        if (sel && !isEraser && tool === 'browse') { el.classList.add('wb-selected-ring'); addResizeHandles(el, item, overlayEl, handlers); }
         el.onpointerdown = (e) => handlers.onItemPointerDown(e, overlayEl, item, el);
       }
       overlayEl.appendChild(el);

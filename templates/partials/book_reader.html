@@ -23,10 +23,12 @@
 
           <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             <span id="br-progress-label" class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-amber-200 tabular">Strona 0 / 0 · 0%</span>
-            <button type="button" id="br-zoom-btn" title="Powiększenie tekstu"
-                    class="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-white/10 transition">
-              <i data-lucide="zoom-in" class="h-3.5 w-3.5"></i><span>100%</span>
-            </button>
+            <div class="inline-flex items-center rounded-xl border border-white/10 bg-white/5 p-0.5 text-xs">
+              <button type="button" id="br-zoom-out-btn" title="Pomniejsz (Ctrl + Scroll w dół)" class="rounded-lg px-2 py-1 text-muted hover:text-ink hover:bg-white/10 transition"><i data-lucide="zoom-out" class="h-3.5 w-3.5"></i></button>
+              <button type="button" id="br-zoom-reset-btn" title="Przywróć 100%" class="px-2 py-1 font-semibold text-ink hover:text-amber-200 tabular transition">100%</button>
+              <button type="button" id="br-zoom-in-btn" title="Powiększ (Ctrl + Scroll w górę)" class="rounded-lg px-2 py-1 text-muted hover:text-ink hover:bg-white/10 transition"><i data-lucide="zoom-in" class="h-3.5 w-3.5"></i></button>
+              <button type="button" id="br-zoom-fit-btn" title="Dopasuj do szerokości (Fit to Width)" class="rounded-lg px-2 py-1 text-[11px] font-medium text-muted hover:text-ink hover:bg-white/10 transition border-l border-white/10 ml-0.5">Dopasuj</button>
+            </div>
             <button type="button" id="br-set-bookmark-btn" title="Zapisz zakładkę na bieżącej stronie"
                     class="inline-flex items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/15 px-2.5 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/25 transition">
               <i data-lucide="pin" class="h-3.5 w-3.5"></i><span>Przypnij</span>
@@ -109,9 +111,11 @@
                     <input id="br-wb-size-range" type="range" min="1" max="28" value="15" title="Grubość / Rozmiar" class="w-16 accent-amber-400 cursor-pointer" />
                   </div>
                   <div id="br-wb-text-props" class="hidden flex items-center gap-1 pl-1 border-l border-white/10">
-                    <select id="br-wb-font-select" title="Czcionka" class="rounded-lg border border-white/10 bg-[#141927] px-1.5 py-0.5 text-[11px] text-ink focus:outline-none">
+                    <button type="button" data-wb-textmode="smart" title="Dopasuj automatycznie do linijek ćwiczeń" class="wb-textmode-btn wb-prop-btn wb-active rounded px-1.5 py-0.5 border border-transparent text-[10px] font-medium">Do linijki</button>
+                    <button type="button" data-wb-textmode="normal" title="Swobodny tekst w dowolnym miejscu" class="wb-textmode-btn wb-prop-btn rounded px-1.5 py-0.5 border border-transparent text-[10px] font-medium text-muted">Swobodny</button>
+                    <select id="br-wb-font-select" title="Czcionka podręcznikowa" class="rounded-lg border border-white/10 bg-[#141927] px-1.5 py-0.5 text-[11px] text-ink focus:outline-none">
+                      <option value="Georgia, 'Times New Roman', serif">Serif (Druk)</option>
                       <option value="Inter, sans-serif">Sans</option>
-                      <option value="Georgia, serif">Serif</option>
                       <option value="'JetBrains Mono', monospace">Mono</option>
                     </select>
                     <button type="button" id="br-wb-bold-btn" title="Pogrubienie" class="wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="bold" class="h-3 w-3"></i></button>
@@ -121,10 +125,14 @@
                     <button type="button" data-wb-align="right" title="Wyrównaj do prawej" class="wb-align-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="align-right" class="h-3 w-3"></i></button>
                   </div>
                   <div id="br-wb-shape-props" class="hidden flex items-center gap-1 pl-1 border-l border-white/10">
-                    <button type="button" data-wb-shape="rect" title="Prostokąt" class="wb-shape-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="square" class="h-3 w-3"></i></button>
-                    <button type="button" data-wb-shape="circle" title="Elipsa / Okrąg" class="wb-shape-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="circle" class="h-3 w-3"></i></button>
-                    <button type="button" data-wb-shape="arrow" title="Strzałka" class="wb-shape-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="arrow-up-right" class="h-3 w-3"></i></button>
-                    <button type="button" data-wb-shape="line" title="Linia" class="wb-shape-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="minus" class="h-3 w-3"></i></button>
+                    <span class="text-[10px] text-muted mr-0.5">Kształt:</span>
+                    <button type="button" data-wb-shape="rect" title="Prostokąt — zaznacz i przeciągnij" class="wb-shape-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="square" class="h-3.5 w-3.5"></i></button>
+                    <button type="button" data-wb-shape="circle" title="Okrąg / Elipsa — zaznacz i przeciągnij" class="wb-shape-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="circle" class="h-3.5 w-3.5"></i></button>
+                    <button type="button" data-wb-shape="arrow" title="Strzałka — zaznacz i przeciągnij" class="wb-shape-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i></button>
+                    <button type="button" data-wb-shape="line" title="Linia prosta — zaznacz i przeciągnij" class="wb-shape-btn wb-prop-btn rounded p-1 border border-transparent text-muted"><i data-lucide="minus" class="h-3.5 w-3.5"></i></button>
+                  </div>
+                  <div id="br-wb-mask-props" class="hidden flex items-center gap-1 pl-1 border-l border-white/10">
+                    <button type="button" id="br-wb-clear-masks-btn" title="Usuń wszystkie zasłony z otwartych stron" class="wb-action-btn inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-200"><i data-lucide="eye" class="h-3 w-3"></i><span>Usuń wszystkie zasłony</span></button>
                   </div>
                   <div id="br-wb-opacity-wrap" class="hidden flex items-center gap-1 pl-1 border-l border-white/10">
                     <span class="text-[10px] text-muted">Krycie</span>

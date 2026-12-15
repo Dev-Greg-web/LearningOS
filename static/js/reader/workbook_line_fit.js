@@ -1,6 +1,7 @@
 // Inteligentne wykrywanie linijek odpowiedzi (geometria PDF + analiza obrazu skanu)
 (function () {
   const _pdfLinesCache = new Map();
+  const _scanCache = new Map();
 
   async function extractPdfLines(pageNum) {
     if (_pdfLinesCache.has(pageNum)) return _pdfLinesCache.get(pageNum);
@@ -25,10 +26,13 @@
     }
   }
 
-  function detectFromCanvas(canvas, xPct, yPct) {
+  function detectFromCanvas(canvas, pageNum, xPct, yPct) {
     if (!canvas || !canvas.width || !canvas.height) return null;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const key = `${pageNum}_${canvas.width}x${canvas.height}_${Math.round(xPct)}_${Math.round(yPct)}`;
+    if (_scanCache.has(key)) return _scanCache.get(key);
+    const ctx = canvas._ctx2d || canvas.getContext('2d', { alpha: false, willReadFrequently: true });
     if (!ctx) return null;
+    canvas._ctx2d = ctx;
     const cw = canvas.width, ch = canvas.height;
     const cx = Math.round((xPct / 100) * cw), cy = Math.round((yPct / 100) * ch);
     const winTop = Math.max(0, cy - Math.round(ch * 0.05));
@@ -86,7 +90,10 @@
     const startX = Math.max(2, ((scanL + lx + 4) / cw) * 100);
     const endX = Math.min(96, ((scanL + rx - 2) / cw) * 100);
     const maxWidth = Math.max(8, endX - startX);
-    return { x: Math.max(startX, Math.min(xPct, endX - 6)), baselineY, lineHeightPct: lineH, maxWidth, source: 'scan' };
+    const res = { x: Math.max(startX, Math.min(xPct, endX - 6)), baselineY, lineHeightPct: lineH, maxWidth, source: 'scan' };
+    if (_scanCache.size > 200) _scanCache.clear();
+    _scanCache.set(key, res);
+    return res;
   }
 
   async function detectLineSlot(pageNum, canvas, xPct, yPct) {
@@ -125,7 +132,7 @@
       }
     }
 
-    const scanSlot = detectFromCanvas(canvas, xPct, yPct);
+    const scanSlot = detectFromCanvas(canvas, pageNum, xPct, yPct);
     if (scanSlot) return scanSlot;
 
     return { x: xPct, baselineY: yPct, lineHeightPct: 2.3, maxWidth: Math.max(15, 95 - xPct), source: 'fallback' };
@@ -151,6 +158,6 @@
   window.WorkbookLineFit = {
     detectLineSlot,
     fitElementToLine,
-    clearCache: () => _pdfLinesCache.clear(),
+    clearCache: () => { _pdfLinesCache.clear(); _scanCache.clear(); },
   };
 })();
