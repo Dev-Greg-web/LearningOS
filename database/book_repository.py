@@ -55,15 +55,18 @@ class BookRepository:
         book_id: str,
         title: str | None = None,
         total_pages: int = 1,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | None:
         """Tworzy lekki wpis metadanych książki lokalnej, jeśli nie istnieje jeszcze w bazie."""
         existing = self.get_book(book_id, user_id=user_id)
         if existing is not None:
             return existing
+        clean_title = (title or "").strip()
+        if not clean_title or clean_title == "Lokalny PDF":
+            return None
         return self.upsert_book(
             {
                 "id": book_id,
-                "title": (title or "").strip() or "Lokalny PDF",
+                "title": clean_title,
                 "file_path": "",
                 "total_pages": max(1, int(total_pages or 1)),
                 "current_page": 1,

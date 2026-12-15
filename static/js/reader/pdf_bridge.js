@@ -47,6 +47,20 @@
     }
   }
 
+  async function deletePdfFromIdb(bookId) {
+    try {
+      const db = await openDb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(String(bookId));
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    } catch (_) {
+      return false;
+    }
+  }
+
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
@@ -91,5 +105,6 @@
     ensurePdfJs,
     savePdfToIdb,
     getPdfFromIdb,
+    deletePdfFromIdb,
   };
 })();

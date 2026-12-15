@@ -1,13 +1,13 @@
 """
 Cel pliku:
-    Router FastAPI dla modułu Book Reader 3D (`/api/books/*`): upload plików PDF,
-    lista książek, zapis postępu czytania (zakładka) oraz notatki per strona.
+    Router FastAPI dla modułu Book Reader 3D (`/api/books/*`): rejestracja i upload PDF,
+    lista książek, zmiana nazwy, usuwanie, zakładka postępu, notatki oraz adnotacje Smart Workbook.
 
 Format danych wejściowych:
-    Żądania HTTP (MultipartFile `.pdf`, JSON z `current_page` oraz `note_text`/`highlight_quote`).
+    Żądania HTTP (MultipartFile `.pdf`, JSON z `current_page`, `title`, `note_text`, `annotations`).
 
 Format danych wyjściowych:
-    Odpowiedzi JSON z metadanymi książek i notatek oraz strumień `FileResponse` dla PDF.
+    Odpowiedzi JSON z metadanymi książek, notatek i adnotacji oraz strumień `FileResponse` dla PDF.
 
 Klucze używane z `config.json`:
     Brak.
@@ -43,11 +43,19 @@ def _books_dir() -> Path:
     return target
 
 
-def _public_book(book: dict) -> dict:
-    """Pomija ścieżkę pliku serwera w odpowiedziach API i dodaje flagę has_server_file."""
+def _public_book(book: dict | None) -> dict:
+    """Pomija ścieżkę pliku serwera w odpowiedziach API i bezpiecznie sprawdza has_server_file."""
+    if not book:
+        return {}
     out = {key: value for key, value in book.items() if key != "file_path"}
-    fpath = book.get("file_path")
-    out["has_server_file"] = bool(fpath and Path(str(fpath)).is_file())
+    fpath = str(book.get("file_path") or "").strip()
+    has_file = False
+    if fpath and not config_loader.IS_VERCEL:
+        try:
+            has_file = Path(fpath).is_file()
+        except OSError:
+            has_file = False
+    out["has_server_file"] = has_file
     return out
 
 
@@ -89,32 +97,24 @@ class BookAnnotationsPayload(BaseModel):
     annotations: list[dict] = []
 
 
-@router.get("/{book_id}/annotations")
-async def get_book_annotations(book_id: str, request: Request) -> dict:
-    user_id = int(_reader_user(request)["id"])
-    _REPO.ensure_book_record(user_id=user_id, book_id=book_id)
-    items = CloudRepository().get_kv(f"book_ann_{user_id}_{book_id}", [])
-    return {"annotations": items if isinstance(items, list) else []}
-
-
-@router.put("/{book_id}/annotations")
-async def save_book_annotations(book_id: str, payload: BookAnnotationsPayload, request: Request) -> dict:
-    user_id = int(_reader_user(request)["id"])
-    _REPO.ensure_book_record(user_id=user_id, book_id=book_id)
-    CloudRepository().set_kv(f"book_ann_{user_id}_{book_id}", payload.annotations)
-    return {"ok": True, "count": len(payload.annotations)}
-
-
 @router.get("")
 async def list_books(request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
-    raw = _REPO.list_books(user_id=user_id)
+    try:
+        raw = _REPO.list_books(user_id=user_id)
+    except Exception:
+        from database import init_db
+        init_db()
+        raw = _REPO.list_books(user_id=user_id)
     by_title: dict[str, dict] = {}
     for b in raw:
         title = str(b.get("title") or "").strip()
         if not title or title == "Lokalny PDF":
             if title == "Lokalny PDF" and b.get("id"):
-                _REPO.delete_book(str(b["id"]), user_id=user_id)
+                try:
+                    _REPO.delete_book(str(b["id"]), user_id=user_id)
+                except Exception:
+                    pass
             continue
         key = title.lower()
         prev = by_title.get(key)
@@ -141,7 +141,7 @@ async def upload_book(request: Request, file: UploadFile = File(...)) -> dict:
     book = _REPO.upsert_book(
         {
             "id": book_id,
-            "title": Path(filename).stem,
+            "title": filename,
             "file_path": str(dest),
             "total_pages": 0,
             "current_page": 1,
@@ -153,7 +153,6 @@ async def upload_book(request: Request, file: UploadFile = File(...)) -> dict:
 
 @router.post("/register")
 async def register_local_book(request: Request, payload: BookRegisterPayload) -> dict:
-    """Rejestruje metadane książki otwieranej lokalnie z IndexedDB/FileReader bez ponownego uploadu."""
     user_id = int(_reader_user(request)["id"])
     book = _REPO.upsert_book(
         {
@@ -170,7 +169,6 @@ async def register_local_book(request: Request, payload: BookRegisterPayload) ->
 
 @router.post("/register-local")
 async def register_local_pdf(request: Request, payload: BookLocalRegisterPayload) -> dict:
-    """Rejestruje lokalny plik PDF w bazie bez przesyłania pliku binarnego na serwer."""
     user_id = int(_reader_user(request)["id"])
     book = _REPO.upsert_book(
         {
@@ -193,35 +191,51 @@ async def rename_book_endpoint(book_id: str, payload: BookRenamePayload, request
         raise HTTPException(status_code=400, detail="Nazwa książki nie może być pusta")
     existing = _REPO.get_book(book_id, user_id=user_id)
     if not existing:
-        raise HTTPException(status_code=404, detail="Nie znaleziono książki")
-    updated = _REPO.upsert_book({**existing, "title": new_title}, user_id=user_id)
+        updated = _REPO.upsert_book(
+            {"id": book_id, "title": new_title, "file_path": "", "total_pages": 1, "current_page": 1},
+            user_id=user_id,
+        )
+    else:
+        updated = _REPO.upsert_book({**existing, "title": new_title}, user_id=user_id)
     return {"book": _public_book(updated)}
 
 
 @router.delete("/{book_id}")
 async def delete_book_endpoint(book_id: str, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
+    book = _REPO.get_book(book_id, user_id=user_id)
+    if book and book.get("file_path") and not config_loader.IS_VERCEL:
+        try:
+            Path(book["file_path"]).unlink(missing_ok=True)
+        except OSError:
+            pass
     deleted = _REPO.delete_book(book_id, user_id=user_id)
-    return {"ok": True, "deleted": deleted}
+    return {"ok": True, "deleted": deleted, "id": book_id}
 
 
 @router.get("/{book_id}/file")
 async def get_book_file(book_id: str, request: Request):
     user_id = int(_reader_user(request)["id"])
+    if config_loader.IS_VERCEL:
+        return JSONResponse({"missing_local_file": True}, status_code=200)
     book = _REPO.get_book(book_id, user_id=user_id)
     if not book or not book.get("file_path"):
         return JSONResponse({"missing_local_file": True}, status_code=200)
-    root = _books_dir().resolve()
-    path = Path(book["file_path"]).resolve()
-    if root not in path.parents or not path.is_file():
+    try:
+        root = _books_dir().resolve()
+        path = Path(book["file_path"]).resolve()
+        if root not in path.parents or not path.is_file():
+            return JSONResponse({"missing_local_file": True}, status_code=200)
+        return FileResponse(path, media_type="application/pdf", filename=f"{book['title']}.pdf")
+    except OSError:
         return JSONResponse({"missing_local_file": True}, status_code=200)
-    return FileResponse(path, media_type="application/pdf", filename=f"{book['title']}.pdf")
 
 
 @router.patch("/{book_id}/progress")
 async def update_book_progress(book_id: str, payload: BookProgressPayload, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
-    _REPO.ensure_book_record(user_id=user_id, book_id=book_id, title=payload.title, total_pages=payload.total_pages)
+    if (payload.title or "").strip():
+        _REPO.ensure_book_record(user_id=user_id, book_id=book_id, title=payload.title, total_pages=payload.total_pages)
     updated = _REPO.update_progress(
         book_id=book_id,
         current_page=payload.current_page,
@@ -234,7 +248,6 @@ async def update_book_progress(book_id: str, payload: BookProgressPayload, reque
 @router.patch("/{book_id}/bookmark")
 async def update_book_bookmark(book_id: str, payload: BookBookmarkPayload, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
-    _REPO.ensure_book_record(user_id=user_id, book_id=book_id)
     updated = _REPO.set_bookmark(
         book_id=book_id,
         bookmark_page=payload.bookmark_page,
@@ -243,52 +256,35 @@ async def update_book_bookmark(book_id: str, payload: BookBookmarkPayload, reque
     return {"book": _public_book(updated)}
 
 
-@router.patch("/{book_id}/rename")
-async def rename_book_endpoint(book_id: str, payload: BookRenamePayload, request: Request) -> dict:
+@router.get("/{book_id}/annotations")
+async def get_book_annotations(book_id: str, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
-    new_title = payload.title.strip()
-    if not new_title:
-        raise HTTPException(status_code=400, detail="Nazwa książki nie może być pusta")
-    existing = _REPO.get_book(book_id, user_id=user_id)
-    if not existing:
-        raise HTTPException(status_code=404, detail="Nie znaleziono książki")
-    updated = _REPO.upsert_book({**existing, "title": new_title}, user_id=user_id)
-    return {"book": _public_book(updated)}
+    items = CloudRepository().get_kv(f"book_ann_{user_id}_{book_id}", [])
+    return {"annotations": items if isinstance(items, list) else []}
 
 
-@router.delete("/{book_id}")
-async def delete_book(book_id: str, request: Request) -> dict:
+@router.put("/{book_id}/annotations")
+async def save_book_annotations(book_id: str, payload: BookAnnotationsPayload, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
-    book = _REPO.get_book(book_id, user_id=user_id)
-    if not book:
-        raise HTTPException(status_code=404, detail="Nie znaleziono książki")
-    if book.get("file_path"):
-        try:
-            Path(book["file_path"]).unlink(missing_ok=True)
-        except OSError:
-            pass
-    _REPO.delete_book(book_id, user_id=user_id)
-    return {"deleted": True, "id": book_id}
+    CloudRepository().set_kv(f"book_ann_{user_id}_{book_id}", payload.annotations)
+    return {"ok": True, "count": len(payload.annotations)}
 
 
 @router.get("/{book_id}/notes")
 async def list_all_book_notes(book_id: str, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
-    _REPO.ensure_book_record(user_id=user_id, book_id=book_id)
     return {"notes": _REPO.list_notes(book_id, user_id=user_id)}
 
 
 @router.get("/{book_id}/notes/{page}")
 async def list_page_notes(book_id: str, page: int, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
-    _REPO.ensure_book_record(user_id=user_id, book_id=book_id)
     return {"notes": _REPO.list_notes(book_id, page_number=page, user_id=user_id)}
 
 
 @router.post("/{book_id}/notes/{page}")
 async def add_page_note(book_id: str, page: int, payload: BookNotePayload, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
-    _REPO.ensure_book_record(user_id=user_id, book_id=book_id)
     if not payload.note_text.strip() and not payload.highlight_quote.strip():
         raise HTTPException(status_code=400, detail="Notatka lub cytat nie może być pusty")
     note = _REPO.add_note(
@@ -304,8 +300,6 @@ async def add_page_note(book_id: str, page: int, payload: BookNotePayload, reque
 @router.delete("/{book_id}/notes/{note_id}")
 async def delete_page_note(book_id: str, note_id: str, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
-    if not _REPO.get_book(book_id, user_id=user_id):
-        raise HTTPException(status_code=404, detail="Nie znaleziono książki")
     deleted = _REPO.delete_note(note_id, book_id, user_id=user_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Nie znaleziono notatki")

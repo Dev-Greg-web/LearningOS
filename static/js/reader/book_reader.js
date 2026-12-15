@@ -44,7 +44,10 @@
 
   function updateBookmarkUi() {
     const btn = document.getElementById('br-bookmark-btn');
-    if (btn) btn.textContent = `🔖 Zakładka (${_bookmarkPage})`;
+    if (btn) {
+      btn.innerHTML = `<i data-lucide="bookmark" class="h-3.5 w-3.5"></i><span>Zakładka (${_bookmarkPage})</span>`;
+      if (typeof refreshIcons === 'function') refreshIcons();
+    }
   }
 
   function setManualBookmark() {
@@ -151,7 +154,22 @@
     }
 
     updateProgressUi('Otwieranie książki...');
-    const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
+    let doc;
+    try {
+      doc = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
+    } catch (_) {
+      await window.BookPdfBridge.deletePdfFromIdb?.(book.id);
+      if (book.title) await window.BookPdfBridge.deletePdfFromIdb?.(`name:${book.title}`);
+      document.getElementById('br-book-viewport')?.classList.add('hidden');
+      const empty = document.getElementById('br-empty-state');
+      if (empty) {
+        empty.classList.remove('hidden');
+        const p = empty.querySelector('p');
+        if (p) p.textContent = `Bufor pliku «${book.title}» był uszkodzony — wskaż plik PDF z dysku ponownie.`;
+      }
+      updateProgressUi('Strona 0 / 0 · 0%');
+      return;
+    }
     const previousDoc = window.BookPageFlip3D.getPdfDoc();
     if (previousDoc && previousDoc !== doc) await previousDoc.destroy().catch(() => {});
     window.BookPageFlip3D.setPdfDoc(doc);
@@ -287,13 +305,17 @@
         const sel = document.getElementById('br-book-select');
         const id = sel?.value || _activeBook?.id;
         if (!id) return;
+        const cur = _books.find((x) => x.id === id);
         await fetch(`/api/books/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+        await window.BookPdfBridge.deletePdfFromIdb?.(id);
+        if (cur?.title) await window.BookPdfBridge.deletePdfFromIdb?.(`name:${cur.title}`);
         try {
           const list = getLocalBooks().filter((b) => b.id !== id);
           localStorage.setItem(localBooksKey(), JSON.stringify(list));
         } catch (_) {}
         if (_activeBook?.id === id) _activeBook = null;
         await refreshBooksList(null);
+        if (typeof refreshIcons === 'function') refreshIcons();
       });
       document.getElementById('br-prev-btn')?.addEventListener('click', () => stepPage(-1));
       document.getElementById('br-next-btn')?.addEventListener('click', () => stepPage(1));
@@ -309,6 +331,7 @@
     }
     try {
       await refreshBooksList(_activeBook?.id || null);
+      if (typeof refreshIcons === 'function') refreshIcons();
     } catch (err) {
       console.error('[BookReader]', err);
     }

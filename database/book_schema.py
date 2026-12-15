@@ -43,6 +43,8 @@ def initialize_book_schema(conn: Any, postgres: bool = False) -> None:
     )
     if postgres:
         conn.execute("ALTER TABLE books ADD COLUMN IF NOT EXISTS user_id INTEGER NOT NULL DEFAULT 1")
+        conn.execute("ALTER TABLE books ADD COLUMN IF NOT EXISTS bookmark_page INTEGER NOT NULL DEFAULT 1")
+        conn.execute("ALTER TABLE books ADD COLUMN IF NOT EXISTS updated_at TEXT NOT NULL DEFAULT ''")
         conn.execute("ALTER TABLE book_page_notes ADD COLUMN IF NOT EXISTS user_id INTEGER NOT NULL DEFAULT 1")
         conn.execute(
             """UPDATE book_page_notes AS n SET user_id = b.user_id
