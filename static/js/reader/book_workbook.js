@@ -7,6 +7,7 @@
   let _fontSize = 16;
   let _saveTimer = null;
   let _dragState = null;
+  let _focusId = null;
 
   function cacheKey(id) {
     return `br_ann_${id}`;
@@ -64,20 +65,31 @@
       el.style.pointerEvents = 'auto';
 
       if (item.type === 'text') {
-        el.className = 'group rounded px-1.5 py-0.5 bg-white/80 shadow-sm cursor-move';
-        el.style.color = item.color || '#38bdf8';
-        el.style.fontSize = `${item.fontSize || 16}px`;
-        el.style.fontWeight = '600';
-        const span = document.createElement('span');
-        span.contentEditable = 'true';
-        span.textContent = item.text || 'Odpowiedź...';
-        span.className = 'outline-none min-w-[24px] inline-block cursor-text';
-        span.addEventListener('input', () => { item.text = span.textContent; scheduleSync(); });
+        el.className = 'group flex items-center gap-0.5 rounded px-1 py-0.5 bg-white/85 shadow-sm';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = item.text || '';
+        input.placeholder = 'Wpisz...';
+        input.className = 'bg-transparent outline-none font-semibold min-w-[60px]';
+        input.style.color = item.color || '#38bdf8';
+        input.style.fontSize = `${item.fontSize || 16}px`;
+        input.style.width = `${Math.max(6, (item.text || '').length + 2)}ch`;
+        input.oninput = () => {
+          item.text = input.value;
+          input.style.width = `${Math.max(6, input.value.length + 2)}ch`;
+        };
+        input.onblur = () => { item.text = input.value; scheduleSync(); };
+        input.onkeydown = (e) => { if (e.key === 'Enter') { input.blur(); } };
         const del = document.createElement('button');
+        del.type = 'button';
         del.textContent = '×';
-        del.className = 'ml-1 text-xs text-rose-500 opacity-0 group-hover:opacity-100';
+        del.className = 'text-xs text-rose-500 opacity-0 group-hover:opacity-100 px-0.5';
         del.onclick = (e) => { e.stopPropagation(); _annotations = _annotations.filter((x) => x.id !== item.id); scheduleSync(); renderOverlay(overlayEl, pageNum); };
-        el.append(span, del);
+        el.append(input, del);
+        if (_focusId === item.id) {
+          _focusId = null;
+          setTimeout(() => input.focus(), 10);
+        }
       } else if (item.type === 'highlight' || item.type === 'mask') {
         el.style.width = `${item.w}%`;
         el.style.height = `${item.h}%`;
@@ -115,17 +127,34 @@
       if (!page) return;
 
       if (_tool === 'text') {
-        _annotations.push({ id: `a_${Date.now()}`, page, type: 'text', x, y, text: 'Odpowiedź', color: _color, fontSize: _fontSize });
+        const id = `a_${Date.now()}`;
+        _focusId = id;
+        _annotations.push({ id, page, type: 'text', x, y, text: '', color: _color, fontSize: _fontSize });
         scheduleSync();
         renderOverlay(overlay, page);
         return;
       }
-      _dragState = { overlay, canvasId, page, startX: x, startY: y, rect };
+      const previewBox = document.createElement('div');
+      previewBox.style.cssText = `position:absolute;left:${x}%;top:${y}%;width:0;height:0;border:2px dashed ${_color};background:${_color}33;pointer-events:none;`;
+      overlay.appendChild(previewBox);
+      _dragState = { overlay, canvasId, page, startX: x, startY: y, rect, previewBox };
+    });
+
+    overlay.addEventListener('pointermove', (e) => {
+      if (!_dragState || _dragState.overlay !== overlay) return;
+      const { rect, startX, startY, previewBox } = _dragState;
+      const curX = ((e.clientX - rect.left) / rect.width) * 100;
+      const curY = ((e.clientY - rect.top) / rect.height) * 100;
+      previewBox.style.left = `${Math.min(startX, curX)}%`;
+      previewBox.style.top = `${Math.min(startY, curY)}%`;
+      previewBox.style.width = `${Math.abs(curX - startX)}%`;
+      previewBox.style.height = `${Math.abs(curY - startY)}%`;
     });
 
     overlay.addEventListener('pointerup', (e) => {
       if (!_dragState || _dragState.overlay !== overlay) return;
-      const { rect, startX, startY, page, canvasId: cid } = _dragState;
+      const { rect, startX, startY, page, canvasId: cid, previewBox } = _dragState;
+      previewBox.remove();
       _dragState = null;
       const endX = ((e.clientX - rect.left) / rect.width) * 100;
       const endY = ((e.clientY - rect.top) / rect.height) * 100;

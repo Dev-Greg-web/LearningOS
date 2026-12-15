@@ -124,8 +124,13 @@
 
     let buffer = preloadedBuffer || (await window.BookPdfBridge.getPdfFromIdb(book.id));
     if (!buffer) {
+      if (book.has_server_file === false) {
+        throw new Error('Plik PDF tej książki jest zapisany lokalnie na innym urządzeniu — wskaż plik PDF z dysku, aby kontynuować z zachowanymi notatkami i wpisami.');
+      }
       const res = await fetch(`/api/books/${encodeURIComponent(book.id)}/file`);
-      if (!res.ok) throw new Error('Ten plik PDF jest zapisany na innym urządzeniu — wgraj go tutaj ponownie.');
+      if (!res.ok) {
+        throw new Error('Plik PDF tej książki jest zapisany lokalnie na innym urządzeniu — wskaż plik PDF z dysku, aby kontynuować z zachowanymi notatkami i wpisami.');
+      }
       buffer = await res.arrayBuffer();
       await window.BookPdfBridge.savePdfToIdb(book.id, buffer);
     }

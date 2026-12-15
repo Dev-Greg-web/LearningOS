@@ -44,8 +44,11 @@ def _books_dir() -> Path:
 
 
 def _public_book(book: dict) -> dict:
-    """Pomija ścieżkę pliku serwera w odpowiedziach API."""
-    return {key: value for key, value in book.items() if key != "file_path"}
+    """Pomija ścieżkę pliku serwera w odpowiedziach API i dodaje flagę has_server_file."""
+    out = {key: value for key, value in book.items() if key != "file_path"}
+    fpath = book.get("file_path")
+    out["has_server_file"] = bool(fpath and Path(str(fpath)).is_file())
+    return out
 
 
 class BookProgressPayload(BaseModel):
