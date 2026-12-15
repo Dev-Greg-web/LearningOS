@@ -50,10 +50,18 @@
         .replace(/"/g, '&quot;');
     }
 
-    function refreshIcons() {
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        window.lucide.createIcons();
-      }
+    let _iconRafId = 0;
+    function refreshIcons(rootEl = document) {
+      if (!window.lucide || typeof window.lucide.createIcons !== 'function') return;
+      if (_iconRafId) cancelAnimationFrame(_iconRafId);
+      _iconRafId = requestAnimationFrame(() => {
+        _iconRafId = 0;
+        try {
+          window.lucide.createIcons({ root: rootEl || document });
+        } catch (_) {
+          window.lucide.createIcons();
+        }
+      });
     }
 
     function setStatusPill(id, label, online = null) {

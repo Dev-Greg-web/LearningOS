@@ -98,7 +98,8 @@ VideoFactory/
 │   │   ├── theme_cosmic.css              # Motyw Luminous Neon Aurora + Obsidian Glass (260 L)
 │   │   ├── theme_aurora_views.css        # Nadpisania Neon Aurora dla zakładek poza Desk Dash (114 L)
 │   │   ├── fiszki.css                    # Style 3D Flip (backface-visibility), Shock Stepper (120 L)
-│   │   ├── mobile_perf.css               # Optymalizacja GPU dla urządzeń mobilnych (<= 768px)
+│   │   ├── mobile_perf.css               # Optymalizacja GPU 60 FPS dla urządzeń mobilnych (<= 768px)
+│   │   ├── tailwind.min.css              # Prekompilowany, zminifikowany CSS Tailwind (zero CDN runtime)
 │   │   └── book_reader.css               # Style sceny 3D książki, animacji przewracania i panelu notatek
 │   └── js/
 │       ├── main.js                       # Punkt startowy inicjalizujący wszystkie moduły po DOMContentLoaded
