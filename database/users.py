@@ -245,3 +245,42 @@ class UserRepository:
             conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
             conn.commit()
             return True
+
+    def get_user_google_oauth(self, user_id: int) -> dict[str, Any]:
+        """Zwraca zapisane tokeny Google OAuth 2.0 dla danego `user_id`."""
+        with get_connection(self.db_path) as conn:
+            row = conn.execute("SELECT settings_json FROM user_settings WHERE user_id = ?", (user_id,)).fetchone()
+            if row is None:
+                return {}
+            try:
+                data = json.loads(row["settings_json"] or "{}")
+                return data.get("google_oauth") or {}
+            except Exception:
+                return {}
+
+    def save_user_google_oauth(self, user_id: int, oauth_data: dict[str, Any]) -> None:
+        """Zapisuje tokeny Google OAuth 2.0 w `user_settings` dla danego `user_id`."""
+        now = _now_iso()
+        with get_connection(self.db_path) as conn:
+            row = conn.execute("SELECT settings_json FROM user_settings WHERE user_id = ?", (user_id,)).fetchone()
+            try:
+                settings = json.loads(row["settings_json"] or "{}") if row else {}
+            except Exception:
+                settings = {}
+            settings["google_oauth"] = oauth_data
+            payload = json.dumps(settings, ensure_ascii=False)
+            if row is None:
+                conn.execute(
+                    "INSERT INTO user_settings (user_id, settings_json, updated_at) VALUES (?, ?, ?)",
+                    (user_id, payload, now),
+                )
+            else:
+                conn.execute(
+                    "UPDATE user_settings SET settings_json = ?, updated_at = ? WHERE user_id = ?",
+                    (payload, now, user_id),
+                )
+            conn.commit()
+
+    def clear_user_google_oauth(self, user_id: int) -> None:
+        """Usuwa zapisane połączenie Google OAuth 2.0 dla danego `user_id`."""
+        self.save_user_google_oauth(user_id, {})

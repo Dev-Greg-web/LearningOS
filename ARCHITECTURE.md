@@ -47,6 +47,7 @@ VideoFactory/
 │   ├── canva_bulk.py                     # /api/canva-bulk/* (auto-unzip .zip, kolejka YouTube 18:00)
 │   ├── desk_dash.py                      # /api/desk-dash/* (konfiguracja, zestawy, Ghost Run)
 │   ├── fiszki.py                         # /api/fiszki/* (talie fiszek i postęp Spaced Repetition w SQLite) (89 L)
+│   ├── google_oauth.py                   # /api/google/* (chmurowe OAuth 2.0 per user_id: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET)
 │   ├── book_reader.py                    # /api/books/* (upload PDF, zakładka postępu, notatki per strona) (155 L)
 │   ├── learning_tts.py                   # /api/learning/tts (edge-tts + cache SHA-256 MP3) (57 L)
 │   ├── notebook_manager.py               # /api/notebook-manager/* (notatniki, czat, Mapa Myśli v2)

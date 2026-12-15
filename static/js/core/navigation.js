@@ -172,19 +172,55 @@
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
 
+    const refreshGoogleStatus = async () => {
+      const label = document.getElementById('sidebar-google-label');
+      const discBtn = document.getElementById('sidebar-google-disconnect-btn');
+      if (!label) return;
+      try {
+        const res = await fetch('/api/google/status', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.connected) {
+          label.textContent = data.email ? `Google: ${data.email}` : 'Konto Google połączone';
+          discBtn?.classList.remove('hidden');
+        } else {
+          label.textContent = 'Połącz konto Google';
+          discBtn?.classList.add('hidden');
+        }
+      } catch (_) {}
+    };
+    refreshGoogleStatus();
+
     document.getElementById('sidebar-open-chrome-btn')?.addEventListener('click', async () => {
       const hint = document.getElementById('sidebar-chrome-hint');
       if (hint) {
         hint.classList.remove('hidden');
-        hint.textContent = 'Uruchamianie okna przeglądarki bota...';
+        hint.textContent = 'Łączenie z kontem Google...';
       }
       try {
-        const res = await fetch('/api/open-google-login', { method: 'POST' });
+        const res = await fetch('/api/google/auth-url', { credentials: 'same-origin' });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data.detail || `Błąd serwera (${res.status})`);
+        if (res.ok && data.auth_url) {
+          window.location.href = data.auth_url;
+          return;
         }
-        if (hint) hint.textContent = data.message || 'Otwarto okno logowania.';
+        const fallback = await fetch('/api/open-google-login', { method: 'POST' });
+        const fbData = await fallback.json().catch(() => ({}));
+        if (hint) hint.textContent = fbData.message || data.detail || 'Brak konfiguracji Google OAuth.';
+      } catch (err) {
+        if (hint) hint.textContent = `Błąd: ${err.message}`;
+      }
+    });
+
+    document.getElementById('sidebar-google-disconnect-btn')?.addEventListener('click', async () => {
+      const hint = document.getElementById('sidebar-chrome-hint');
+      try {
+        await fetch('/api/google/disconnect', { method: 'POST', credentials: 'same-origin' });
+        await refreshGoogleStatus();
+        if (hint) {
+          hint.classList.remove('hidden');
+          hint.textContent = 'Odłączono konto Google.';
+        }
       } catch (err) {
         if (hint) hint.textContent = `Błąd: ${err.message}`;
       }

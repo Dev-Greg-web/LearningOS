@@ -1,24 +1,45 @@
 {
   "regions": ["fra1"],
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index.py" },
-    { "source": "/admin", "destination": "/api/index.py" },
     { "source": "/desk-dash-app/(.*)", "destination": "/api/index.py" },
     { "source": "/desk-dash-app", "destination": "/api/index.py" },
+    { "source": "/admin", "destination": "/api/index.py" },
     { "source": "/login", "destination": "/api/index.py" },
-    { "source": "/", "destination": "/api/index.py" }
+    { "source": "/static/(.*)", "destination": "/static/$1" },
+    { "source": "/(.*)", "destination": "/api/index.py" }
   ],
   "headers": [
     {
-      "source": "/static/(.*)",
+      "source": "/desk-dash-app/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        }
       ]
     },
     {
-      "source": "/desk-dash-app/(.*)",
+      "source": "/static/(.*)",
       "headers": [
-        { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/(.*\\.(?:woff2|webp|avif|svg))",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
       ]
     }
   ]
