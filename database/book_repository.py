@@ -34,12 +34,28 @@ class BookRepository:
         self.db_path = db_path
 
     def list_books(self, user_id: int = 1) -> list[dict[str, Any]]:
-        with get_connection(self.db_path) as conn:
-            rows = conn.execute(
-                "SELECT * FROM books WHERE user_id = ? ORDER BY updated_at DESC",
-                (user_id,),
-            ).fetchall()
-            return [dict(r) for r in rows]
+        try:
+            with get_connection(self.db_path) as conn:
+                rows = conn.execute(
+                    "SELECT * FROM books WHERE user_id = ? ORDER BY updated_at DESC",
+                    (user_id,),
+                ).fetchall()
+                return [dict(r) for r in rows]
+        except Exception:
+            try:
+                from database.book_schema import initialize_book_schema
+                from database.pg_adapter import is_postgres_enabled
+
+                with get_connection(self.db_path) as conn:
+                    initialize_book_schema(conn, postgres=is_postgres_enabled())
+                    conn.commit()
+                    rows = conn.execute(
+                        "SELECT * FROM books WHERE user_id = ? ORDER BY updated_at DESC",
+                        (user_id,),
+                    ).fetchall()
+                    return [dict(r) for r in rows]
+            except Exception:
+                return []
 
     def get_book(self, book_id: str, user_id: int = 1) -> dict[str, Any] | None:
         with get_connection(self.db_path) as conn:
