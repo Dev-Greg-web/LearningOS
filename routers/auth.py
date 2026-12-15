@@ -123,11 +123,22 @@ def _build_session_token(user_id: int, username: str) -> str:
     return f"{payload}:{sig}"
 
 
-def _sync_admin() -> None:
-    init_db()
-    expected_login, expected_password = _get_expected_credentials()
-    if expected_login and expected_password:
-        _USER_REPO.sync_super_admin(expected_login, expected_password)
+_ADMIN_SYNCED = False
+_ADMIN_SYNC_LOCK = threading.Lock()
+
+
+def _sync_admin(force: bool = False) -> None:
+    global _ADMIN_SYNCED
+    if _ADMIN_SYNCED and not force:
+        return
+    with _ADMIN_SYNC_LOCK:
+        if _ADMIN_SYNCED and not force:
+            return
+        init_db()
+        expected_login, expected_password = _get_expected_credentials()
+        if expected_login and expected_password:
+            _USER_REPO.sync_super_admin(expected_login, expected_password)
+        _ADMIN_SYNCED = True
 
 
 def get_current_user(request: Request) -> dict | None:

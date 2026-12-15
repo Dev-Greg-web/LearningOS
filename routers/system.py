@@ -29,17 +29,6 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.background import BackgroundTask
 
 from config_loader import load_config, save_config
-from engines.audio.music_synth import MUSIC_PRESETS, generate_music_preset
-from engines.audio.voices_catalog import VoiceCatalogService
-from engines.audio.voicestudio_engine import DEFAULT_POLISH_VOICE_ID, VoiceStudioAudioEngine
-from engines.canva import CanvaApiError, CanvaAutofillService, CanvaClient, format_canva_error_message
-from engines.composer import FFmpegComposer
-from engines.gemini_web_bot import GeminiWebBot, open_login_browser_process, reset_bot_state
-from engines.learning_os import STUDIO_ARTIFACT_TYPES
-from engines.sources.source_loader import SourceItem, SourceLoader
-from engines.subtitles.ass_generator import SubtitlePresetStore, SubtitleStyleConfig
-from engines.subtitles.pro_renderer import ProSubtitleRenderer
-from engines.visual.notebooklm_engine import NotebookLMVisualEngine
 from routers import dependencies as deps
 from routers.auth import get_current_user, is_authenticated
 router = APIRouter()
@@ -103,6 +92,7 @@ async def api_health() -> dict[str, Any]:
     """Zwraca kompletny stan środowiska dla panelu bocznego (Sesja Google, NVENC, VoiceStudio, ComfyUI, LAN)."""
 
     deps.update_runtime_config(load_config(deps.resolve_dep("BASE_DIR") / "config.json"))
+    from engines.composer import FFmpegComposer
     composer = FFmpegComposer(deps.resolve_dep("CONFIG"))
     try:
         ffmpeg_path = composer.find_ffmpeg()
@@ -113,6 +103,7 @@ async def api_health() -> dict[str, Any]:
         nvenc_available = False
         active_codec = "unavailable"
 
+    from engines.gemini_web_bot import GeminiWebBot, open_login_browser_process
     bot = GeminiWebBot(deps.resolve_dep("CONFIG"))
     google_session = bot.check_session_status()
 
@@ -151,6 +142,7 @@ async def api_open_google_login() -> dict[str, Any]:
         return {"ok": False, "message": "Okno Edge bota otwiera się tylko na lokalnym PC (http://127.0.0.1:8000 po uruchomieniu python main.py)."}
 
     deps.update_runtime_config(load_config(deps.resolve_dep("BASE_DIR") / "config.json"))
+    from engines.gemini_web_bot import GeminiWebBot, open_login_browser_process
     bot = GeminiWebBot(deps.resolve_dep("CONFIG"))
     app_url = str(deps.resolve_dep("CONFIG").get("gemini_web", {}).get("app_url", "https://gemini.google.com/app"))
     try:
@@ -165,6 +157,7 @@ async def api_reset_bot() -> dict[str, Any]:
     if IS_VERCEL:
         return {"ok": False, "message": "Okno Edge bota otwiera się tylko na lokalnym PC (http://127.0.0.1:8000 po uruchomieniu python main.py)."}
     cancelled = deps.resolve_dep("PIPELINE").cancel_all_running_jobs()
+    from engines.gemini_web_bot import reset_bot_state
     result = await reset_bot_state()
     result["cancelled_jobs"] = cancelled
     return result
@@ -172,12 +165,14 @@ async def api_reset_bot() -> dict[str, Any]:
 @router.get("/api/styles")
 async def api_styles() -> dict[str, Any]:
     """Zwraca pełny katalog stylów wizualnych dostępnych w aplikacji."""
+    from engines.visual.notebooklm_engine import NotebookLMVisualEngine
     return {"styles": NotebookLMVisualEngine.NLM_SLIDE_STYLES}
 
 @router.get("/api/fonts")
 async def api_fonts() -> dict[str, Any]:
     """Zwraca wbudowane czcionki oraz własne pliki `.ttf`/`.otf`/`.woff2` z `assets/fonts/`."""
     builtin = ["Montserrat", "Poppins", "Inter", "Anton", "Bebas Neue", "Arial"]
+    from engines.subtitles.pro_renderer import ProSubtitleRenderer
     custom = ProSubtitleRenderer.discover_custom_fonts(deps.resolve_dep("ASSETS_FONTS_DIR"))
     return {"builtin": builtin, "custom": custom}
 
@@ -222,6 +217,7 @@ async def api_music_file(filename: str) -> FileResponse:
 async def api_generate_music_preset(payload: MusicPresetRequest) -> dict[str, Any]:
     """Syntetyzuje lokalny podkład WAV (48 kHz Stereo) dla wskazanego presetu lub wszystkich (`all`)."""
     music_dir = deps.resolve_dep("MUSIC_DIR")
+    from engines.audio.music_synth import MUSIC_PRESETS, generate_music_preset
     preset_ids = list(MUSIC_PRESETS.keys()) if payload.preset_id == "all" else [payload.preset_id]
     generated_paths: list[Path] = []
     try:

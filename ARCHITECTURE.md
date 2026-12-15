@@ -93,6 +93,7 @@ VideoFactory/
 │       └── soon_module.html              # Ekran modułów planowanych (Flashcards / VoiceStudio)
 │
 ├── static/
+│   ├── sw.js                             # Service Worker: cache Stale-While-Revalidate dla /static/*, Network-Only dla /api/*
 │   ├── css/
 │   │   ├── app.css                       # Style bazowe Learning OS, przejść i edytora napisów
 │   │   ├── login.css                     # Style ekranu logowania (Ambient Mesh Glow, gradient border, shimmer) (130 L)

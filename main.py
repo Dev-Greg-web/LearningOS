@@ -26,13 +26,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
-from config_loader import resolve_project_path
+from config_loader import IS_VERCEL, resolve_project_path
 
 from database import init_db, run_migrations
-try:
-    from engines.audio.music_synth import ensure_default_music_presets
-except ImportError:
-    ensure_default_music_presets = None
 
 from routers import (
     admin,
@@ -146,8 +142,12 @@ async def _ensure_music_presets_on_startup() -> None:
     run_migrations()
     from pc_worker import start_pc_worker
     start_pc_worker()
-    if ensure_default_music_presets is not None:
-        await asyncio.to_thread(ensure_default_music_presets, MUSIC_DIR)
+    if not IS_VERCEL:
+        try:
+            from engines.audio.music_synth import ensure_default_music_presets
+            await asyncio.to_thread(ensure_default_music_presets, MUSIC_DIR)
+        except ImportError:
+            pass
 
 
 if __name__ == "__main__":

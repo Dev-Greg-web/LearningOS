@@ -70,5 +70,10 @@
       navigator.serviceWorker.register('/static/sw.js').catch(() => {});
     }
   </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/static/sw.js', { scope: '/' }).catch(() => {});
+    }
+  </script>
 </body>
 </html>
