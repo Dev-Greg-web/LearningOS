@@ -26,7 +26,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from database import init_db, run_migrations
-from engines.audio.music_synth import ensure_default_music_presets
+try:
+    from engines.audio.music_synth import ensure_default_music_presets
+except ImportError:
+    ensure_default_music_presets = None
 
 from routers import (
     admin,
@@ -123,7 +126,8 @@ async def _ensure_music_presets_on_startup() -> None:
     """Inicjalizuje bazę SQLite, uruchamia migracje JSON oraz generuje brakujące presety WAV."""
     init_db()
     run_migrations()
-    await asyncio.to_thread(ensure_default_music_presets, MUSIC_DIR)
+    if ensure_default_music_presets is not None:
+        await asyncio.to_thread(ensure_default_music_presets, MUSIC_DIR)
 
 
 if __name__ == "__main__":
