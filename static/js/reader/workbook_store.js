@@ -7,7 +7,8 @@
   let _redoStack = [];
   let _selectedIds = new Set();
   let _clipboard = [];
-  let _saveTimer = null;
+  let _loadSeq = 0;
+  const _saveTimers = new Map();
 
   const clone = (list) => JSON.parse(JSON.stringify(list || []));
   const cacheKey = (id) => `br_ann_${id}`;
@@ -20,14 +21,19 @@
   function scheduleSync() {
     saveLocal();
     if (!_bookId) return;
-    clearTimeout(_saveTimer);
-    _saveTimer = setTimeout(() => {
-      fetch(`/api/books/${encodeURIComponent(_bookId)}/annotations`, {
+    const bookId = _bookId, snapshot = clone(_annotations);
+    clearTimeout(_saveTimers.get(bookId));
+    _saveTimers.set(bookId, setTimeout(async () => {
+      _saveTimers.delete(bookId);
+      try {
+        const res = await fetch(`/api/books/${encodeURIComponent(bookId)}/annotations`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ annotations: _annotations }),
-      }).catch(() => {});
-    }, 450);
+          body: JSON.stringify({ annotations: snapshot }),
+        });
+        if (!res.ok) console.warn('[WorkbookStore] Synchronizacja adnotacji nie powiodła się:', bookId, res.status);
+      } catch (err) { console.warn('[WorkbookStore] Brak połączenia podczas synchronizacji adnotacji:', bookId, err); }
+    }, 450));
   }
 
   function pushHistory() {
@@ -60,6 +66,7 @@
   }
 
   async function loadForBook(bookId) {
+    const seq = ++_loadSeq;
     _bookId = bookId;
     _undoStack = [];
     _redoStack = [];
@@ -69,12 +76,13 @@
       const res = await fetch(`/api/books/${encodeURIComponent(bookId)}/annotations`);
       if (res.ok) {
         const data = await res.json();
+        if (seq !== _loadSeq) return;
         if (Array.isArray(data.annotations) && data.annotations.length > _annotations.length) {
           _annotations = data.annotations;
           saveLocal();
         }
-      }
-    } catch (_) {}
+      } else if (seq === _loadSeq) console.warn('[WorkbookStore] Pobranie adnotacji nie powiodło się:', res.status);
+    } catch (err) { if (seq === _loadSeq) console.warn('[WorkbookStore] Nie udało się pobrać adnotacji:', err); }
   }
 
   function addItem(item, recordHistory = true) {

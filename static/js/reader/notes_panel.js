@@ -7,6 +7,7 @@
   const _notesByPage = new Map();
   let _onJumpToPage = null;
   let _draftTimer = null;
+  let _loadSeq = 0;
 
   function escapeHtml(str) {
     return String(str || '')
@@ -96,7 +97,7 @@
     try {
       noteEl.value = localStorage.getItem(draftKey(_bookId, _currentPage)) || '';
       autoSizeTextarea(noteEl);
-    } catch (_) {}
+    } catch (err) { console.warn('[BookNotesPanel] Nie udało się odczytać szkicu:', err); }
   }
 
   function autoSizeTextarea(el) {
@@ -106,7 +107,10 @@
   }
 
   async function loadAllNotes(bookId) {
+    const seq = ++_loadSeq;
+    const changedBook = _bookId !== bookId;
     _bookId = bookId;
+    if (changedBook) { _allNotes = []; rebuildIndex(); renderNotes(true); }
     if (!bookId) {
       _allNotes = [];
       rebuildIndex();
@@ -115,9 +119,14 @@
     }
     try {
       const res = await fetch(`/api/books/${encodeURIComponent(bookId)}/notes`);
-      _allNotes = res.ok ? ((await res.json()).notes || []) : [];
-    } catch (_) {
+      const data = res.ok ? await res.json() : null;
+      if (seq !== _loadSeq) return;
+      _allNotes = data?.notes || [];
+      if (!res.ok) console.warn('[BookNotesPanel] Pobranie notatek nie powiodło się:', res.status);
+    } catch (err) {
+      if (seq !== _loadSeq) return;
       _allNotes = [];
+      console.warn('[BookNotesPanel] Nie udało się pobrać notatek:', err);
     }
     rebuildIndex();
     renderNotes(true);
@@ -126,6 +135,7 @@
 
   async function addNote() {
     if (!_bookId) return;
+    const bookId = _bookId, page = _currentPage;
     const noteEl = document.getElementById('br-note-input');
     const quoteEl = document.getElementById('br-quote-input');
     const noteText = (noteEl?.value || '').trim();
@@ -133,21 +143,23 @@
     if (!noteText && !quoteText) return;
 
     try {
-      const res = await fetch(`/api/books/${encodeURIComponent(_bookId)}/notes/${_currentPage}`, {
+      const res = await fetch(`/api/books/${encodeURIComponent(bookId)}/notes/${page}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ note_text: noteText, highlight_quote: quoteText }),
       });
       if (res.ok) {
         const data = await res.json();
+        if (_bookId !== bookId) return;
         if (data.note) _allNotes.unshift(data.note);
         if (noteEl) { noteEl.value = ''; autoSizeTextarea(noteEl); }
         if (quoteEl) quoteEl.value = '';
-        try { localStorage.removeItem(draftKey(_bookId, _currentPage)); } catch (_) {}
+        try { localStorage.removeItem(draftKey(bookId, page)); }
+        catch (err) { console.warn('[BookNotesPanel] Nie udało się usunąć lokalnego szkicu:', err); }
         rebuildIndex();
         renderNotes(true);
-      }
-    } catch (_) {}
+      } else console.warn('[BookNotesPanel] Zapis notatki nie powiódł się:', res.status);
+    } catch (err) { console.error('[BookNotesPanel] Nie udało się zapisać notatki:', err); }
   }
 
   function deleteNoteOptimistic(id) {
@@ -158,9 +170,12 @@
     try {
       const sbList = JSON.parse(localStorage.getItem(SB_STORE_KEY) || '[]');
       localStorage.setItem(SB_STORE_KEY, JSON.stringify(sbList.filter((n) => n.id !== id)));
-    } catch (_) {}
+    } catch (err) { console.warn('[BookNotesPanel] Nie udało się usunąć notatki z lokalnego cache:', err); }
     if (_bookId) {
-      fetch(`/api/books/${encodeURIComponent(_bookId)}/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+      const bookId = _bookId;
+      fetch(`/api/books/${encodeURIComponent(bookId)}/notes/${encodeURIComponent(id)}`, { method: 'DELETE' })
+        .then((res) => { if (!res.ok) console.warn('[BookNotesPanel] Usunięcie notatki z serwera nie powiodło się:', res.status); })
+        .catch((err) => console.warn('[BookNotesPanel] Nie udało się usunąć notatki z serwera:', err));
     }
   }
 
@@ -185,7 +200,7 @@
           try {
             if (snapVal) localStorage.setItem(draftKey(snapBook, snapPage), snapVal);
             else localStorage.removeItem(draftKey(snapBook, snapPage));
-          } catch (_) {}
+          } catch (err) { console.warn('[BookNotesPanel] Nie udało się zapisać szkicu:', err); }
         }, 400);
       });
       noteEl.addEventListener('keydown', (e) => {

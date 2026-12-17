@@ -15,6 +15,7 @@
   ];
   let _pdfjsLib = null;
   let _loadingPromise = null;
+  const _idbReadErrors = new Map();
 
   function openDb() {
     return new Promise((resolve, reject) => {
@@ -33,8 +34,10 @@
 
   function getCacheKey(book) {
     if (!book) return '';
-    const sharedKey = book.file_hash || book.hash || book.file_id;
-    return sharedKey ? `shared:${sharedKey}` : String(book.id || '');
+    const url = book.file_url || book.shared_url || book.url || book.download_url;
+    const version = book.file_hash || book.hash || book.file_size || '';
+    const identity = url ? `${url}:${version}` : `${book.file_hash || book.hash || book.file_id || book.id || ''}:${book.file_size || ''}`;
+    return identity ? `shared:${identity}` : '';
   }
 
   async function savePdfToIdb(bookId, arrayBuffer) {
@@ -44,7 +47,8 @@
         const tx = db.transaction(STORE_NAME, 'readwrite');
         tx.objectStore(STORE_NAME).put(arrayBuffer.slice(0), String(bookId));
         tx.oncomplete = () => resolve(true);
-        tx.onerror = () => resolve(false);
+        tx.onerror = () => { console.error('[BookPdfBridge] Transakcja zapisu IndexedDB nie powiodła się:', tx.error); resolve(false); };
+        tx.onabort = () => { console.error('[BookPdfBridge] Transakcja zapisu IndexedDB została przerwana:', tx.error); resolve(false); };
       });
     } catch (err) {
       console.error('[BookPdfBridge] Błąd zapisu do IndexedDB:', err);
@@ -53,18 +57,22 @@
   }
 
   async function getPdfFromIdb(bookId) {
+    const key = String(bookId);
+    _idbReadErrors.delete(key);
     try {
       const db = await openDb();
       return await new Promise((resolve) => {
         const tx = db.transaction(STORE_NAME, 'readonly');
-        const req = tx.objectStore(STORE_NAME).get(String(bookId));
+        const req = tx.objectStore(STORE_NAME).get(key);
         req.onsuccess = () => resolve(req.result || null);
         req.onerror = () => {
-          console.warn('[BookPdfBridge] Błąd odczytu IndexedDB dla klucza:', bookId, req.error);
+          _idbReadErrors.set(key, req.error || new Error('Nieznany błąd odczytu IndexedDB'));
+          console.warn('[BookPdfBridge] Błąd odczytu IndexedDB dla klucza:', key, req.error);
           resolve(null);
         };
       });
     } catch (err) {
+      _idbReadErrors.set(key, err);
       console.warn('[BookPdfBridge] Wyjątek odczytu IndexedDB:', err);
       return null;
     }
@@ -79,7 +87,8 @@
         tx.oncomplete = () => resolve(true);
         tx.onerror = () => resolve(false);
       });
-    } catch (_) {
+    } catch (err) {
+      console.warn('[BookPdfBridge] Nie udało się usunąć wpisu IndexedDB:', bookId, err);
       return false;
     }
   }
@@ -175,12 +184,19 @@
 
   async function resolveCachedBuffer(book, preloadedBuffer = null) {
     const cacheKey = getCacheKey(book);
-    let buffer = preloadedBuffer || (await getPdfFromIdb(cacheKey));
-    if (!buffer && cacheKey !== String(book.id)) buffer = await getPdfFromIdb(book.id);
-    const candidates = [book.filename && `name:${book.filename}`, book.title && `name:${book.title}`, book.title && !String(book.title).endsWith('.pdf') && `name:${book.title}.pdf`].filter(Boolean);
+    let lastReadError = null;
+    const read = async (key) => {
+      const data = await getPdfFromIdb(key);
+      lastReadError = _idbReadErrors.get(String(key)) || lastReadError;
+      return data;
+    };
+    let buffer = preloadedBuffer || (await read(cacheKey));
+    const hasCloudUrl = Boolean(book.file_url || book.shared_url || book.url || book.download_url);
+    if (!buffer && !hasCloudUrl && cacheKey !== String(book.id)) buffer = await read(book.id);
+    const candidates = hasCloudUrl ? [] : [book.filename && `name:${book.filename}`, book.title && `name:${book.title}`, book.title && !String(book.title).endsWith('.pdf') && `name:${book.title}.pdf`].filter(Boolean);
     for (const key of candidates) {
       if (buffer) break;
-      buffer = await getPdfFromIdb(key);
+      buffer = await read(key);
       if (buffer) {
         console.warn('[BookPdfBridge] Odzyskano PDF z zapasowego klucza IndexedDB:', key, '-> zapisuję pod:', cacheKey);
         await savePdfToIdb(cacheKey, buffer);
@@ -188,7 +204,7 @@
       }
     }
     if (!buffer) console.warn('[BookPdfBridge] Brak lokalnego PDF w IndexedDB:', { id: book.id, cacheKey, title: book.title, file_url: book.file_url || '' });
-    return { cacheKey, buffer };
+    return { cacheKey, buffer, cacheError: lastReadError?.message || null };
   }
 
   function openPdfDocument(pdfjs, { buffer, sharedUrl, onProgress, setTask }) {
@@ -219,7 +235,7 @@
         savePdfToIdb(cacheKey, copy);
         if (cacheKey !== String(book.id)) savePdfToIdb(book.id, copy);
       }
-    }).catch(() => {});
+    }).catch((err) => console.warn('[BookPdfBridge] Nie udało się odczytać danych PDF do cache:', err));
   }
 
   async function classifyOpenError(err, book, hasBuffer, cacheKey) {
@@ -237,8 +253,10 @@
       await deletePdfFromIdb(book.id);
       if (book.title) await deletePdfFromIdb(`name:${book.title}`);
       return {
-        message: `Bufor pliku «${book.title}» był uszkodzony — wskaż plik PDF z dysku ponownie.`,
-        canRetry: false,
+        message: book?.file_url
+          ? `Lokalny cache PDF był uszkodzony; plik chmurowy może zostać pobrany ponownie.`
+          : `Lokalny cache PDF był uszkodzony — wskaż plik PDF ponownie.`,
+        canRetry: Boolean(book?.file_url),
       };
     }
     return {

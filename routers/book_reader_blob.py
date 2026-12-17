@@ -34,7 +34,8 @@ def get_blob_token() -> str:
 
 
 def sanitize_blob_pathname(book_id: str, filename: str) -> str:
-    safe_stem = re.sub(r"[^a-zA-Z0-9._-]+", "_", Path(filename or "book.pdf").stem)[:60] or "book"
+    book_id = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(book_id or "")).strip("_")[:80] or "book"
+    safe_stem = re.sub(r"[^a-zA-Z0-9._-]+", "_", Path(filename or "book.pdf").stem).strip("_")[:60] or "book"
     return f"books/{book_id}/{safe_stem}.pdf"
 
 

@@ -2,6 +2,7 @@
 (function () {
   const _pageMap = new Map(); // pageNum -> { vpW, vpH, items: [{ str, xPct, yPct, wPct, hPct, isBlank }] }
   const BLANK_RE = /^[_\.\-–—\u2026\s]{3,}$/;
+  let _generation = 0;
 
   function findOverlayForPage(pageNum) {
     const r = document.getElementById('br-overlay-right');
@@ -11,28 +12,25 @@
     return r || l;
   }
 
-  async function indexPage(page, pageNum, viewport = null) {
+  async function indexPage(page, pageNum) {
     if (!page || !pageNum) return null;
     if (_pageMap.has(pageNum)) return _pageMap.get(pageNum);
+    const generation = _generation;
+    const doc = window.BookPageFlip3D?.getPdfDoc?.();
     try {
-      const vp = viewport ? page.getViewport({ scale: 1 }) : page.getViewport({ scale: 1 });
-      const tc = await page.getTextContent();
-      const items = (tc.items || []).map((it) => {
-        const tx = it.transform || [1, 0, 0, 1, 0, 0];
-        const xPct = (tx[4] / vp.width) * 100;
-        const yPct = ((vp.height - tx[5]) / vp.height) * 100;
-        const wPct = (Math.abs(it.width || 0) / vp.width) * 100;
-        const rawH = Math.max(Math.abs(it.height || 0), Math.hypot(tx[2], tx[3]) || 10);
-        const hPct = (rawH / vp.height) * 100;
-        const str = String(it.str || '');
-        return { str, xPct, yPct, wPct, hPct, isBlank: BLANK_RE.test(str) };
-      }).filter((it) => it.str.trim().length > 0);
-      const nonBlanks = items.filter((it) => !it.isBlank && it.str.trim().length >= 3 && it.hPct > 0.4 && it.hPct < 6).map((it) => it.hPct).sort((a, b) => a - b);
+      const geometry = await window.WorkbookPdfGeometry.extractPage(page);
+      if (generation !== _generation || (doc && doc !== window.BookPageFlip3D?.getPdfDoc?.())) return null;
+      const items = geometry.items.map((it) => ({
+        str: it.str, xPct: it.x, yPct: it.y, wPct: it.w, hPct: it.h,
+        angle: it.angle, isBlank: BLANK_RE.test(it.str), confidence: it.confidence,
+      }));
+      const nonBlanks = items.filter((it) => !it.isBlank && it.hPct > 0.4 && it.hPct < 6).map((it) => it.hPct).sort((a, b) => a - b);
       const medianHPct = nonBlanks.length ? nonBlanks[Math.floor(nonBlanks.length / 2)] : 1.75;
-      const entry = { vpW: vp.width, vpH: vp.height, items, medianHPct };
-      _pageMap.set(pageNum, entry);
+      const entry = { vpW: geometry.width, vpH: geometry.height, items, medianHPct, rotation: geometry.rotation };
+      if (generation === _generation) _pageMap.set(pageNum, entry);
       return entry;
-    } catch (_) {
+    } catch (err) {
+      console.warn('[BookPdfSnap] Nie udało się odczytać geometrii PDF.js:', err);
       return null;
     }
   }
@@ -48,7 +46,7 @@
   function getPageMedianFontSize(entry) {
     if (!entry) return 8;
     const raw = (entry.medianHPct / 100) * 700;
-    return Math.max(11.5, Math.min(13.5, Math.round(raw * 2) / 2));
+    return Math.max(7, Math.min(32, Math.round(raw * 2) / 2));
   }
 
   function getPdfLineHint(pageNumber, clickX, clickY) {
@@ -64,18 +62,24 @@
     entry.items.forEach((it) => {
       const ix = (it.xPct / 100) * ovW;
       const iw = (it.wPct / 100) * ovW;
-      const iy = (it.yPct / 100) * ovH;
-      const dy = Math.abs(iy - clickY);
+      const top = (it.yPct / 100) * ovH;
+      const ih = (it.hPct / 100) * ovH;
+      const baseline = top + ih * 0.9;
+      const dy = Math.abs(baseline - clickY);
       if (dy <= 16) {
         const insideX = clickX >= ix - 10 && clickX <= ix + iw + 10;
-        const score = insideX && it.isBlank ? dy * 0.5 : dy + (insideX ? 0 : 4);
+        const score = insideX && it.isBlank ? dy * 0.5 : Infinity;
         if (score < minSnapDist) {
           minSnapDist = score;
           nearestSnap = {
-            yPx: iy,
+            yPx: baseline,
             isBlank: it.isBlank,
-            xPct: it.isBlank ? it.xPct + 0.3 : null,
-            maxWidth: it.isBlank ? Math.max(8, it.wPct - 0.5) : null,
+            xPct: it.xPct + 0.3,
+            maxWidth: Math.max(1, it.wPct - 0.5),
+            matchedHeightPct: Math.max(0.7, it.hPct),
+            lineHeightPct: Math.max(1.6, Math.min(4.8, it.hPct * 1.5)),
+            angle: it.angle,
+            confidence: it.confidence || 0.98,
           };
         }
       }
@@ -89,6 +93,8 @@
       isBlank: Boolean(nearestSnap?.isBlank),
       xPct: nearestSnap?.xPct ?? null,
       maxWidth: nearestSnap?.maxWidth ?? null,
+      angle: nearestSnap?.angle || 0,
+      confidence: nearestSnap?.confidence || 0,
     };
   }
 
@@ -144,29 +150,37 @@
   async function createSmartTextItem({ id, page, canvasId, rect, clientX, clientY, x, y, textMode, layer, color, fontSize, fontFamily, bold, italic, align, fitMode, lineHeightMult, letterSpacing, padding, bgColor, opacity, minFontSize, lineHeightPct }) {
     const base = { id, page, type: 'text', layer, text: '', color: layer === 'note' && color === '#1d4ed8' ? '#0f766e' : color, fontSize, manualFontSize: true, fontFamily, bold, italic, align, fitMode: fitMode || 'fit-width', lineHeightMult: lineHeightMult || 1.25, letterSpacing: letterSpacing || 0, padding: padding || 0, bgColor: bgColor || 'none', opacity: opacity ?? 1, minFontSize: minFontSize || 8 };
     if (textMode === 'free') { const bY = Math.max(2, y - 0.3); return { ...base, lineMode: 'free', x, y: bY, baselineY: bY, lineHeightPct: lineHeightPct || 1.9 }; }
-    const px = clientX - rect.left, py = clientY - rect.top;
+    const doc = window.BookPageFlip3D?.getPdfDoc?.();
+    const generation = _generation;
+    const overlay = findOverlayForPage(page);
+    const px = ((clientX - rect.left) / Math.max(1, rect.width)) * (overlay?.clientWidth || rect.width);
+    const py = ((clientY - rect.top) / Math.max(1, rect.height)) * (overlay?.clientHeight || rect.height);
     await ensureIndexed(page);
+    if (generation !== _generation || (doc && doc !== window.BookPageFlip3D?.getPdfDoc?.())) return null;
     const hint = getPdfLineHint(page, px, py);
-    if (hint?.snapYPct != null) {
+    if (hint?.isBlank && hint.confidence >= 0.9 && hint.snapYPct != null) {
       const fPx = hint.matchedFontSize || fontSize;
-      const baseScaleFont = Math.max(9, Math.min(26, Math.round(fPx * (700 / (rect.height || 700)))));
+      const pageH = overlay?.clientHeight || rect.height || 700;
       return {
         ...base, lineMode: 'lines', x: hint.xPct ?? x, y: hint.snapYPct, baselineY: hint.snapYPct,
-        lineHeightPct: lineHeightPct || ((fPx / (rect.height || 700)) * 100 * 1.15),
-        matchedHeightPct: (fPx / (rect.height || 700)) * 100,
-        maxWidth: hint.maxWidth || Math.max(15, 95 - x), fontSize: baseScaleFont,
+        lineHeightPct: lineHeightPct || hint.lineHeightPct || ((fPx / 700) * 1.15),
+        matchedHeightPct: hint.matchedHeightPct || (fPx / 700) * 100,
+        maxWidth: hint.maxWidth, rotation: hint.angle, fontSize: fPx, manualFontSize: false,
       };
     }
     if (window.WorkbookLineFit) {
       const slot = await window.WorkbookLineFit.detectLineSlot(page, document.getElementById(canvasId), x, y);
-      const autoPx = Math.max(9, Math.min(28, Math.round(((slot.matchedHeightPct || slot.lineHeightPct) / 100) * (rect.height || 700) * 0.86)));
+      if (generation !== _generation || (doc && doc !== window.BookPageFlip3D?.getPdfDoc?.())) return null;
+      if (!slot || slot.confidence < 0.62 || slot.source === 'fallback') return null;
+      const pageH = overlay?.clientHeight || rect.height || 700;
+      const autoPx = Math.max(7, Math.min(32, Math.round(((slot.matchedHeightPct || slot.lineHeightPct) / 100) * 700 * 0.86)));
       return {
         ...base, lineMode: 'lines', x: slot.x, y: slot.baselineY, baselineY: slot.baselineY,
         lineHeightPct: lineHeightPct || slot.lineHeightPct, matchedHeightPct: slot.matchedHeightPct,
-        maxWidth: slot.maxWidth, fontSize: autoPx, manualFontSize: false,
+        maxWidth: slot.maxWidth, rotation: slot.rotation || 0, fontSize: autoPx, manualFontSize: false,
       };
     }
-    return { ...base, lineMode: 'free', x, y, baselineY: y, lineHeightPct: lineHeightPct || 1.9 };
+    return null;
   }
 
   function getDetectedBlanks(pageNum) {
@@ -175,18 +189,48 @@
   }
 
   function createFromBlank(page, b, style) {
-    const hint = getPdfLineHint(page, 0, 0);
+    const entry = _pageMap.get(Number(page));
+    const occupied = isAnnotationSlotOccupied(page, b);
+    if (occupied) { showStatus('Ta linijka ma już wpis. Wybierz inne pole odpowiedzi.'); return null; }
+    const baselineY = Number(b.yPct ?? b.snapYPct) + Math.max(0, Number(b.hPct) || 0) * 0.9;
+    const widthPct = Math.max(1, Number(b.maxWidth || b.wPct || 8) - (b.wPct ? 0.5 : 0));
     return {
-      id: `a_${Date.now()}`, page, type: 'text', layer: style.layer, lineMode: 'smart',
-      x: (b.xPct ?? 0) + 0.3, y: b.yPct ?? b.snapYPct, baselineY: b.yPct ?? b.snapYPct,
-      lineHeightPct: 2.0, matchedHeightPct: 1.75, maxWidth: b.maxWidth || Math.max(8, (b.wPct || 15) - 0.5), text: '',
-      color: style.color, fontSize: hint?.pageMedianFontSize || style.fontSize, manualFontSize: true,
+      id: `a_${Date.now()}`, page, type: 'text', layer: style.layer, lineMode: 'lines', fitMode: 'fit-width',
+      x: (b.xPct ?? 0) + 0.3, y: baselineY, baselineY,
+      lineHeightPct: Math.max(1.6, Number(b.hPct) * 1.5 || 2.0), matchedHeightPct: Math.max(0.7, Number(b.hPct) || 1.75),
+      w: widthPct, maxWidth: widthPct, text: '',
+      color: style.color, fontSize: getPageMedianFontSize(entry), manualFontSize: false,
       fontFamily: style.fontFamily, bold: style.bold, italic: style.italic, align: style.align,
     };
   }
 
+  function showStatus(message) {
+    const status = document.getElementById('br-reader-status');
+    if (!status) { console.info('[BookPdfSnap]', message); return; }
+    status.textContent = message;
+    status.classList.remove('hidden');
+    clearTimeout(status._hideTimer);
+    status._hideTimer = setTimeout(() => status.classList.add('hidden'), 5000);
+  }
+
+  function isAnnotationSlotOccupied(page, slot) {
+    const annotations = window.WorkbookStore?.getByPage?.(Number(page)) || [];
+    const x = Number(slot.xPct ?? slot.x) || 0;
+    const y = Number(slot.yPct ?? slot.y) || 0;
+    const w = Number(slot.wPct ?? slot.maxWidth) || 0;
+    const h = Math.max(Number(slot.hPct) || 0.8, 0.8);
+    return annotations.some((item) => {
+      if (!Number.isFinite(item.x) || !Number.isFinite(item.y)) return false;
+      const ix = item.x, iy = item.y - (item.type === 'text' ? 1 : 0);
+      const iw = Number(item.w || item.maxWidth || 0), ih = Number(item.h || (item.type === 'text' ? 4 : 0));
+      return iw > 0 && ih > 0 && x < ix + iw && x + w > ix && y < iy + ih && y + h > iy;
+    });
+  }
+
   async function createFromDrag(d, e, style) {
     const id = `a_${Date.now()}`;
+    const doc = window.BookPageFlip3D?.getPdfDoc?.();
+    const generation = _generation;
     const dist = Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY);
     if (dist >= 8) {
       const ex = Math.max(0, Math.min(100, ((e.clientX - d.rect.left) / d.rect.width) * 100));
@@ -194,12 +238,17 @@
       const x = Math.min(d.startX, ex), y = Math.min(d.startY, ey), w = Math.max(8, Math.abs(ex - d.startX)), h = Math.max(3, Math.abs(ey - d.startY));
       const isLines = style.textMode === 'lines';
       await ensureIndexed(d.page);
-      const hint = getPdfLineHint(d.page, (x / 100) * d.rect.width, (y / 100) * d.rect.height);
-      const baselineY = (isLines && hint?.snapYPct != null) ? hint.snapYPct : y + 1.8;
+      if (generation !== _generation || (doc && doc !== window.BookPageFlip3D?.getPdfDoc?.())) return null;
+      const overlay = findOverlayForPage(d.page);
+      const hint = getPdfLineHint(d.page, (x / 100) * (overlay?.clientWidth || d.rect.width), (y / 100) * (overlay?.clientHeight || d.rect.height));
+      const snapToBlank = isLines && hint?.isBlank && hint.confidence >= 0.9 && hint.snapYPct != null;
+      const baselineY = snapToBlank ? hint.snapYPct : y + 1.8;
       return {
-        id, page: d.page, type: 'text', layer: style.layer, lineMode: isLines ? 'lines' : 'area',
-        fitMode: isLines ? 'fixed-size' : (style.fitMode || 'fit-area'),
-        x, y: baselineY, baselineY, w, h, maxWidth: w, text: '',
+        id, page: d.page, type: 'text', layer: style.layer, lineMode: 'area',
+        fitMode: style.fitMode || 'fit-area',
+        x: snapToBlank ? hint.xPct : x, y: baselineY, baselineY,
+        w: snapToBlank ? Math.min(w, hint.maxWidth) : w, h, maxWidth: snapToBlank ? hint.maxWidth : w,
+        rotation: snapToBlank ? hint.angle : 0, text: '',
         color: style.color, fontSize: isLines && hint?.pageMedianFontSize ? hint.pageMedianFontSize : style.fontSize,
         manualFontSize: true, fontFamily: style.fontFamily, bold: style.bold, italic: style.italic, align: style.align,
         lineHeightMult: style.lineHeightMult || 1.12, lineHeightPct: style.lineHeightPct || 2.0,
@@ -224,6 +273,6 @@
     createSmartTextItem,
     showGuideLine,
     hideGuideLines,
-    clearCache: () => _pageMap.clear(),
+    clearCache: () => { _generation++; _pageMap.clear(); },
   };
 })();

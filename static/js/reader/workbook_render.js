@@ -118,12 +118,13 @@
     const layout = T ? T.fitTextLayout(item, ovW, ovH) : { fontPx: 14, fontStr: '400 14px Georgia, serif', lines: [''], lineHeightPx: 18, ascent: 11, descent: 3, width: 60, maxW: 200 };
     el.className = 'wb-text-wrap wb-text-item';
     el.style.boxSizing = 'border-box';
-    el.style.padding = '2px 4px';
+    el.style.padding = '0';
     el.style.fontSize = `${layout.fontPx.toFixed(1)}px`;
-    el.style.lineHeight = '1.25';
-    el.style.minHeight = `${Math.max(14, (layout.lines?.length || 1) * layout.lineHeightPx + 4).toFixed(1)}px`;
+    el.style.lineHeight = `${layout.lineHeightPx.toFixed(1)}px`;
+    el.style.minHeight = `${Math.max(14, layout.contentH + 4).toFixed(1)}px`;
     el.style.top = `calc(${item.baselineY ?? item.y}% - ${layout.ascent.toFixed(1)}px)`;
     if (item.w) el.style.width = `${item.w}%`;
+    else if (item.lineMode === 'lines') el.style.width = `${layout.maxW + layout.padPx * 2}px`;
     else el.style.minWidth = `${Math.max(24, Math.min(layout.width, layout.maxW)).toFixed(1)}px`;
     const edgeMax = `calc(100% - ${(item.x || 0).toFixed(2)}% - 8px)`;
     el.style.maxWidth = item.w ? `min(${item.w}%, ${edgeMax})` : edgeMax;
@@ -137,7 +138,7 @@
     ed.value = item.text || '';
     ed.rows = 1;
     const padPx = layout.padPx || 0;
-    ed.style.cssText = `box-sizing:border-box;max-width:100%;color:${item.color || '#1d4ed8'};font-family:"Inter","Segoe UI",system-ui,sans-serif;font-weight:500;font-size:${layout.fontPx.toFixed(1)}px;line-height:1.25;text-align:${item.align || 'left'};text-decoration:${item.underline ? 'underline' : 'none'};letter-spacing:${item.letterSpacing ? `${item.letterSpacing}px` : '-0.01em'};padding:2px 4px;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;background:transparent;border:none;outline:none;resize:none;overflow:hidden;min-width:48px;width:100%;`;
+    ed.style.cssText = `box-sizing:border-box;max-width:100%;color:${item.color || '#1d4ed8'};font-family:${item.fontFamily || '"Inter","Segoe UI",system-ui,sans-serif'};font-weight:${item.bold ? '600' : '400'};font-style:${item.italic ? 'italic' : 'normal'};font-size:${layout.fontPx.toFixed(1)}px;line-height:${layout.lineHeightPx.toFixed(1)}px;text-align:${item.align || 'left'};text-decoration:${item.underline ? 'underline' : 'none'};letter-spacing:${Number(item.letterSpacing) || 0}px;padding:0 ${padPx}px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;background:transparent;border:none;outline:none;resize:none;overflow:hidden;min-width:48px;width:100%;`;
     el.dataset.wbLayer = item.layer === 'note' ? 'note' : 'solution';
     el.appendChild(ed);
 
@@ -154,6 +155,8 @@
     };
     syncOverflowUi(layout);
 
+    const liveFit = window.WorkbookTextEditor?.bind({ item, wrapper: el, editor: ed, overlay: overlayEl, onOverflow: syncOverflowUi, onSave: handlers.onSave });
+    window.WorkbookTextEditor?.applyLayout(item, el, ed, layout, overlayEl);
     const syncTaHeight = () => { ed.style.height = 'auto'; ed.style.height = `${Math.max(24, ed.scrollHeight)}px`; };
     const startEdit = () => {
       if (isEraser || isStudy) return;
@@ -162,16 +165,13 @@
       ed.classList.remove('hidden');
       el.classList.add('wb-editing'); el.classList.remove('wb-selected-ring');
       el.style.outline = item.layer === 'note' ? '1.5px solid rgba(167, 139, 250, 0.85)' : '1.5px solid rgba(56, 189, 248, 0.85)';
-      syncTaHeight();
+      if (liveFit) liveFit(false); else syncTaHeight();
       ed.focus();
       const len = ed.value.length;
-      try { ed.setSelectionRange(len, len); } catch (_) {}
+      ed.setSelectionRange(len, len);
       window.WorkbookFmtBar?.show(item, el, ed, overlayEl, handlers);
     };
-    ed.oninput = () => {
-      item.text = ed.value;
-      syncTaHeight();
-    };
+    ed.oninput = () => { if (liveFit) liveFit(true); else { item.text = ed.value; syncTaHeight(); handlers.onSave?.(); } };
     ed.onblur = () => {
       _editingId = null; hideFloatingFmtBar(); ed.classList.add('hidden'); el.classList.remove('wb-editing');
       el.style.outline = '';

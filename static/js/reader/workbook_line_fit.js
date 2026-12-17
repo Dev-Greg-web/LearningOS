@@ -1,184 +1,196 @@
-// Inteligentne wykrywanie linijek odpowiedzi (geometria PDF + analiza obrazu skanu)
+// Wykrywanie pewnych pól odpowiedzi z geometrii PDF.js i obrazu strony.
 (function () {
-  const _pdfLinesCache = new Map();
-  const _scanCache = new Map();
+  const _pdfLinesCache = new Map(), _pdfPending = new Map(), _scanCache = new Map();
+  let _generation = 0;
 
   function inferFontFamily(styleObj) {
     const fam = String(styleObj?.fontFamily || '').toLowerCase();
     if (fam.includes('mono') || fam.includes('courier')) return "'JetBrains Mono', monospace";
-    if (fam.includes('sans') || fam.includes('helvetica') || fam.includes('arial')) return "'Inter', system-ui, sans-serif";
+    if (fam.includes('sans') || fam.includes('helvetica') || fam.includes('arial')) return '"Inter", system-ui, sans-serif';
     return "Georgia, 'Times New Roman', serif";
   }
 
   async function extractPdfLines(pageNum) {
     if (_pdfLinesCache.has(pageNum)) return _pdfLinesCache.get(pageNum);
+    if (_pdfPending.has(pageNum)) return _pdfPending.get(pageNum);
     const doc = window.BookPageFlip3D?.getPdfDoc?.();
-    if (!doc || pageNum < 1 || pageNum > doc.numPages) return null;
-    try {
-      const page = await doc.getPage(pageNum);
-      const vp = page.getViewport({ scale: 1 });
-      const tc = await page.getTextContent();
-      const styles = tc.styles || {};
-      const items = (tc.items || []).map((it) => {
-        const tx = it.transform || [1, 0, 0, 1, 0, 0];
-        const x = (tx[4] / vp.width) * 100;
-        const y = ((vp.height - tx[5]) / vp.height) * 100;
-        const w = (Math.abs(it.width || 0) / vp.width) * 100;
-        const h = (Math.max(Math.abs(it.height || 0), Math.hypot(tx[2], tx[3]) || 10) / vp.height) * 100;
-        return { str: it.str || '', x, y, w, h, fontFamily: inferFontFamily(styles[it.fontName]) };
-      }).filter((it) => it.str.trim().length > 0);
-      _pdfLinesCache.set(pageNum, items);
-      return items;
-    } catch (_) {
-      return null;
-    }
+    if (!doc || !Number.isInteger(pageNum) || pageNum < 1 || pageNum > doc.numPages) return null;
+    const generation = _generation;
+    const pending = (async () => {
+      try {
+        const page = await doc.getPage(pageNum);
+        const geometry = await window.WorkbookPdfGeometry.extractPage(page);
+        if (generation !== _generation || doc !== window.BookPageFlip3D?.getPdfDoc?.()) return null;
+        const items = geometry.items.map((item) => ({
+          str: item.str, x: item.x, y: item.y, w: item.w, h: item.h,
+          angle: item.angle, confidence: item.confidence, isBlank: item.isBlank,
+          fontFamily: inferFontFamily(geometry.styles[item.fontName]),
+        }));
+        _pdfLinesCache.set(pageNum, items);
+        return items;
+      } catch (err) {
+        console.warn('[WorkbookLineFit] Nie udało się odczytać tekstu PDF:', err);
+        return null;
+      } finally {
+        if (_pdfPending.get(pageNum) === pending) _pdfPending.delete(pageNum);
+      }
+    })();
+    _pdfPending.set(pageNum, pending);
+    return pending;
+  }
+
+  function findBlankSlot(items, xPct, yPct) {
+    const blank = items.filter((item) => item.isBlank &&
+      xPct >= item.x - 1.5 && xPct <= item.x + item.w + 1.5 &&
+      Math.abs(yPct - (item.y + item.h * 0.9)) <= Math.max(2.2, item.h * 1.6))
+      .sort((a, b) => Math.abs(yPct - a.y) - Math.abs(yPct - b.y))[0];
+    if (!blank) return null;
+    const baselineY = blank.y + blank.h * 0.9;
+    return {
+      x: Math.max(1, blank.x + 0.4), baselineY,
+      lineHeightPct: Math.max(1.6, Math.min(4.8, blank.h * 1.5)),
+      matchedHeightPct: Math.max(1.3, Math.min(3.5, blank.h * 1.2)),
+      maxWidth: Math.max(1, blank.w - 0.6), fontFamily: blank.fontFamily,
+      rotation: blank.angle || 0, source: 'pdf-blank', confidence: 0.99,
+    };
+  }
+
+  function findPdfGap(items, xPct, yPct) {
+    const row = items.filter((item) => Math.abs((item.y + item.h / 2) - yPct) <= Math.max(1.8, item.h * 1.2));
+    if (!row.length || row.some((item) => !item.isBlank && xPct >= item.x - 0.6 && xPct <= item.x + item.w + 0.6)) return null;
+    const text = row.filter((item) => !item.isBlank);
+    const left = text.filter((item) => item.x + item.w <= xPct).sort((a, b) => (b.x + b.w) - (a.x + a.w))[0];
+    const right = text.filter((item) => item.x > xPct).sort((a, b) => a.x - b.x)[0];
+    const startX = Math.max(xPct, left ? left.x + left.w + 0.8 : 1.5);
+    const endX = Math.min(98, right ? right.x - 0.8 : 98);
+    if (endX - startX < 7) return null;
+    const ref = [...row].sort((a, b) => Math.abs((a.y + a.h * 0.9) - yPct) - Math.abs((b.y + b.h * 0.9) - yPct))[0];
+    return {
+      x: startX, baselineY: ref.y + ref.h * 0.9,
+      lineHeightPct: Math.max(1.6, Math.min(4.8, ref.h * 1.35)),
+      matchedHeightPct: Math.max(1.3, Math.min(3.5, ref.h * 1.08)),
+      maxWidth: endX - startX, fontFamily: ref.fontFamily,
+      rotation: ref.angle || 0, source: 'pdf-gap', confidence: 0.82,
+    };
   }
 
   function detectFromCanvas(canvas, pageNum, xPct, yPct) {
-    if (!canvas || !canvas.width || !canvas.height) return null;
+    if (!canvas || !canvas.width || !canvas.height || !Number.isFinite(xPct) || !Number.isFinite(yPct)) return null;
     const key = `${pageNum}_${canvas.width}x${canvas.height}_${Math.round(xPct)}_${Math.round(yPct)}`;
     if (_scanCache.has(key)) return _scanCache.get(key);
     const ctx = canvas._ctx2d || canvas.getContext('2d', { alpha: false, willReadFrequently: true });
     if (!ctx) return null;
     canvas._ctx2d = ctx;
     const cw = canvas.width, ch = canvas.height;
-    const cx = Math.round((xPct / 100) * cw), cy = Math.round((yPct / 100) * ch);
-    const winTop = Math.max(0, cy - Math.round(ch * 0.05));
-    const winBot = Math.min(ch - 1, cy + Math.round(ch * 0.05));
-    const winH = winBot - winTop + 1;
-    if (winH < 6) return null;
+    const cx = Math.max(0, Math.min(cw - 1, Math.round((xPct / 100) * cw)));
+    const cy = Math.max(0, Math.min(ch - 1, Math.round((yPct / 100) * ch)));
+    const top = Math.max(0, cy - Math.round(ch * 0.06));
+    const bottom = Math.min(ch - 1, cy + Math.round(ch * 0.06));
+    const left = Math.max(0, cx - Math.round(cw * 0.38));
+    const right = Math.min(cw - 1, cx + Math.round(cw * 0.46));
+    const width = right - left + 1, height = bottom - top + 1;
+    if (width < 24 || height < 8) return null;
 
-    const scanL = Math.max(0, cx - Math.round(cw * 0.35));
-    const scanR = Math.min(cw - 1, cx + Math.round(cw * 0.45));
-    const scanW = scanR - scanL + 1;
-    if (scanW < 20) return null;
-
-    const img = ctx.getImageData(scanL, winTop, scanW, winH).data;
-    const rowDark = new Float32Array(winH);
-    const localW = Math.min(scanW, Math.round(cw * 0.14));
-    const localStart = Math.max(0, cx - scanL - Math.floor(localW / 2));
-
-    for (let r = 0; r < winH; r++) {
-      let dark = 0;
-      for (let c = localStart; c < Math.min(scanW, localStart + localW); c++) {
-        const idx = (r * scanW + c) * 4;
-        if (img[idx] * 0.3 + img[idx + 1] * 0.59 + img[idx + 2] * 0.11 < 175) dark++;
-      }
-      rowDark[r] = dark / Math.max(1, localW);
+    let data;
+    try { data = ctx.getImageData(left, top, width, height).data; }
+    catch (err) { console.warn('[WorkbookLineFit] Nie można analizować pikseli strony PDF:', err); return null; }
+    const gray = new Uint8Array(width * height), hist = new Uint32Array(256);
+    for (let i = 0; i < gray.length; i++) {
+      const k = i * 4;
+      gray[i] = Math.round(data[k] * 0.30 + data[k + 1] * 0.59 + data[k + 2] * 0.11);
+      hist[gray[i]]++;
     }
-
-    // Szukaj poziomej linijki poniżej lub w pobliżu kliknięcia
-    let bestRow = -1, bestScore = 0.28;
-    const clickRow = cy - winTop;
-    for (let r = Math.max(2, clickRow - 8); r < Math.min(winH - 1, clickRow + Math.round(ch * 0.035)); r++) {
-      if (rowDark[r] > bestScore) { bestScore = rowDark[r]; bestRow = r; }
+    let accumulated = 0, background = 220;
+    for (let i = 0; i < hist.length; i++) {
+      accumulated += hist[i];
+      if (accumulated >= gray.length * 0.72) { background = i; break; }
     }
-    if (bestRow < 0) return null;
-
-    // Wyznacz lewą i prawą granicę linijki
-    const rowOffset = bestRow * scanW;
-    const isDark = (c) => {
-      const i = (rowOffset + c) * 4;
-      return img[i] * 0.3 + img[i + 1] * 0.59 + img[i + 2] * 0.11 < 185;
+    const threshold = Math.max(75, Math.min(225, background - 20));
+    const isDark = (x, y) => {
+      const ix = x - left, iy = y - top;
+      return ix >= 0 && ix < width && iy >= 0 && iy < height && gray[iy * width + ix] < threshold;
     };
-    let lx = cx - scanL, rx = cx - scanL;
-    let gap = 0;
-    while (lx > 0 && gap < 8) { if (isDark(lx - 1)) gap = 0; else gap++; lx--; }
-    gap = 0;
-    while (rx < scanW - 1 && gap < 8) { if (isDark(rx + 1)) gap = 0; else gap++; rx++; }
-
-    // Szukaj górnej granicy (poprzednia linia lub tekst powyżej)
-    let upperRow = Math.max(0, bestRow - Math.round(ch * 0.032));
-    for (let r = bestRow - 6; r >= Math.max(0, bestRow - Math.round(ch * 0.045)); r--) {
-      if (rowDark[r] > 0.22) { upperRow = r; break; }
+    const halfSpan = Math.min(Math.round(cw * 0.07), Math.floor(width / 2) - 1);
+    const x0 = Math.max(left, cx - halfSpan), x1 = Math.min(right, cx + halfSpan);
+    const supportWidth = x1 - x0 + 1;
+    let best = null;
+    for (let slopeStep = -10; slopeStep <= 10; slopeStep++) {
+      const slope = slopeStep * 0.015;
+      for (let y0 = Math.max(top + 2, cy - Math.round(ch * 0.045)); y0 <= Math.min(bottom - 2, cy + Math.round(ch * 0.045)); y0++) {
+        let hits = 0, gap = 0, maxGap = 0;
+        for (let x = x0; x <= x1; x++) {
+          const y = Math.round(y0 + slope * (x - cx));
+          if (isDark(x, y)) { hits++; gap = 0; }
+          else { gap++; maxGap = Math.max(maxGap, gap); }
+        }
+        const score = hits / supportWidth;
+        const maxAllowedGap = Math.max(3, Math.min(8, Math.round(supportWidth * 0.08)));
+        if (score >= 0.65 && maxGap <= maxAllowedGap && (!best || score > best.score || (score === best.score && Math.abs(y0 - cy) < Math.abs(best.y0 - cy)))) {
+          best = { slope, y0, score, maxGap };
+        }
+      }
     }
+    if (!best) return null;
 
-    const baselineY = ((winTop + bestRow - 1) / ch) * 100;
-    const lineH = Math.max(1.4, Math.min(5.5, ((bestRow - upperRow) / ch) * 100));
-    const startX = Math.max(2, ((scanL + lx + 4) / cw) * 100);
-    const endX = Math.min(96, ((scanL + rx - 2) / cw) * 100);
-    const maxWidth = Math.max(8, endX - startX);
-    const res = {
-      x: Math.max(startX, Math.min(xPct, endX - 6)),
-      baselineY,
-      lineHeightPct: lineH,
-      matchedHeightPct: Math.max(1.3, Math.min(3.2, lineH * 0.72)),
-      maxWidth,
+    let lx = cx, rx = cx, gap = 0;
+    while (lx > left && gap < 12) {
+      lx--;
+      if (isDark(lx, Math.round(best.y0 + best.slope * (lx - cx)))) gap = 0;
+      else gap++;
+    }
+    gap = 0;
+    while (rx < right && gap < 12) {
+      rx++;
+      if (isDark(rx, Math.round(best.y0 + best.slope * (rx - cx)))) gap = 0;
+      else gap++;
+    }
+    if (rx - lx < Math.max(30, cw * 0.06)) return null;
+    const startX = Math.max(1, ((lx + 3) / cw) * 100);
+    const endX = Math.min(99, ((rx - 2) / cw) * 100);
+    const result = {
+      x: Math.max(startX, Math.min(xPct, endX - 2)),
+      baselineY: ((best.y0 + best.slope * ((xPct / 100) * cw - cx)) / ch) * 100,
+      lineHeightPct: 2.3, matchedHeightPct: 1.75,
+      maxWidth: Math.max(1, endX - startX),
+      rotation: Math.atan(best.slope) * (180 / Math.PI),
       fontFamily: "Georgia, 'Times New Roman', serif",
-      source: 'scan',
+      source: 'scan-line', confidence: Math.min(0.99, 0.68 + Math.max(0, best.score - 0.65) * 0.75),
     };
     if (_scanCache.size > 200) _scanCache.clear();
-    _scanCache.set(key, res);
-    return res;
+    _scanCache.set(key, result);
+    return result;
   }
 
   async function detectLineSlot(pageNum, canvas, xPct, yPct) {
-    const pdfItems = await extractPdfLines(pageNum);
-    if (pdfItems && pdfItems.length) {
-      // 1. Sprawdź czy kliknięto bezpośrednio w lukę (____ / .... / ----)
-      const blank = pdfItems.find((it) =>
-        /^[_\.\-–—\s]{3,}$/.test(it.str) &&
-        xPct >= it.x - 1.5 && xPct <= it.x + it.w + 1.5 &&
-        Math.abs(yPct - it.y) <= Math.max(2.2, it.h * 1.6)
-      );
-      if (blank) {
-        const refText = pdfItems.find((it) => !/^[_\.\-–—\s]{3,}$/.test(it.str) && Math.abs(it.y - blank.y) <= Math.max(2.2, blank.h * 1.8));
-        return {
-          x: blank.x + 0.4,
-          baselineY: blank.y - 0.12,
-          lineHeightPct: Math.max(1.6, Math.min(4.8, blank.h * 1.28)),
-          matchedHeightPct: Math.max(1.3, Math.min(3.5, (refText?.h || blank.h) * 1.08)),
-          maxWidth: Math.max(8, blank.w - 0.6),
-          fontFamily: refText?.fontFamily || blank.fontFamily,
-          source: 'pdf-blank',
-        };
-      }
-      // 2. Sprawdź geometrię sąsiedniego tekstu na tej samej linii
-      const sameRow = pdfItems.filter((it) => Math.abs(it.y - yPct) <= Math.max(1.8, it.h * 1.2));
-      if (sameRow.length) {
-        const ref = sameRow.find((it) => !/^[_\.\-–—\s]{3,}$/.test(it.str)) || sameRow[0];
-        const rightNeighbor = sameRow
-          .filter((it) => it.x > xPct + 1)
-          .sort((a, b) => a.x - b.x)[0];
-        const maxWidth = rightNeighbor ? Math.max(8, rightNeighbor.x - xPct - 1) : Math.max(12, 95 - xPct);
-        return {
-          x: xPct,
-          baselineY: ref.y,
-          lineHeightPct: Math.max(1.6, Math.min(4.8, ref.h * 1.28)),
-          matchedHeightPct: Math.max(1.3, Math.min(3.5, ref.h * 1.08)),
-          maxWidth,
-          fontFamily: ref.fontFamily,
-          source: 'pdf-row',
-        };
-      }
+    if (!Number.isInteger(pageNum) || pageNum < 1 || !Number.isFinite(xPct) || !Number.isFinite(yPct)) return null;
+    const items = await extractPdfLines(pageNum);
+    if (items?.length) {
+      const blank = findBlankSlot(items, xPct, yPct);
+      if (blank) return blank;
+      const gap = findPdfGap(items, xPct, yPct);
+      if (gap) return gap;
+      const printedText = items.some((item) => !item.isBlank && xPct >= item.x - 0.4 && xPct <= item.x + item.w + 0.4 && yPct >= item.y - 0.5 && yPct <= item.y + item.h + 0.5);
+      if (printedText) return null;
     }
-
-    const scanSlot = detectFromCanvas(canvas, pageNum, xPct, yPct);
-    if (scanSlot) return scanSlot;
-
-    return { x: xPct, baselineY: yPct, lineHeightPct: 2.3, maxWidth: Math.max(15, 95 - xPct), source: 'fallback' };
+    return detectFromCanvas(canvas, pageNum, xPct, yPct) || {
+      x: Math.max(0, Math.min(100, xPct)), baselineY: Math.max(0, Math.min(100, yPct)),
+      lineHeightPct: 2.3, maxWidth: Math.max(1, 98 - xPct), source: 'fallback', confidence: 0,
+    };
   }
 
   function fitElementToLine(ed, overlayH, item) {
-    if (!ed || !overlayH) return;
-    const basePx = item.manualFontSize
-      ? (item.fontSize || 15) * (overlayH / 700)
-      : Math.max(9, Math.min(28, ((item.lineHeightPct || 2.3) / 100) * overlayH * 0.78));
-    let sz = basePx;
-    ed.style.fontSize = `${sz.toFixed(1)}px`;
-    const maxW = ed.parentElement?.clientWidth || 0;
-    if (maxW > 12) {
-      while (ed.scrollWidth > maxW && sz > 8) {
-        sz -= 0.75;
-        ed.style.fontSize = `${sz.toFixed(1)}px`;
-      }
-    }
-    return Math.round(sz);
+    if (!ed || !(overlayH > 0) || !item) return null;
+    const parentW = ed.parentElement?.clientWidth || 0;
+    if (!(parentW > 0)) return null;
+    const layout = window.WorkbookTypography?.fitTextLayout(item, parentW, overlayH);
+    if (!layout) return null;
+    ed.style.fontSize = `${layout.fontPx.toFixed(1)}px`;
+    ed.style.lineHeight = `${layout.lineHeightPx.toFixed(1)}px`;
+    return Math.round(layout.fontPx);
   }
 
   window.WorkbookLineFit = {
-    detectLineSlot,
-    fitElementToLine,
-    clearCache: () => { _pdfLinesCache.clear(); _scanCache.clear(); },
+    detectLineSlot, fitElementToLine,
+    clearCache: () => { _generation++; _pdfLinesCache.clear(); _pdfPending.clear(); _scanCache.clear(); },
   };
 })();

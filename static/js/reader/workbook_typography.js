@@ -22,32 +22,47 @@
     const ctx = getMeasureCtx();
     ctx.font = fontStr;
     const m = ctx.measureText(sample);
-    const ascent = m.actualBoundingBoxAscent || m.fontBoundingBoxAscent || parseFloat(fontStr) * 0.78 || 12;
-    const descent = m.actualBoundingBoxDescent || m.fontBoundingBoxDescent || parseFloat(fontStr) * 0.22 || 3;
+    const fontPx = Number.parseFloat(fontStr.match(/[\d.]+px/)?.[0]) || 12;
+    const ascent = m.actualBoundingBoxAscent || m.fontBoundingBoxAscent || fontPx * 0.82;
+    const descent = m.actualBoundingBoxDescent || m.fontBoundingBoxDescent || fontPx * 0.25;
     return { ascent, descent, height: ascent + descent, width: m.width };
   }
 
-  function wrapLines(ctx, text, maxW) {
+  function graphemes(text) {
+    if (typeof Intl.Segmenter === 'function') {
+      return Array.from(new Intl.Segmenter('pl', { granularity: 'grapheme' }).segment(text), (part) => part.segment);
+    }
+    return Array.from(text);
+  }
+
+  function wrapLines(ctx, text, maxW, letterSpacing = 0) {
+    const spacing = Number.isFinite(Number(letterSpacing)) ? Number(letterSpacing) : 0;
+    const widthOf = (value) => ctx.measureText(value).width + Math.max(0, graphemes(value).length - 1) * spacing;
     const rawLines = String(text || '').split('\n');
     const out = [];
     rawLines.forEach((raw) => {
-      if (!maxW || maxW <= 12 || ctx.measureText(raw).width <= maxW) {
+      if (widthOf(raw) <= maxW) {
         out.push(raw);
         return;
       }
-      const words = raw.split(/(\s+)/);
+      const tokens = raw.match(/\s+|[^\s]+/gu) || [];
       let cur = '';
-      words.forEach((tok) => {
-        if (!tok) return;
-        const test = cur + tok;
-        if (cur && ctx.measureText(test).width > maxW) {
-          out.push(cur.trimEnd());
-          cur = tok.trimStart();
-        } else {
-          cur = test;
+      tokens.forEach((token) => {
+        if (/^\s+$/u.test(token)) {
+          if (cur && widthOf(cur + token) <= maxW) cur += token;
+          return;
         }
+        if (widthOf(cur + token) <= maxW) { cur += token; return; }
+        if (cur.trim()) out.push(cur.trimEnd());
+        cur = '';
+        graphemes(token).forEach((part) => {
+          if (cur && widthOf(cur + part) > maxW) {
+            out.push(cur);
+            cur = part;
+          } else cur += part;
+        });
       });
-      if (cur) out.push(cur.trimEnd());
+      if (cur || raw.length === 0) out.push(cur.trimEnd());
     });
     return out.length ? out : [''];
   }
@@ -64,7 +79,7 @@
     const maxW = item.w ? Math.min(availW, Math.max(24, (item.w / 100) * pageW)) : availW;
     const lines = wrapLines(ctx, String(item.text || ''), maxW);
     const metrics = measureMetrics(fontStr, item.text || 'Hg');
-    const lineHeightPx = Math.max(fontPx * 1.25, ((item.lineHeightPct || 1.55) / 100) * pageH);
+    const lineHeightPx = Math.max(fontPx * 1.05, ((item.lineHeightPct || 1.55) / 100) * pageH);
     const totalW = Math.max(18, ...lines.map((l) => ctx.measureText(l).width));
     return { fontPx, fontStr, lines, lineHeightPx, ascent: metrics.ascent, descent: metrics.descent, width: item.w ? maxW : Math.min(maxW, totalW), maxW, padPx: 0, overflow: false };
   }
@@ -73,8 +88,9 @@
     if (!item.text || !item.text.trim()) return;
     const layout = fitTextLayout(item, pageW, pageH);
     const pad = layout.padPx || 0;
-    const xPx = (item.x / 100) * pageW + pad;
+    const xPx = (Math.max(0, Math.min(100, Number(item.x) || 0)) / 100) * pageW + pad;
     const baseYPx = ((item.baselineY ?? item.y) / 100) * pageH;
+    const alignW = item.w || item.lineMode === 'lines' ? layout.maxW : layout.width;
 
     ctx.save();
     ctx.globalAlpha = item.opacity ?? 1;
@@ -86,24 +102,35 @@
       ctx.translate(-cx, -cy);
     }
     if (item.bgColor && item.bgColor !== 'none') {
-      const boxH = Math.max(layout.contentH || 18, item.h ? (item.h / 100) * pageH : 0);
+      const boxH = item.h && item.lineMode === 'area'
+        ? (item.h / 100) * pageH
+        : Math.max(layout.contentH || 18, item.h ? (item.h / 100) * pageH : 0);
       ctx.fillStyle = item.bgColor;
-      ctx.fillRect(xPx - pad, baseYPx - layout.ascent - pad, layout.width, boxH + pad * 2);
+      const boxW = item.w || item.lineMode === 'lines' ? layout.maxW : layout.width;
+      ctx.fillRect(xPx - pad, baseYPx - layout.ascent - pad, boxW + pad * 2, boxH + pad * 2);
     }
     ctx.font = layout.fontStr;
     ctx.fillStyle = item.color || '#1b2432';
     ctx.textBaseline = 'alphabetic';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = item.letterSpacing ? `${item.letterSpacing}px` : '-0.01em';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${Number(item.letterSpacing) || 0}px`;
 
     const align = item.align || 'left';
     ctx.textAlign = align;
-    const drawX = align === 'center' ? xPx + layout.maxW / 2 : (align === 'right' ? xPx + layout.maxW : xPx);
+    const drawX = align === 'center' ? xPx + alignW / 2 : (align === 'right' ? xPx + alignW : xPx);
+
+    if (layout.overflow) {
+      const clipH = item.lineMode === 'area' && item.h > 0 ? layout.areaH : layout.contentH + pad * 2;
+      ctx.beginPath();
+      ctx.rect(xPx - pad, baseYPx - layout.ascent - pad, layout.maxW + pad * 2, clipH);
+      ctx.clip();
+    }
 
     layout.lines.forEach((line, idx) => {
       const ly = baseYPx + idx * layout.lineHeightPx;
       ctx.fillText(line, drawX, ly);
       if (item.underline && line.trim()) {
-        const lw = ctx.measureText(line).width;
+        const parts = graphemes(line);
+        const lw = ctx.measureText(line).width + Math.max(0, parts.length - 1) * (Number(item.letterSpacing) || 0);
         const ux = align === 'center' ? drawX - lw / 2 : (align === 'right' ? drawX - lw : drawX);
         ctx.fillRect(ux, ly + Math.max(1.5, layout.fontPx * 0.12), lw, Math.max(1, layout.fontPx * 0.07));
       }

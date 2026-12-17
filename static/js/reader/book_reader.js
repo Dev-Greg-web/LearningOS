@@ -4,18 +4,14 @@
   let _currentPage = 1;
   let _bookmarkPage = 1;
   let _totalPages = 0;
-  let _saveTimer = null;
   let _openSeq = 0;
   let _activeAbortController = null;
   let _activeLoadingTask = null;
-
   const bookmarkKey = (bookId) => `br_bookmark_${bookId}`;
-
   function loadBookmark(book) {
     const saved = Number(localStorage.getItem(bookmarkKey(book.id)) || 0);
     return saved >= 1 ? saved : Math.max(1, Number(book.current_page || 1));
   }
-
   function updateBookmarkUi() {
     const btn = document.getElementById('br-bookmark-btn');
     if (btn) {
@@ -23,11 +19,11 @@
       if (typeof refreshIcons === 'function') refreshIcons();
     }
   }
-
   function setManualBookmark() {
     if (!_activeBook) return;
     _bookmarkPage = _currentPage;
-    try { localStorage.setItem(bookmarkKey(_activeBook.id), String(_bookmarkPage)); } catch (_) {}
+    try { localStorage.setItem(bookmarkKey(_activeBook.id), String(_bookmarkPage)); }
+    catch (err) { console.warn('[BookReader] Nie udało się zapisać zakładki lokalnie:', err); }
     updateBookmarkUi();
     const setBtn = document.getElementById('br-set-bookmark-btn');
     if (setBtn) {
@@ -36,7 +32,6 @@
     }
     scheduleSaveProgress(true);
   }
-
   function updateProgressUi(customText = null, pctOverride = null) {
     const label = document.getElementById('br-progress-label');
     const bar = document.getElementById('br-progress-bar');
@@ -51,7 +46,6 @@
     if (label) label.textContent = `/ ${_totalPages} · ${pct}%`;
     if (bar) bar.style.width = `${pct}%`;
   }
-
   function showEmptyMessage(message, retryFn = null) {
     document.getElementById('br-book-viewport')?.classList.add('hidden');
     const empty = document.getElementById('br-empty-state');
@@ -60,7 +54,7 @@
       const p = empty.querySelector('p');
       if (p) p.textContent = message;
       const lbl = document.getElementById('br-pdf-upload-empty')?.parentElement;
-      if (lbl?.firstChild?.nodeType === 3) lbl.firstChild.textContent = (message.includes('zapisany lokalnie') || message.includes('Brak lokalnej kopii PDF')) ? 'Wybierz i wyślij do chmury\n                  ' : 'Wybierz plik PDF z dysku\n                  ';
+      if (lbl?.firstChild?.nodeType === 3) lbl.firstChild.textContent = (message.includes('file_url') || message.includes('IndexedDB') || message.includes('wyślij ponownie')) ? 'Wybierz i wyślij ponownie\n                  ' : 'Wybierz plik PDF z dysku\n                  ';
     }
     const retryBtn = document.getElementById('br-retry-btn');
     if (retryBtn) {
@@ -68,22 +62,10 @@
       retryBtn.onclick = typeof retryFn === 'function' ? retryFn : null;
     }
   }
-
   function scheduleSaveProgress(immediate = false) {
     if (!_activeBook) return;
-    _activeBook.current_page = _currentPage;
-    _activeBook.total_pages = _totalPages;
-    window.BookLibrary?.saveLocalBookMeta(_activeBook);
-    clearTimeout(_saveTimer);
-    _saveTimer = setTimeout(async () => {
-      await fetch(`/api/books/${encodeURIComponent(_activeBook.id)}/progress`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ current_page: _currentPage, total_pages: _totalPages, title: _activeBook.title || '' }),
-      }).catch(() => {});
-    }, immediate ? 10 : 500);
+    window.BookReaderProgress?.schedule(_activeBook, _currentPage, _totalPages, immediate);
   }
-
   function syncWorkbookOverlays() {
     if (!window.BookWorkbook) return;
     if (window.BookPageFlip3D.isDesktopSpread()) {
@@ -122,7 +104,8 @@
     });
   }
 
-  async function openBook(book, preloadedBuffer = null) {
+
+  async function openBook(book, preloadedBuffer = null, options = {}) {
     const seq = ++_openSeq;
     _activeAbortController?.abort();
     const controller = new AbortController();
@@ -145,13 +128,18 @@
     if (isStale()) return;
 
     const bridge = window.BookPdfBridge;
-    const { cacheKey, buffer } = await bridge.resolveCachedBuffer(book, preloadedBuffer);
+    const resolved = options.skipCache
+      ? { cacheKey: bridge.getCacheKey(book), buffer: null, cacheError: null }
+      : await bridge.resolveCachedBuffer(book, preloadedBuffer);
+    const { cacheKey, buffer, cacheError } = resolved;
     if (isStale()) return;
 
-    const sharedUrl = buffer ? null : bridge.getSharedFileUrl(book);
+    const remoteUrl = bridge.getSharedFileUrl(book);
+    const sharedUrl = buffer ? null : remoteUrl;
     if (!buffer && !sharedUrl) {
       updateProgressUi('/ 0 · 0%', 0);
-      return showEmptyMessage('Brak lokalnej kopii PDF w tej przeglądarce — wskaż plik z dysku, aby otworzyć go z Twoimi wpisami (i zapisać w chmurze).');
+      const readReason = cacheError ? ` Odczyt IndexedDB nie powiódł się: ${cacheError}.` : '';
+      return showEmptyMessage(`Brak PDF w lokalnym cache IndexedDB i brak file_url w bazie książek.${readReason} Wybierz plik z dysku, aby ponowić upload do chmury.`);
     }
 
     updateProgressUi(sharedUrl ? 'Łączenie z plikiem...' : 'Otwieranie książki...', 0);
@@ -169,6 +157,12 @@
       if (isStale()) return;
       console.error('[BookReader] Błąd ładowania pliku PDF:', err);
       updateProgressUi('/ 0 · 0%', 0);
+      if (!options.skipCache && buffer && remoteUrl && err?.name === 'InvalidPDFException') {
+        await bridge.classifyOpenError(err, book, true, cacheKey);
+        if (isStale()) return;
+        updateProgressUi('Cache lokalny był uszkodzony; pobieram PDF z chmury...', 0);
+        return openBook(book, null, { skipCache: true });
+      }
       const info = await bridge.classifyOpenError(err, book, Boolean(buffer), cacheKey);
       if (!isStale()) showEmptyMessage(info.message, info.canRetry ? retryOpen : null);
       return;
@@ -284,6 +278,7 @@
       }, { passive: false });
 
       window.BookPageFlip3D.bindSwipeGestures(() => stepPage(-1), () => stepPage(1));
+      window.BookReaderResize?.bind(() => window.BookPageFlip3D.renderSpread(_currentPage), syncWorkbookOverlays);
       window.BookNotesPanel.bindEvents((p) => goToPage(p));
       window.BookQuickCapture?.bindEvents(() => ({ book: _activeBook, page: _currentPage }));
       updateLayoutButtons();

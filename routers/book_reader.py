@@ -15,11 +15,12 @@ Klucze używane z `config.json`:
 
 from __future__ import annotations
 
+import hashlib
 import re
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
 import config_loader
@@ -89,7 +90,7 @@ async def list_books(request: Request) -> dict:
         from database import init_db
         init_db()
         raw = _REPO.list_books(user_id=user_id)
-    by_title: dict[str, dict] = {}
+    books = []
     for b in raw:
         title = str(b.get("title") or "").strip()
         if not title or title == "Lokalny PDF":
@@ -99,24 +100,24 @@ async def list_books(request: Request) -> dict:
                 except Exception:
                     pass
             continue
-        key = title.lower()
-        prev = by_title.get(key)
-        if not prev or int(b.get("total_pages") or 0) > int(prev.get("total_pages") or 0):
-            by_title[key] = b
-    return {"books": [_public_book(book) for book in by_title.values()]}
+        books.append(b)
+    return {"books": [_public_book(book) for book in books]}
 
 
 @router.post("/upload")
-async def upload_book(request: Request, file: UploadFile = File(...)) -> dict:
+async def upload_book(request: Request, file: UploadFile = File(...), book_id: str | None = Form(None)) -> dict:
     user_id = int(_reader_user(request)["id"])
+    if config_loader.IS_VERCEL:
+        raise HTTPException(status_code=503, detail="Na Vercel PDF należy wysłać bezpośrednio do Vercel Blob przez /api/books/blob-token.")
     filename = file.filename or "book.pdf"
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Obsługiwane są wyłącznie pliki .pdf")
 
-    book_id = f"book_{uuid.uuid4().hex[:10]}"
+    book_id = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(book_id or "")).strip("_")[:80] or f"book_{uuid.uuid4().hex[:10]}"
     content = await file.read()
     if not content:
         raise HTTPException(status_code=400, detail="Przesłany plik PDF jest pusty")
+    file_hash = hashlib.sha256(content).hexdigest()
 
     file_url = ""
     dest_str = ""
@@ -129,7 +130,7 @@ async def upload_book(request: Request, file: UploadFile = File(...)) -> dict:
         dest_str = str(dest)
 
     book = _REPO.upsert_book(
-        {"id": book_id, "title": filename, "file_path": dest_str, "file_url": file_url, "file_size": len(content), "total_pages": 0, "current_page": 1},
+        {"id": book_id, "title": filename, "file_path": dest_str, "file_url": file_url, "file_size": len(content), "file_hash": file_hash, "total_pages": 0, "current_page": 1},
         user_id=user_id,
     )
     return {"book": _public_book(book)}
@@ -138,7 +139,7 @@ async def upload_book(request: Request, file: UploadFile = File(...)) -> dict:
 @router.post("/blob-token")
 async def get_book_blob_token(request: Request, payload: BlobTokenPayload) -> dict:
     _reader_user(request)
-    return create_client_upload_token(payload.book_id, payload.filename)
+    return {**create_client_upload_token(payload.book_id, payload.filename), "cloud_required": bool(config_loader.IS_VERCEL)}
 
 
 @router.post("/register")

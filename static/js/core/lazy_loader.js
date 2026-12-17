@@ -47,13 +47,15 @@
       '/static/js/nm/node_actions.js',
     ],
     'book-reader': [
-      '/static/js/reader/pdf_bridge.js?v=6',
-      '/static/js/reader/page_flip_3d.js?v=9',
+      '/static/js/reader/pdf_bridge.js?v=7',
+      '/static/js/reader/page_flip_3d.js?v=10',
+      '/static/js/reader/book_reader_resize.js?v=1',
       '/static/js/reader/second_brain_md.js?v=1',
       '/static/js/reader/book_quick_capture.js?v=2',
-      '/static/js/reader/notes_panel.js?v=7',
-      '/static/js/reader/book_library.js?v=3',
-      '/static/js/reader/book_reader.js?v=12',
+      '/static/js/reader/notes_panel.js?v=8',
+      '/static/js/reader/book_library.js?v=4',
+      '/static/js/reader/book_reader_progress.js?v=1',
+      '/static/js/reader/book_reader.js?v=13',
     ],
   };
 

@@ -27,6 +27,7 @@ def initialize_book_schema(conn: Any, postgres: bool = False) -> None:
             file_path TEXT NOT NULL DEFAULT '',
             file_url TEXT NOT NULL DEFAULT '',
             file_size INTEGER NOT NULL DEFAULT 0,
+            file_hash TEXT NOT NULL DEFAULT '',
             total_pages INTEGER NOT NULL DEFAULT 0,
             current_page INTEGER NOT NULL DEFAULT 1,
             updated_at TEXT NOT NULL
@@ -47,6 +48,7 @@ def initialize_book_schema(conn: Any, postgres: bool = False) -> None:
         conn.execute("ALTER TABLE books ADD COLUMN IF NOT EXISTS user_id INTEGER NOT NULL DEFAULT 1")
         conn.execute("ALTER TABLE books ADD COLUMN IF NOT EXISTS file_url TEXT NOT NULL DEFAULT ''")
         conn.execute("ALTER TABLE books ADD COLUMN IF NOT EXISTS file_size INTEGER NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE books ADD COLUMN IF NOT EXISTS file_hash TEXT NOT NULL DEFAULT ''")
         conn.execute("ALTER TABLE books ADD COLUMN IF NOT EXISTS bookmark_page INTEGER NOT NULL DEFAULT 1")
         conn.execute("ALTER TABLE books ADD COLUMN IF NOT EXISTS updated_at TEXT NOT NULL DEFAULT ''")
         conn.execute("ALTER TABLE book_page_notes ADD COLUMN IF NOT EXISTS user_id INTEGER NOT NULL DEFAULT 1")
@@ -71,6 +73,8 @@ def _migrate_sqlite_note_owner(conn: Any) -> None:
         conn.execute("ALTER TABLE books ADD COLUMN file_url TEXT NOT NULL DEFAULT ''")
     if "file_size" not in book_columns:
         conn.execute("ALTER TABLE books ADD COLUMN file_size INTEGER NOT NULL DEFAULT 0")
+    if "file_hash" not in book_columns:
+        conn.execute("ALTER TABLE books ADD COLUMN file_hash TEXT NOT NULL DEFAULT ''")
     columns = {row[1] for row in conn.execute("PRAGMA table_info(book_page_notes)").fetchall()}
     if "user_id" not in columns:
         conn.execute("ALTER TABLE book_page_notes ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1")

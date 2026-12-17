@@ -1,3 +1,17 @@
+"""
+Cel pliku:
+    Testy logowania, dostępu do modułów i widoku uwierzytelniania aplikacji.
+
+Format danych wejściowych:
+    Żądania HTTP FastAPI oraz stan prób logowania.
+
+Format danych wyjściowych:
+    Asercje pytest dla kodów odpowiedzi, przekierowań i bezpiecznego HTML.
+
+Klucze używane z `config.json`:
+    Brak.
+"""
+
 from __future__ import annotations
 
 import os

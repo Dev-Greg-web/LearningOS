@@ -6,6 +6,7 @@
   const MAX_CACHE = 6;
   let _touchStartX = 0;
   let _zoomFactor = 1.0;
+  let _cacheGeneration = 0;
   let _layoutMode = localStorage.getItem('br_layout_mode') || 'auto'; // 'auto' | 'single' | 'spread'
 
   function isDesktopSpread() {
@@ -37,6 +38,7 @@
   }
 
   function clearCache() {
+    _cacheGeneration++;
     _pageCache.forEach((c) => releaseCanvas(c));
     _pageCache.clear();
   }
@@ -60,7 +62,9 @@
       return cached;
     }
 
-    const page = await _pdfDoc.getPage(pageNum);
+    const doc = _pdfDoc, generation = _cacheGeneration;
+    const page = await doc.getPage(pageNum);
+    if (doc !== _pdfDoc || generation !== _cacheGeneration) return null;
     const maxH = Math.max(320, window.innerHeight - 165);
     const spread = isDesktopSpread();
     const maxW = spread ? Math.floor((window.innerWidth - 360) / 2) : Math.max(320, window.innerWidth - 96);
@@ -79,7 +83,13 @@
 
     const ctx = off.getContext('2d', { alpha: false });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    try { await page.render({ canvasContext: ctx, viewport: vp }).promise; }
+    catch (err) {
+      releaseCanvas(off);
+      if (doc !== _pdfDoc || generation !== _cacheGeneration || err?.name === 'RenderingCancelledException') return null;
+      throw err;
+    }
+    if (doc !== _pdfDoc || generation !== _cacheGeneration) { releaseCanvas(off); return null; }
     window.BookPdfSnap?.indexPage(page, pageNum, vp).catch(() => {});
     touchLru(pageNum, off);
     return off;

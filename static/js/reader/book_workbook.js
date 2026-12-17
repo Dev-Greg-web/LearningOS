@@ -6,23 +6,19 @@
   let _mode = 'study', _layer = 'solution', _tool = 'browse', _color = '#1d4ed8';
   let _fontSize = 8, _fontFamily = '"Inter", "Segoe UI", system-ui, sans-serif';
   let _bold = false, _italic = false, _underline = false, _align = 'left', _strokeWidth = 3, _hlWidth = 14, _opacity = 0.36;
-  let _shapeType = 'rect', _textMode = 'free', _fitMode = 'fit-width', _eraserSize = 24, _focusId = null;
+  let _shapeType = 'rect', _textMode = 'lines', _fitMode = 'fit-width', _eraserSize = 24, _focusId = null;
   let _lineHeightMult = 1.12, _letterSpacing = 0, _padding = 0, _bgColor = 'none', _minFontSize = 8, _lineHeightPct = 2.0;
   let _fillColor = 'none', _cornerRadius = 0.6, _lineStyle = 'solid', _arrowStyle = 'triangle';
   let _drag = null, _action = null, _erasingDrag = false;
-
   const getPages = () => ({
     left: Number(document.getElementById('br-overlay-left')?.dataset.page || 0),
     right: Number(document.getElementById('br-overlay-right')?.dataset.page || 0),
   });
-
   const syncHistoryBtns = () => _tbCtx && window.WorkbookToolbar?.syncHistoryBtns?.();
-
   let _tbCtx = null;
   function syncPropsBar() {
     if (_tbCtx) window.WorkbookToolbar?.syncPropsBar(_tbCtx);
   }
-
   function renderSpread() {
     const { left, right } = getPages();
     const opts = { tool: _tool, mode: _mode, focusId: _focusId, handlers };
@@ -31,7 +27,6 @@
     R().renderPageOverlay(document.getElementById('br-overlay-right'), right, opts);
     syncPropsBar();
   }
-
   const txtStyle = () => ({ layer: _layer, color: _color, fontSize: _fontSize, fontFamily: _fontFamily, bold: _bold, italic: _italic, underline: _underline, align: _align, fitMode: _fitMode, lineHeightMult: _lineHeightMult, letterSpacing: _letterSpacing, padding: _padding, bgColor: _bgColor, opacity: 1, minFontSize: _minFontSize, lineHeightPct: _lineHeightPct });
   const handlers = {
     onSave: () => { S().scheduleSync(); syncHistoryBtns(); }, onRefresh: () => renderSpread(),
@@ -68,13 +63,11 @@
       _action = { kind: 'rotate', item, cx: box.left + box.width / 2, cy: box.top + box.height / 2 };
     },
   };
-
   function applyPropToSelected(mutator) {
     const items = S().getSelectedItems();
     if (!items.length) return false;
     S().pushHistory(); items.forEach(mutator); S().scheduleSync(); renderSpread(); return true;
   }
-
   function setMode(mode) {
     _mode = mode === 'edit' ? 'edit' : 'study';
     if (_mode === 'study') {
@@ -87,7 +80,6 @@
     document.querySelectorAll('#br-workbook-toolbar .wb-tool-btn').forEach((b) => b.classList.toggle('wb-active', b.dataset.wbTool === _tool));
     renderSpread();
   }
-
   function setTool(name) {
     if (_mode === 'study' && name !== 'browse') setMode('edit');
     _tool = name || 'browse';
@@ -98,19 +90,16 @@
     if (ring && _tool !== 'eraser') ring.style.display = 'none';
     renderSpread();
   }
-
   function eraseAtPoint(clientX, clientY) {
     const hit = document.elementsFromPoint(clientX, clientY).find((n) => n.dataset?.wbId || n.closest?.('[data-wb-id]'));
     const node = hit?.dataset?.wbId ? hit : hit?.closest?.('[data-wb-id]');
     if (node?.dataset?.wbId) { S().removeIds([node.dataset.wbId]); renderSpread(); }
   }
-
   function bindOverlay(overlayId, canvasId) {
     const overlay = document.getElementById(overlayId);
     if (!overlay || overlay.dataset.wbBound === '1') return;
     overlay.dataset.wbBound = '1';
     overlay.addEventListener('click', (e) => { if (_mode === 'edit' && _tool !== 'browse') e.stopPropagation(); });
-
     overlay.addEventListener('pointerdown', async (e) => {
       const page = Number(overlay.dataset.page || 0);
       if (_mode === 'study' || !page || _tool === 'browse') {
@@ -123,7 +112,6 @@
       const x = Math.max(0, Math.min(98, ((e.clientX - rect.left) / rect.width) * 100));
       const y = Math.max(0, Math.min(98, ((e.clientY - rect.top) / rect.height) * 100));
       e.preventDefault(); e.stopPropagation();
-
       if (_tool === 'text') {
         const box = document.createElement('div');
         box.style.cssText = `position:absolute;left:${x}%;top:${y}%;width:0;height:0;border:1.5px dashed #38bdf8;background:rgba(56,189,248,0.1);pointer-events:none;z-index:45;`;
@@ -248,6 +236,7 @@
     if (d.kind === 'text-create') {
       d.box.remove();
       const it = await window.BookPdfSnap.createFromDrag(d, e, { ...txtStyle(), textMode: _textMode });
+      if (!it) { showTextPlacementStatus(); return; }
       _focusId = it.id; S().addItem(it); return renderSpread();
     }
     d.box.remove();
@@ -281,6 +270,15 @@
       },
     };
     window.WorkbookToolbar?.bind(_tbCtx);
+  }
+
+  function showTextPlacementStatus() {
+    const status = document.getElementById('br-reader-status');
+    if (!status) return;
+    status.textContent = 'Nie wykryłem tu pustego pola odpowiedzi. Przeciągnij kursor, aby zaznaczyć obszar tekstu.';
+    status.classList.remove('hidden');
+    clearTimeout(status._hideTimer);
+    status._hideTimer = setTimeout(() => status.classList.add('hidden'), 5000);
   }
 
   initToolbar();

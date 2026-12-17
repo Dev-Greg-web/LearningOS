@@ -86,7 +86,16 @@
     }
 
     const { S, M, getPages, setMode, setTool, setLayer, setProp, applyPropToSelected, syncPropsBar, renderSpread } = ctx;
-    tb.querySelectorAll('.wb-mode-btn').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.wbMode)));
+    tb.querySelectorAll('.wb-mode-btn').forEach((b) => b.addEventListener('click', () => {
+      setMode(b.dataset.wbMode);
+      if (b.dataset.wbMode === 'edit' && window.matchMedia('(max-width: 767px)').matches) tb.classList.add('br-mobile-sheet-open');
+    }));
+    const mobileToggle = document.getElementById('br-wb-mobile-toggle-btn');
+    mobileToggle?.addEventListener('click', () => {
+      const open = tb.classList.toggle('br-mobile-sheet-open');
+      mobileToggle.textContent = open ? 'Zamknij ▲' : 'Narzędzia ▼';
+      mobileToggle.setAttribute('aria-expanded', String(open));
+    });
     tb.querySelectorAll('.wb-layer-btn').forEach((b) => b.addEventListener('click', () => { setLayer(b.dataset.wbLayer || 'solution'); syncPropsBar(); }));
     tb.querySelectorAll('.wb-tool-btn').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.wbTool)));
     tb.querySelectorAll('.wb-color-btn').forEach((b) => b.addEventListener('click', () => { const c = b.dataset.wbColor || '#1d4ed8'; setProp('color', c); if (!applyPropToSelected((it) => { it.color = c; })) syncPropsBar(); }));
