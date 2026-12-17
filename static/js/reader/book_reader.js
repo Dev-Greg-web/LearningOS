@@ -1,41 +1,15 @@
 // Główny kontroler modułu Book Reader 3D (Client-First PDF + Cloud Sync)
 (function () {
-  let _books = [];
   let _activeBook = null;
   let _currentPage = 1;
   let _bookmarkPage = 1;
   let _totalPages = 0;
   let _saveTimer = null;
+  let _openSeq = 0;
+  let _activeAbortController = null;
+  let _activeLoadingTask = null;
 
-  function escapeHtml(value) {
-    return String(value || '').replace(/[&<>"']/g, (char) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    })[char]);
-  }
-
-  function localBooksKey() {
-    return 'learning_os_local_books_v1';
-  }
-
-  function getLocalBooks() {
-    try {
-      return JSON.parse(localStorage.getItem(localBooksKey()) || '[]');
-    } catch (_) {
-      return [];
-    }
-  }
-
-  function saveLocalBookMeta(book) {
-    try {
-      const list = getLocalBooks().filter((b) => b.id !== book.id);
-      list.unshift(book);
-      localStorage.setItem(localBooksKey(), JSON.stringify(list.slice(0, 50)));
-    } catch (_) {}
-  }
-
-  function bookmarkKey(bookId) {
-    return `br_bookmark_${bookId}`;
-  }
+  const bookmarkKey = (bookId) => `br_bookmark_${bookId}`;
 
   function loadBookmark(book) {
     const saved = Number(localStorage.getItem(bookmarkKey(book.id)) || 0);
@@ -53,9 +27,7 @@
   function setManualBookmark() {
     if (!_activeBook) return;
     _bookmarkPage = _currentPage;
-    try {
-      localStorage.setItem(bookmarkKey(_activeBook.id), String(_bookmarkPage));
-    } catch (_) {}
+    try { localStorage.setItem(bookmarkKey(_activeBook.id), String(_bookmarkPage)); } catch (_) {}
     updateBookmarkUi();
     const setBtn = document.getElementById('br-set-bookmark-btn');
     if (setBtn) {
@@ -65,11 +37,12 @@
     scheduleSaveProgress(true);
   }
 
-  function updateProgressUi(customText = null) {
+  function updateProgressUi(customText = null, pctOverride = null) {
     const label = document.getElementById('br-progress-label');
     const bar = document.getElementById('br-progress-bar');
     if (customText) {
       if (label) label.textContent = customText;
+      if (bar && pctOverride !== null) bar.style.width = `${Math.max(0, Math.min(100, pctOverride))}%`;
       return;
     }
     const pct = _totalPages > 0 ? Math.round((_currentPage / _totalPages) * 100) : 0;
@@ -79,24 +52,36 @@
     if (bar) bar.style.width = `${pct}%`;
   }
 
+  function showEmptyMessage(message, retryFn = null) {
+    document.getElementById('br-book-viewport')?.classList.add('hidden');
+    const empty = document.getElementById('br-empty-state');
+    if (empty) {
+      empty.classList.remove('hidden');
+      const p = empty.querySelector('p');
+      if (p) p.textContent = message;
+      const lbl = document.getElementById('br-pdf-upload-empty')?.parentElement;
+      if (lbl?.firstChild?.nodeType === 3) lbl.firstChild.textContent = (message.includes('zapisany lokalnie') || message.includes('Brak lokalnej kopii PDF')) ? 'Wybierz i wyślij do chmury\n                  ' : 'Wybierz plik PDF z dysku\n                  ';
+    }
+    const retryBtn = document.getElementById('br-retry-btn');
+    if (retryBtn) {
+      retryBtn.classList.toggle('hidden', typeof retryFn !== 'function');
+      retryBtn.onclick = typeof retryFn === 'function' ? retryFn : null;
+    }
+  }
+
   function scheduleSaveProgress(immediate = false) {
     if (!_activeBook) return;
     _activeBook.current_page = _currentPage;
     _activeBook.total_pages = _totalPages;
-    saveLocalBookMeta(_activeBook);
+    window.BookLibrary?.saveLocalBookMeta(_activeBook);
     clearTimeout(_saveTimer);
-    const delay = immediate ? 10 : 500;
     _saveTimer = setTimeout(async () => {
       await fetch(`/api/books/${encodeURIComponent(_activeBook.id)}/progress`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          current_page: _currentPage,
-          total_pages: _totalPages,
-          title: _activeBook.title || '',
-        }),
+        body: JSON.stringify({ current_page: _currentPage, total_pages: _totalPages, title: _activeBook.title || '' }),
       }).catch(() => {});
-    }, delay);
+    }, immediate ? 10 : 500);
   }
 
   function syncWorkbookOverlays() {
@@ -119,6 +104,7 @@
     _currentPage = target;
     updateProgressUi();
     window.BookNotesPanel.setPage(_currentPage);
+    window.BookQuickCapture?.syncFromReader?.();
     await window.BookPageFlip3D.renderSpread(_currentPage);
     syncWorkbookOverlays();
     scheduleSaveProgress();
@@ -129,57 +115,66 @@
     goToPage(_currentPage + delta * step, delta > 0 ? 'next' : 'prev');
   }
 
+  function updateLayoutButtons() {
+    const mode = window.BookPageFlip3D.getLayoutMode();
+    document.querySelectorAll('[data-br-layout]').forEach((b) => {
+      b.classList.toggle('wb-active', b.dataset.brLayout === mode);
+    });
+  }
+
   async function openBook(book, preloadedBuffer = null) {
+    const seq = ++_openSeq;
+    _activeAbortController?.abort();
+    const controller = new AbortController();
+    _activeAbortController = controller;
+    if (_activeLoadingTask) { _activeLoadingTask.destroy().catch(() => {}); _activeLoadingTask = null; }
+    const isStale = () => seq !== _openSeq || controller.signal.aborted;
+    const retryOpen = () => openBook(book, preloadedBuffer);
+
     _activeBook = book;
-    updateProgressUi('Ładowanie silnika PDF...');
-    const pdfjs = await window.BookPdfBridge.ensurePdfJs();
-    if (!pdfjs) throw new Error('Nie udało się załadować biblioteki PDF.js z internetu.');
-
-    let buffer = preloadedBuffer || (await window.BookPdfBridge.getPdfFromIdb(book.id));
-    if (!buffer && (book.filename || book.title)) {
-      buffer = await window.BookPdfBridge.getPdfFromIdb(`name:${book.filename || book.title}`);
-      if (buffer) await window.BookPdfBridge.savePdfToIdb(book.id, buffer);
+    updateProgressUi('Ładowanie silnika PDF...', 0);
+    let pdfjs;
+    try {
+      pdfjs = await window.BookPdfBridge.ensurePdfJs();
+    } catch (err) {
+      if (isStale()) return;
+      console.error('[BookReader] Błąd inicjalizacji silnika PDF:', err);
+      updateProgressUi('Błąd silnika PDF', 0);
+      return showEmptyMessage(`Nie udało się uruchomić silnika PDF (${err?.message || 'błąd sieci/timeout'}).`, retryOpen);
     }
-    if (!buffer) {
-      const showMissing = () => {
-        document.getElementById('br-book-viewport')?.classList.add('hidden');
-        const empty = document.getElementById('br-empty-state');
-        if (empty) {
-          empty.classList.remove('hidden');
-          const p = empty.querySelector('p');
-          if (p) p.textContent = `Plik PDF «${book.title}» jest zapisany lokalnie na innym urządzeniu — wskaż go z dysku, aby otworzyć z Twoimi wpisami.`;
-        }
-      };
-      if (book.has_server_file === false) {
-        showMissing();
-        return;
-      }
-      const res = await fetch(`/api/books/${encodeURIComponent(book.id)}/file`);
-      if (!res.ok || (res.headers.get('content-type') || '').includes('application/json')) {
-        showMissing();
-        return;
-      }
-      buffer = await res.arrayBuffer();
-      await window.BookPdfBridge.savePdfToIdb(book.id, buffer);
+    if (isStale()) return;
+
+    const bridge = window.BookPdfBridge;
+    const { cacheKey, buffer } = await bridge.resolveCachedBuffer(book, preloadedBuffer);
+    if (isStale()) return;
+
+    const sharedUrl = buffer ? null : bridge.getSharedFileUrl(book);
+    if (!buffer && !sharedUrl) {
+      updateProgressUi('/ 0 · 0%', 0);
+      return showEmptyMessage('Brak lokalnej kopii PDF w tej przeglądarce — wskaż plik z dysku, aby otworzyć go z Twoimi wpisami (i zapisać w chmurze).');
     }
 
-    updateProgressUi('Otwieranie książki...');
+    updateProgressUi(sharedUrl ? 'Łączenie z plikiem...' : 'Otwieranie książki...', 0);
     let doc;
     try {
-      doc = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
-    } catch (_) {
-      await window.BookPdfBridge.deletePdfFromIdb?.(book.id);
-      if (book.title) await window.BookPdfBridge.deletePdfFromIdb?.(`name:${book.title}`);
-      document.getElementById('br-book-viewport')?.classList.add('hidden');
-      const empty = document.getElementById('br-empty-state');
-      if (empty) {
-        empty.classList.remove('hidden');
-        const p = empty.querySelector('p');
-        if (p) p.textContent = `Bufor pliku «${book.title}» był uszkodzony — wskaż plik PDF z dysku ponownie.`;
-      }
-      updateProgressUi('Strona 0 / 0 · 0%');
+      const loadingTask = bridge.openPdfDocument(pdfjs, {
+        buffer,
+        sharedUrl,
+        setTask: (t) => { _activeLoadingTask = t; },
+        onProgress: (txt, pct) => { if (!isStale()) updateProgressUi(txt, pct); },
+      });
+      doc = await loadingTask.promise;
+      if (_activeLoadingTask === loadingTask) _activeLoadingTask = null;
+    } catch (err) {
+      if (isStale()) return;
+      console.error('[BookReader] Błąd ładowania pliku PDF:', err);
+      updateProgressUi('/ 0 · 0%', 0);
+      const info = await bridge.classifyOpenError(err, book, Boolean(buffer), cacheKey);
+      if (!isStale()) showEmptyMessage(info.message, info.canRetry ? retryOpen : null);
       return;
     }
+    if (isStale()) { await doc.destroy().catch(() => {}); return; }
+    if (sharedUrl) bridge.cacheLoadedDoc(doc, book, cacheKey, isStale);
     const previousDoc = window.BookPageFlip3D.getPdfDoc();
     if (previousDoc && previousDoc !== doc) await previousDoc.destroy().catch(() => {});
     window.BookPageFlip3D.setPdfDoc(doc);
@@ -187,171 +182,79 @@
     _bookmarkPage = Math.min(_totalPages, loadBookmark(book));
     _currentPage = Math.max(1, Math.min(_totalPages, Number(book.current_page || _bookmarkPage)));
 
+    document.getElementById('br-retry-btn')?.classList.add('hidden');
     document.getElementById('br-empty-state')?.classList.add('hidden');
     document.getElementById('br-book-viewport')?.classList.remove('hidden');
 
     updateBookmarkUi();
     updateProgressUi();
+    updateLayoutButtons();
     await window.BookNotesPanel.loadAllNotes(book.id);
-    if (window.BookWorkbook) await window.BookWorkbook.loadForBook(book.id);
+    if (isStale()) return;
+    if (window.BookWorkbook) {
+      await window.BookWorkbook.loadForBook(book.id);
+      window.BookWorkbook.setMode?.('study');
+    }
+    if (isStale()) return;
     if (window.WorkbookFlashcards) window.WorkbookFlashcards.loadForBook(book.id, book.title);
     window.BookNotesPanel.setPage(_currentPage);
+    window.BookQuickCapture?.syncFromReader?.();
     await window.BookPageFlip3D.renderSpread(_currentPage);
+    if (isStale()) return;
     syncWorkbookOverlays();
     scheduleSaveProgress();
-  }
-
-  async function refreshBooksList(selectId = null) {
-    const localList = getLocalBooks();
-    let serverList = [];
-    try {
-      const res = await fetch('/api/books');
-      if (res.ok) {
-        const data = await res.json();
-        serverList = data.books || [];
-      }
-    } catch (_) {}
-
-    const merged = new Map();
-    [...serverList, ...localList].forEach((b) => {
-      if (b && b.id && b.title && b.title !== 'Lokalny PDF' && !merged.has(b.id)) merged.set(b.id, b);
-    });
-    _books = Array.from(merged.values());
-
-    const sel = document.getElementById('br-book-select');
-    if (sel) {
-      sel.innerHTML = '<option value="">Wybierz książkę PDF...</option>' +
-        _books.map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.title)} (str. ${Number(b.current_page) || 1})</option>`).join('');
-      if (selectId) sel.value = selectId;
-    }
-  }
-
-  async function handlePdfUpload(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      updateProgressUi('Wczytywanie pliku PDF...');
-      const buffer = await file.arrayBuffer();
-      const stableId = `book_${file.name.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40)}_${file.size}`;
-      let book = { id: stableId, title: file.name, current_page: 1, total_pages: 0 };
-
-      // Zapisz natychmiast w przeglądarce (działa nawet dla plików > 4.5 MB na Vercel)
-      await window.BookPdfBridge.savePdfToIdb(book.id, buffer);
-      await window.BookPdfBridge.savePdfToIdb(`name:${file.name}`, buffer);
-      saveLocalBookMeta(book);
-
-      // Otwórz od razu bez czekania na upload przez sieć
-      await openBook(book, buffer);
-      await fetch('/api/books/register-local', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          book_id: book.id,
-          title: file.name,
-          total_pages: _totalPages,
-          file_size: file.size,
-        }),
-      }).catch(() => {});
-      await refreshBooksList(book.id);
-
-      // Jeśli plik < 3.8 MB, zsynchronizuj też plik z backendem w tle
-      if (file.size < 3.8 * 1024 * 1024) {
-        const form = new FormData();
-        form.append('file', file);
-        fetch('/api/books/upload', { method: 'POST', body: form })
-          .then((r) => (r.ok ? r.json() : null))
-          .then(async (data) => {
-            if (data?.book?.id && data.book.id !== book.id) {
-              await window.BookPdfBridge.savePdfToIdb(data.book.id, buffer);
-              saveLocalBookMeta(data.book);
-              _activeBook = data.book;
-              await refreshBooksList(data.book.id);
-            }
-          })
-          .catch(() => {});
-      }
-    } catch (err) {
-      updateProgressUi('Strona 0 / 0 · 0%');
-      alert(err.message || 'Nie udało się otworzyć pliku PDF.');
-    } finally {
-      e.target.value = '';
-    }
   }
 
   window.loadBookReaderModule = async function loadBookReaderModule() {
     if (!window.__brBound) {
       window.__brBound = true;
-      document.getElementById('br-pdf-upload')?.addEventListener('change', handlePdfUpload);
-      document.getElementById('br-pdf-upload-empty')?.addEventListener('change', handlePdfUpload);
-      document.getElementById('br-book-select')?.addEventListener('change', (e) => {
-        const b = _books.find((x) => x.id === e.target.value);
-        if (b) openBook(b).catch((err) => alert(err.message));
-      });
-      document.getElementById('br-rename-book-btn')?.addEventListener('click', async () => {
-        const sel = document.getElementById('br-book-select');
-        const id = sel?.value || _activeBook?.id;
-        const cur = _books.find((x) => x.id === id);
-        if (!id || !cur) return;
-        const nextTitle = prompt('Nowa nazwa książki:', cur.title || '');
-        if (!nextTitle || !nextTitle.trim()) return;
-        const res = await fetch(`/api/books/${encodeURIComponent(id)}/rename`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: nextTitle.trim() }),
-        }).catch(() => null);
-        if (res && res.ok) {
-          cur.title = nextTitle.trim();
-          saveLocalBookMeta(cur);
-          await refreshBooksList(id);
-        }
-      });
-      document.getElementById('br-delete-book-btn')?.addEventListener('click', async () => {
-        const sel = document.getElementById('br-book-select');
-        const id = sel?.value || _activeBook?.id;
-        if (!id) return;
-        const cur = _books.find((x) => x.id === id);
-        await fetch(`/api/books/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
-        await window.BookPdfBridge.deletePdfFromIdb?.(id);
-        if (cur?.title) await window.BookPdfBridge.deletePdfFromIdb?.(`name:${cur.title}`);
-        try {
-          const list = getLocalBooks().filter((b) => b.id !== id);
-          localStorage.setItem(localBooksKey(), JSON.stringify(list));
-        } catch (_) {}
-        if (_activeBook?.id === id) _activeBook = null;
-        await refreshBooksList(null);
-        if (typeof refreshIcons === 'function') refreshIcons();
+      window.BookLibrary?.bindLibraryEvents({
+        getActiveBook: () => _activeBook,
+        setActiveBook: (b) => { _activeBook = b; },
+        openBook,
+        updateProgressUi,
+        getTotalPages: () => _totalPages,
       });
       document.getElementById('br-prev-btn')?.addEventListener('click', () => stepPage(-1));
       document.getElementById('br-next-btn')?.addEventListener('click', () => stepPage(1));
-      document.getElementById('br-page-jump')?.addEventListener('change', (e) => {
-        const p = Number(e.target.value);
-        if (p >= 1) goToPage(p, p > _currentPage ? 'next' : 'prev');
-      });
+      document.getElementById('br-page-jump')?.addEventListener('change', (e) => { const p = Number(e.target.value); if (p >= 1) goToPage(p, p > _currentPage ? 'next' : 'prev'); });
       document.getElementById('br-set-bookmark-btn')?.addEventListener('click', setManualBookmark);
       document.getElementById('br-bookmark-btn')?.addEventListener('click', () => goToPage(_bookmarkPage, 'next'));
-      const updateZoomUi = (z) => {
-        const lbl = document.getElementById('br-zoom-reset-btn');
-        if (lbl) lbl.textContent = `${Math.round(z * 100)}%`;
-      };
-      const applyZoom = async (nextZ, instantCss = false) => {
-        const stage = document.getElementById('br-stage-wrap');
+
+      document.querySelectorAll('[data-br-layout]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          window.BookPageFlip3D.setLayoutMode(btn.dataset.brLayout);
+          updateLayoutButtons();
+          if (window.BookPageFlip3D.getPdfDoc()) {
+            await window.BookPageFlip3D.renderSpread(_currentPage);
+            syncWorkbookOverlays();
+          }
+        });
+      });
+
+      const updateZoomUi = (z) => { const lbl = document.getElementById('br-zoom-reset-btn'); if (lbl) lbl.textContent = `${Math.round(z * 100)}%`; };
+      let _btnZoomTimer = null;
+      const applyZoom = (nextZ, instantCss = false) => {
+        const stage = document.getElementById('br-book-3d')?.parentElement || document.getElementById('br-stage-wrap');
         const sx = stage?.scrollLeft || 0, sy = stage?.scrollTop || 0;
-        const z = window.BookPageFlip3D.setZoomFactor(nextZ, instantCss);
+        const z = window.BookPageFlip3D.setZoomFactor(nextZ, true);
         updateZoomUi(z);
-        if (!instantCss) {
+        syncWorkbookOverlays();
+        clearTimeout(_btnZoomTimer);
+        _btnZoomTimer = setTimeout(async () => {
+          window.BookPageFlip3D.setZoomFactor(z, false);
           await window.BookPageFlip3D.renderSpread(_currentPage);
           syncWorkbookOverlays();
           if (stage) { stage.scrollLeft = sx; stage.scrollTop = sy; }
-        }
+        }, instantCss ? 150 : 10);
         return z;
       };
-      document.getElementById('br-zoom-in-btn')?.addEventListener('click', () => applyZoom(window.BookPageFlip3D.getZoomFactor() + 0.2));
-      document.getElementById('br-zoom-out-btn')?.addEventListener('click', () => applyZoom(window.BookPageFlip3D.getZoomFactor() - 0.2));
-      document.getElementById('br-zoom-reset-btn')?.addEventListener('click', () => applyZoom(1.0));
+      document.getElementById('br-zoom-in-btn')?.addEventListener('click', () => applyZoom(window.BookPageFlip3D.getZoomFactor() + 0.2, true));
+      document.getElementById('br-zoom-out-btn')?.addEventListener('click', () => applyZoom(window.BookPageFlip3D.getZoomFactor() - 0.2, true));
+      document.getElementById('br-zoom-reset-btn')?.addEventListener('click', () => applyZoom(1.0, false));
       document.getElementById('br-zoom-fit-btn')?.addEventListener('click', async () => {
-        const stage = document.getElementById('br-stage-wrap');
-        const z = window.BookPageFlip3D.fitToWidth(stage);
-        updateZoomUi(z);
+        const stage = document.getElementById('br-book-3d')?.parentElement || document.getElementById('br-stage-wrap');
+        updateZoomUi(window.BookPageFlip3D.fitToWidth(stage));
         await window.BookPageFlip3D.renderSpread(_currentPage);
         syncWorkbookOverlays();
       });
@@ -364,8 +267,7 @@
         const bRect = book.getBoundingClientRect();
         const relX = bRect.width ? (e.clientX - bRect.left) / bRect.width : 0.5;
         const relY = bRect.height ? (e.clientY - bRect.top) / bRect.height : 0.5;
-        const factor = e.deltaY < 0 ? 1.1 : 0.9;
-        const z = window.BookPageFlip3D.setZoomFactor(window.BookPageFlip3D.getZoomFactor() * factor, true);
+        const z = window.BookPageFlip3D.setZoomFactor(window.BookPageFlip3D.getZoomFactor() * (e.deltaY < 0 ? 1.1 : 0.9), true);
         updateZoomUi(z);
         const nRect = book.getBoundingClientRect();
         stage.scrollLeft += (nRect.left + relX * nRect.width) - e.clientX;
@@ -380,11 +282,14 @@
           stage.scrollLeft = sx; stage.scrollTop = sy;
         }, 140);
       }, { passive: false });
+
       window.BookPageFlip3D.bindSwipeGestures(() => stepPage(-1), () => stepPage(1));
       window.BookNotesPanel.bindEvents((p) => goToPage(p));
+      window.BookQuickCapture?.bindEvents(() => ({ book: _activeBook, page: _currentPage }));
+      updateLayoutButtons();
     }
     try {
-      await refreshBooksList(_activeBook?.id || null);
+      await window.BookLibrary?.refreshBooksList(_activeBook?.id || null);
       if (typeof refreshIcons === 'function') refreshIcons();
     } catch (err) {
       console.error('[BookReader]', err);

@@ -6,9 +6,24 @@
   const MAX_CACHE = 6;
   let _touchStartX = 0;
   let _zoomFactor = 1.0;
+  let _layoutMode = localStorage.getItem('br_layout_mode') || 'auto'; // 'auto' | 'single' | 'spread'
 
   function isDesktopSpread() {
+    if (_layoutMode === 'single') return false;
+    if (_layoutMode === 'spread') return window.innerWidth > 640;
     return window.innerWidth > 900;
+  }
+
+  function setLayoutMode(mode) {
+    _layoutMode = ['single', 'spread', 'auto'].includes(mode) ? mode : 'auto';
+    try { localStorage.setItem('br_layout_mode', _layoutMode); } catch (_) {}
+    clearCache();
+    return _layoutMode;
+  }
+
+  function getLayoutMode() {
+    if (_layoutMode === 'single' || _layoutMode === 'spread') return _layoutMode;
+    return isDesktopSpread() ? 'spread' : 'single';
   }
 
   function releaseCanvas(canvas) {
@@ -47,9 +62,10 @@
 
     const page = await _pdfDoc.getPage(pageNum);
     const maxH = Math.max(320, window.innerHeight - 165);
-    const maxW = isDesktopSpread() ? Math.floor((window.innerWidth - 360) / 2) : window.innerWidth - 32;
+    const spread = isDesktopSpread();
+    const maxW = spread ? Math.floor((window.innerWidth - 360) / 2) : Math.max(320, window.innerWidth - 96);
     const baseVp = page.getViewport({ scale: 1 });
-    const baseScale = Math.min(maxH / baseVp.height, Math.max(240, maxW) / baseVp.width, 1.75);
+    const baseScale = Math.min(maxH / baseVp.height, Math.max(240, maxW) / baseVp.width, spread ? 1.75 : 2.2);
     const vp = page.getViewport({ scale: Math.max(0.5, baseScale * _zoomFactor) });
     const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
 
@@ -64,6 +80,7 @@
     const ctx = off.getContext('2d', { alpha: false });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    window.BookPdfSnap?.indexPage(page, pageNum, vp).catch(() => {});
     touchLru(pageNum, off);
     return off;
   }
@@ -120,14 +137,17 @@
 
   async function renderSpread(currentPage) {
     if (!_pdfDoc) return;
+    const bookEl = document.getElementById('br-book-3d');
     const leftWrap = document.getElementById('br-page-left');
     const rightWrap = document.getElementById('br-page-current');
     const leftCanvas = document.getElementById('br-canvas-left');
     const rightCanvas = document.getElementById('br-canvas-current');
     const numLeft = document.getElementById('br-num-left');
     const numRight = document.getElementById('br-num-right');
+    const spread = isDesktopSpread();
+    bookEl?.classList.toggle('is-single-page', !spread);
 
-    if (isDesktopSpread()) {
+    if (spread) {
       const leftPage = currentPage % 2 === 1 ? currentPage : currentPage - 1;
       const rightPage = leftPage + 1;
       leftWrap?.classList.remove('hidden');
@@ -226,7 +246,9 @@
 
   window.BookPageFlip3D = {
     isDesktopSpread,
-    setPdfDoc(doc) { clearCache(); _pdfDoc = doc; },
+    setLayoutMode,
+    getLayoutMode,
+    setPdfDoc(doc) { clearCache(); window.BookPdfSnap?.clearCache?.(); _pdfDoc = doc; },
     getPdfDoc() { return _pdfDoc; },
     getZoomFactor() { return _zoomFactor; },
     setZoomFactor,

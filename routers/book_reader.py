@@ -20,12 +20,24 @@ import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
+from fastapi.responses import JSONResponse
 
 import config_loader
 from database import BookRepository, CloudRepository
 from routers.auth import require_module
+from routers.book_reader_blob import create_client_upload_token, get_blob_token, upload_bytes_to_blob
+from routers.book_reader_export import build_notes_zip_response
+from routers.book_reader_schemas import (
+    BlobTokenPayload,
+    BookAnnotationsPayload,
+    BookBookmarkPayload,
+    BookLocalRegisterPayload,
+    BookNotePayload,
+    BookProgressPayload,
+    BookRegisterPayload,
+    BookRenamePayload,
+)
+from routers.book_reader_stream import stream_pdf_response
 
 router = APIRouter(prefix="/api/books", tags=["book-reader"])
 _REPO = BookRepository()
@@ -48,6 +60,12 @@ def _public_book(book: dict | None) -> dict:
     if not book:
         return {}
     out = {key: value for key, value in book.items() if key != "file_path"}
+    cloud_url = str(book.get("file_url") or "").strip()
+    if cloud_url:
+        out["file_url"] = cloud_url
+        out["has_server_file"] = True
+        out["is_shared"] = True
+        return out
     fpath = str(book.get("file_path") or "").strip()
     has_file = False
     if fpath and not config_loader.IS_VERCEL:
@@ -56,45 +74,10 @@ def _public_book(book: dict | None) -> dict:
         except OSError:
             has_file = False
     out["has_server_file"] = has_file
+    if has_file and book.get("id"):
+        out["is_shared"] = True
+        out["file_url"] = f"/api/books/{book['id']}/file"
     return out
-
-
-class BookProgressPayload(BaseModel):
-    current_page: int = 1
-    total_pages: int = 0
-    title: str | None = None
-
-
-class BookBookmarkPayload(BaseModel):
-    bookmark_page: int = 1
-
-
-class BookRegisterPayload(BaseModel):
-    id: str | None = None
-    title: str
-    total_pages: int = 0
-    current_page: int = 1
-
-
-class BookLocalRegisterPayload(BaseModel):
-    book_id: str
-    title: str
-    filename: str | None = None
-    total_pages: int = 0
-    file_size: int = 0
-
-
-class BookRenamePayload(BaseModel):
-    title: str
-
-
-class BookNotePayload(BaseModel):
-    note_text: str
-    highlight_quote: str = ""
-
-
-class BookAnnotationsPayload(BaseModel):
-    annotations: list[dict] = []
 
 
 @router.get("")
@@ -131,37 +114,38 @@ async def upload_book(request: Request, file: UploadFile = File(...)) -> dict:
         raise HTTPException(status_code=400, detail="Obsługiwane są wyłącznie pliki .pdf")
 
     book_id = f"book_{uuid.uuid4().hex[:10]}"
-    safe_stem = re.sub(r"[^a-zA-Z0-9._-]+", "_", Path(filename).stem)[:60] or "book"
-    dest = _books_dir() / f"{book_id}_{safe_stem}.pdf"
     content = await file.read()
     if not content:
         raise HTTPException(status_code=400, detail="Przesłany plik PDF jest pusty")
-    dest.write_bytes(content)
+
+    file_url = ""
+    dest_str = ""
+    if get_blob_token():
+        file_url = await upload_bytes_to_blob(book_id, filename, content)
+    else:
+        safe_stem = re.sub(r"[^a-zA-Z0-9._-]+", "_", Path(filename).stem)[:60] or "book"
+        dest = _books_dir() / f"{book_id}_{safe_stem}.pdf"
+        dest.write_bytes(content)
+        dest_str = str(dest)
 
     book = _REPO.upsert_book(
-        {
-            "id": book_id,
-            "title": filename,
-            "file_path": str(dest),
-            "total_pages": 0,
-            "current_page": 1,
-        },
+        {"id": book_id, "title": filename, "file_path": dest_str, "file_url": file_url, "file_size": len(content), "total_pages": 0, "current_page": 1},
         user_id=user_id,
     )
     return {"book": _public_book(book)}
+
+
+@router.post("/blob-token")
+async def get_book_blob_token(request: Request, payload: BlobTokenPayload) -> dict:
+    _reader_user(request)
+    return create_client_upload_token(payload.book_id, payload.filename)
 
 
 @router.post("/register")
 async def register_local_book(request: Request, payload: BookRegisterPayload) -> dict:
     user_id = int(_reader_user(request)["id"])
     book = _REPO.upsert_book(
-        {
-            "id": payload.id,
-            "title": payload.title,
-            "file_path": "",
-            "total_pages": payload.total_pages,
-            "current_page": payload.current_page,
-        },
+        {"id": payload.id, "title": payload.title, "file_path": "", "total_pages": payload.total_pages, "current_page": payload.current_page},
         user_id=user_id,
     )
     return {"book": _public_book(book)}
@@ -171,13 +155,7 @@ async def register_local_book(request: Request, payload: BookRegisterPayload) ->
 async def register_local_pdf(request: Request, payload: BookLocalRegisterPayload) -> dict:
     user_id = int(_reader_user(request)["id"])
     book = _REPO.upsert_book(
-        {
-            "id": payload.book_id,
-            "title": payload.title,
-            "file_path": "",
-            "total_pages": payload.total_pages,
-            "current_page": 1,
-        },
+        {"id": payload.book_id, "title": payload.title, "file_path": "", "file_url": payload.file_url, "file_size": payload.file_size, "total_pages": payload.total_pages, "current_page": 1},
         user_id=user_id,
     )
     return {"book": _public_book(book)}
@@ -213,22 +191,22 @@ async def delete_book_endpoint(book_id: str, request: Request) -> dict:
     return {"ok": True, "deleted": deleted, "id": book_id}
 
 
-@router.get("/{book_id}/file")
+@router.api_route("/{book_id}/file", methods=["GET", "HEAD"])
 async def get_book_file(book_id: str, request: Request):
     user_id = int(_reader_user(request)["id"])
     if config_loader.IS_VERCEL:
-        return JSONResponse({"missing_local_file": True}, status_code=200)
+        return JSONResponse({"missing_local_file": True}, status_code=404)
     book = _REPO.get_book(book_id, user_id=user_id)
     if not book or not book.get("file_path"):
-        return JSONResponse({"missing_local_file": True}, status_code=200)
+        return JSONResponse({"missing_local_file": True}, status_code=404)
     try:
         root = _books_dir().resolve()
         path = Path(book["file_path"]).resolve()
         if root not in path.parents or not path.is_file():
-            return JSONResponse({"missing_local_file": True}, status_code=200)
-        return FileResponse(path, media_type="application/pdf", filename=f"{book['title']}.pdf")
+            return JSONResponse({"missing_local_file": True}, status_code=404)
+        return stream_pdf_response(path, request, str(book.get("title") or "book.pdf"))
     except OSError:
-        return JSONResponse({"missing_local_file": True}, status_code=200)
+        return JSONResponse({"missing_local_file": True}, status_code=404)
 
 
 @router.patch("/{book_id}/progress")
@@ -274,6 +252,14 @@ async def save_book_annotations(book_id: str, payload: BookAnnotationsPayload, r
 async def list_all_book_notes(book_id: str, request: Request) -> dict:
     user_id = int(_reader_user(request)["id"])
     return {"notes": _REPO.list_notes(book_id, user_id=user_id)}
+
+
+@router.get("/{book_id}/notes/export-md")
+async def export_book_notes_md(book_id: str, request: Request):
+    user_id = int(_reader_user(request)["id"])
+    book = _REPO.get_book(book_id, user_id=user_id)
+    notes = _REPO.list_notes(book_id, user_id=user_id)
+    return build_notes_zip_response(notes, str((book or {}).get("title") or book_id))
 
 
 @router.get("/{book_id}/notes/{page}")

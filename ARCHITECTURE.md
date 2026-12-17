@@ -48,7 +48,10 @@ VideoFactory/
 │   ├── desk_dash.py                      # /api/desk-dash/* (konfiguracja, zestawy, Ghost Run)
 │   ├── fiszki.py                         # /api/fiszki/* (talie fiszek i postęp Spaced Repetition w SQLite) (89 L)
 │   ├── google_oauth.py                   # /api/google/* (chmurowe OAuth 2.0 per user_id: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET)
-│   ├── book_reader.py                    # /api/books/* (upload PDF, zakładka postępu, notatki per strona) (155 L)
+│   ├── book_reader.py                    # /api/books/* (upload PDF, zakładka postępu, notatki, eksport .md/.zip) (289 L)
+│   ├── book_reader_export.py             # Eksport paczki .zip z notatkami Markdown (YAML + [[wikilinki]]) (83 L)
+│   ├── book_reader_schemas.py            # Modele Pydantic żądań HTTP dla Book Reader 3D (55 L)
+│   ├── book_reader_stream.py             # Strumieniowe serwowanie PDF z HTTP Range 206 / Accept-Ranges (108 L)
 │   ├── learning_tts.py                   # /api/learning/tts (edge-tts + cache SHA-256 MP3) (57 L)
 │   ├── notebook_manager.py               # /api/notebook-manager/* (notatniki, czat, Mapa Myśli v2)
 │   └── notebook_manager_artifacts.py     # /api/notebook-manager/artifacts/* (Studio, kosz, MP4, Magic Layers)
@@ -89,7 +92,8 @@ VideoFactory/
 │       ├── nm_modals.html                # Modale tworzenia notatnika, konfiguratory Studio i Magic Layers
 │       ├── desk_dash.html                # Integracja i panel konfiguracyjny Desk Dash
 │       ├── canva_bulk.html               # Moduł Canva Bulk Create + kolejka YouTube 18:00
-│       ├── book_reader.html              # Moduł Book Reader 3D (PDF.js + przewracanie 3D + notatki)
+│       ├── book_reader.html              # Moduł Book Reader 3D (PDF.js + przewracanie 3D + notatki) (297 L)
+│       ├── book_quick_capture.html       # Kompaktowy drawer Szybkiej notatki (.md) (35 L)
 │       └── soon_module.html              # Ekran modułów planowanych (Flashcards / VoiceStudio)
 │
 ├── static/
@@ -102,7 +106,8 @@ VideoFactory/
 │   │   ├── fiszki.css                    # Style 3D Flip (backface-visibility), Shock Stepper (120 L)
 │   │   ├── mobile_perf.css               # Optymalizacja GPU 60 FPS dla urządzeń mobilnych (<= 768px)
 │   │   ├── tailwind.min.css              # Prekompilowany, zminifikowany CSS Tailwind (zero CDN runtime)
-│   │   └── book_reader.css               # Style sceny 3D książki, animacji przewracania i panelu notatek
+│   │   ├── book_reader.css               # Style sceny 3D książki, animacji przewracania i panelu notatek (232 L)
+│   │   └── reader-mobile.css             # Responsywność mobile (<768px): 2-wierszowy header, Bottom Sheet (135 L)
 │   └── js/
 │       ├── main.js                       # Punkt startowy inicjalizujący wszystkie moduły po DOMContentLoaded
 │       ├── core/                         # Stan globalny, nawigacja, efekty dźwiękowe, SSE Drawer
@@ -136,17 +141,20 @@ VideoFactory/
 │       │   ├── fiszki_shock_ui.js        # Renderer i zdarzenia Shock Learning + TTS + timer (164 L)
 │       │   └── fiszki_ui.js              # Kontroler UI Fiszek, 3D Flip, Podsumowanie i skróty (283 L)
 │       ├── reader/                       # Moduł Book Reader 3D (PDF.js + 3D Page Turn + notatki)
-│       │   ├── pdf_bridge.js             # Leniwe ładowanie PDF.js + cache IndexedDB
-│       │   ├── page_flip_3d.js           # Silnik przewracania 3D + wirtualizacja Canvas (3 strony)
-│       │   ├── notes_panel.js            # Notatki per strona, spis stron i eksport do Fiszek
-│       │   ├── workbook_store.js         # Stan adnotacji, historia Undo/Redo, schowek i sync
-│       │   ├── workbook_typography.js    # Silnik typograficzny V3 (metryki, auto-fit, High-DPI text canvas)
-│       │   ├── workbook_line_fit.js      # Wykrywanie linijek (geometria PDF + skan) i auto-fit tekstu
-│       │   ├── workbook_notes_ui.js      # Zaawansowane notatki samoprzylepne (formatowanie, ukrywanie)
-│       │   ├── workbook_flashcards.js    # Fiszki 3D z powtórkami interwałowymi (SM-2) i trybem nauki
-│       │   ├── workbook_render.js        # Renderer SVG/HTML (pióro, kształty, marker, tekst, uchwyty)
-│       │   ├── book_workbook.js          # Kontroler Smart Workbook Pro, pasek kontekstowy, skróty
-│       │   └── book_reader.js            # Kontroler główny, zakładka i pasek postępu
+│       │   ├── pdf_bridge.js             # Singleton PDF.js (timeout 12s), progresywne ładowanie i cache IDB (~250 L)
+│       │   ├── page_flip_3d.js           # Silnik przewracania 3D + wirtualizacja Canvas (3 strony) (~263 L)
+│       │   ├── second_brain_md.js        # Helper Second Brain: YAML frontmatter, [[wikilinki]], eksport .md/.zip (~155 L)
+│       │   ├── book_quick_capture.js     # Kontroler Szybkiej notatki (skrót N, Do książki / Ciekawostka) (~135 L)
+│       │   ├── notes_panel.js            # Notatki per strona, skok do strony z listy i eksport .md/.zip (~175 L)
+│       │   ├── book_library.js           # Lista książek, upload, zmiana nazwy, usuwanie, localStorage (~132 L)
+│       │   ├── workbook_store.js         # Stan adnotacji, historia Undo/Redo, schowek i sync (~177 L)
+│       │   ├── workbook_typography.js    # Silnik typograficzny V3 (metryki, auto-fit, High-DPI text canvas) (~152 L)
+│       │   ├── workbook_line_fit.js      # Wykrywanie linijek (geometria PDF + skan) i auto-fit tekstu (~184 L)
+│       │   ├── workbook_notes_ui.js      # Zaawansowane notatki samoprzylepne (formatowanie, ukrywanie) (~113 L)
+│       │   ├── workbook_flashcards.js    # Fiszki 3D z powtórkami interwałowymi (SM-2) i trybem nauki (~201 L)
+│       │   ├── workbook_render.js        # Renderer SVG/HTML (pióro, kształty, marker, tekst, uchwyty) (~295 L)
+│       │   ├── book_workbook.js          # Kontroler Smart Workbook Pro, pasek kontekstowy, skróty (~300 L)
+│       │   └── book_reader.js            # Kontroler główny, anulowanie przełączeń, zakładka i pasek postępu (~300 L)
 │       └── nm/                           # Logika Notebook Managera v4–v7
 │           ├── state.js
 │           ├── workspace.js              # Lista notatników, źródeł, synchronizacja i czat NLM
@@ -379,4 +387,41 @@ Plik `batch.json` stanowi standardowy kontrakt wejściowy dla silników opartych
 - **`database/audit_log.py`**: repozytorium `AuditLogRepository` (`admin_audit_logs`) rejestrujące operacje na kontach i logowania.
 - **`templates/admin.html` + `static/css/admin.css` + `static/js/admin_console.js`**: pełnoekranowe centrum dowodzenia (KPI, kreator kont z generatorem haseł i kafelkami modułów, wyszukiwarka/filtry kont, dziennik bezpieczeństwa).
 - **Moduły uprawnień**: `ai_video_factory`, `fiszki`, `desk_dash`, `canva_bulk`, `notebook_manager` oraz `book_reader` (Book Reader 3D); administrator przydziela je przy tworzeniu i edycji konta. API czytnika wymaga sesji i uprawnienia, a książki oraz notatki są filtrowane po `user_id`.
-- **Book Reader 3D**: `routers/book_reader.py`, `database/book_repository.py`, `database/book_schema.py`, `templates/partials/book_reader.html` i `static/js/reader/` obsługują PDF.js, zapis zakładki, notatki oraz interaktywny Smart Workbook (`book_workbook.js`: czyste wpisy tekstowe na papierze, rozmiary S/M/L, paleta kolorów, marker, zasłona, gumka, wycinek do fiszek i eksport PNG). Tymczasowe pliki PDF na Vercel trafiają do `/tmp/books/`.
+- **Book Reader 3D**: `routers/book_reader.py`, `routers/book_reader_stream.py`, `routers/book_reader_schemas.py`, `database/book_repository.py`, `database/book_schema.py`, `templates/partials/book_reader.html` i `static/js/reader/` obsługują PDF.js, zapis zakładki, notatki oraz interaktywny Smart Workbook (`book_workbook.js`: czyste wpisy tekstowe na papierze, rozmiary S/M/L, paleta kolorów, marker, zasłona, gumka, wycinek do fiszek i eksport PNG). Tymczasowe pliki PDF na Vercel trafiają do `/tmp/books/`.
+
+- **Przechowywanie PDF na Vercel (Multi-Device Sync, aktualizacja 2026-12-17)**:
+  - **Vercel Blob (`BLOB_READ_WRITE_TOKEN`)**: duże podręczniki PDF (`>= 4 MB` i `< 4 MB`) są wysyłane bezpośrednio z przeglądarki do Vercel Blob (`POST /api/books/blob-token` -> `PUT https://blob.vercel-storage.com/...`), omijając limit ~4.5 MB Vercel Serverless Functions. Brak `BLOB_READ_WRITE_TOKEN` w środowisku produkcyjnym Vercel powoduje jawny komunikat błędu przy uploadzie (zamiast cichego zapisu lokalnego), a przy otwieraniu starego pliku lokalnego na innym urządzeniu przycisk zmienia etykietę na **„Wybierz i wyślij do chmury”**.
+  - **Neon PostgreSQL (`database/book_schema.py`, `database/book_repository.py`)**: tabela `books` przechowuje `file_url`, `file_size`, `user_id` oraz postęp/zakładki/notatki. Dropdown pobiera listę z `/api/books`, a `BookPdfBridge` pobiera PDF z `file_url` z progresywnym paskiem i cache'uje w `IndexedDB` (`learning_os_books_v1` / `pdfs`) pod kluczem `getCacheKey(book)` (`shared:<hash|file_id>` lub `book.id`), z zapasowym wyszukiwaniem po `book.id`, `name:<filename>` oraz `name:<title>[.pdf]` i logowaniem w `console.warn`. Przy ręcznym wskazaniu istniejącego PDF z dysku `book_library.js` zachowuje dotychczasowe `book.id` (wraz z postępem i wpisami) oraz odtwarza cache `IndexedDB` + synchronizuje `file_url` w chmurze. (Deploy: `2026-12-17`).
+
+### Kontrakty i poprawki Book Reader 3D (ładowanie udostępnionych PDF)
+- **Singleton + Timeout PDF.js (`static/js/reader/pdf_bridge.js`)**: `ensurePdfJs()` utrzymuje pojedynczą obietnicę `_loadingPromise` (brak równoległych `<script>` przy klikaniu w dropdown), ma jawny timeout `12 s` na próbę CDN, loguje powód błędu przez `console.error` oraz udostępnia przycisk `#br-retry-btn` („Spróbuj ponownie”) w `#br-empty-state`.
+- **Pliki lokalne vs udostępnione & HTTP Range (`routers/book_reader.py`, `routers/book_reader_stream.py`)**:
+  - `_public_book()` zwraca `has_server_file`, a dla plików na serwerze również `is_shared: true` i `file_url: "/api/books/{id}/file"`.
+  - `GET`/`HEAD /api/books/{book_id}/file` obsługuje `Accept-Ranges: bytes` oraz `206 Partial Content` (strumieniowanie w porcjach 64 KB), a brak pliku zwraca `404`.
+  - Frontend (`BookPdfBridge.openPdfDocument` + `cacheLoadedDoc`) ładuje udostępnione PDF progresywnie (`rangeChunkSize: 131072`, `onProgress` z `%` i `MB` na górnym pasku) i zapisuje pobrany plik w IndexedDB pod kluczem `shared:<file_id|hash>` (lub `book.id`) dla natychmiastowego kolejnego otwarcia. Dla plików udostępnionych z błędem serwera (403/404) wyświetla komunikat *„Plik udostępniony jest niedostępny (błąd XXX)”* zamiast fallbacku lokalnego.
+- **Bezpieczne przełączanie książek (`static/js/reader/book_reader.js`)**: każde `openBook()` inkrementuje `_openSeq`, wywołuje `AbortController.abort()` i `loadingTask.destroy()` na poprzednim zadaniu, zapobiegając nadpisaniu stanu przez starsze żądanie.
+
+- **Zoom i przewijanie (`static/css/book_reader.css`, `static/js/reader/book_reader.js`)**: usunięto ograniczenie `max-width/max-height: 100%` z `.br-book-3d`, dodano natychmiastowe skalowanie CSS + 150 ms debounce do pełnego re-renderu PDF.js (`50%–300%`) oraz płynne przewijanie w osi X/Y.
+- **Notatki ze stron i Wispr Flow (`static/js/reader/notes_panel.js`, `static/js/reader/workbook_render.js`)**:
+  - Indeksowanie notatek w pamięci (`_notesByPage: Map<page, Note[]>`) — zmiana strony jest `O(1)` bez przebudowy całej listy.
+  - Optymistyczne usuwanie (`Usuń` z natychmiastową aktualizacją licznika `Notatki (X)` oraz `DELETE /api/books/{book_id}/notes/{note_id}` w tle).
+  - Jedno duże `<textarea id="br-note-input">` (min. 150 px, auto-height, debounce szkicu 400 ms, bez prze-renderowywania ani przechwytywania `Enter`/`Space`; zapis przez `Ctrl+Enter` lub przycisk) przyjazne dla dyktowania głosowego (Wispr Flow).
+- **Narzędzie tekstowe i warstwy (`static/js/reader/book_workbook.js`, `static/js/reader/workbook_render.js`, `static/js/reader/workbook_typography.js`)**: domyślny tryb to `Free` (czysty `<textarea>` z `padding: 2px 4px`, `line-height: 1.25`, `box-sizing: border-box`, baseline snapem nad klikniętymi kropkami oraz skalowaniem `fontPx = fontSize * (pageH / 700)` z presetami bazowymi `S = 6.5`, `M = 8` [domyślny], `L = 11.5`). Zarówno `<textarea>`, wrapper `.wb-text-wrap` (`minHeight` z `lines.length * lineHeightPx + 4`), jak i warstwa Canvas mają spójne wymiary, dynamiczne zawijanie (`pre-wrap`, `overflow-wrap: break-word`) oraz `max-width: calc(100% - x% - 8px)`. Kliknięcie istniejącego wpisu (nawet w trybie `T`) zaznacza go (ramka `1px dashed`, uchwyt `⠿`, mikro-przycisk `×`, przesuwanie strzałkami `1px`/`5px`), a `Double-click` otwiera edycję. Warstwa `Rozwiązania` (atrament `#1d4ed8`, akcent niebieski) jest ukrywana w Trybie Nauki, a `Notatki` (atrament `#0f766e`, akcent fioletowy) służy do luźnych dopisków. (Ostatni deploy na Vercel: `2026-12-17`).
+
+### Szybka notatka (Quick Capture) do Second Brain (`.md`) & Kontrakt Knowledge Graph
+- **Moduły**: `static/js/reader/second_brain_md.js`, `static/js/reader/book_quick_capture.js`, `templates/partials/book_quick_capture.html` oraz `routers/book_reader_export.py` (`GET /api/books/{book_id}/notes/export-md`).
+- **Skrót i tryby**: przycisk `#br-quick-note-btn` i skrót `N` (nieaktywny w polach tekstowych) otwierają kompaktowy drawer z trybem `Do książki` (auto-źródło PDF + strona) oraz `Ciekawostka` (luźna notatka bez numeru strony). Kliknięcie notatki typu `ksiazka` na liście `Notatki` (`#br-all-notes-list`) przenosi od razu na zapisaną stronę PDF.
+- **Schemat YAML frontmatter i kontrakt `links` (Obsidian / przyszły Knowledge Graph)**:
+  ```yaml
+  ---
+  id: "<id>"
+  type: ksiazka | ciekawostka
+  source: "<nazwa PDF lub temat>"
+  page: <numer_strony | null>
+  tags:
+    - "tag1"
+  links:
+    - "Docelowy Wikilink"   # wyciągane automatycznie z [[wikilinków]] w treści
+  created: "<ISO-8601>"
+  ---
+  ```

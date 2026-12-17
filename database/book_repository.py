@@ -95,22 +95,26 @@ class BookRepository:
         book_id = str(book.get("id") or f"book_{uuid.uuid4().hex[:10]}")
         title = str(book.get("title") or "Bez tytułu").strip()
         file_path = str(book.get("file_path") or "")
+        file_url = str(book.get("file_url") or "")
+        file_size = max(0, int(book.get("file_size") or 0))
         total_pages = max(0, int(book.get("total_pages") or 0))
         current_page = max(1, int(book.get("current_page") or 1))
         with get_connection(self.db_path) as conn:
             conn.execute(
                 """
-                INSERT INTO books (id, user_id, title, file_path, total_pages, current_page, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO books (id, user_id, title, file_path, file_url, file_size, total_pages, current_page, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     title=excluded.title,
                     file_path=CASE WHEN excluded.file_path != '' THEN excluded.file_path ELSE books.file_path END,
+                    file_url=CASE WHEN excluded.file_url != '' THEN excluded.file_url ELSE books.file_url END,
+                    file_size=CASE WHEN excluded.file_size > 0 THEN excluded.file_size ELSE books.file_size END,
                     total_pages=CASE WHEN excluded.total_pages > 0 THEN excluded.total_pages ELSE books.total_pages END,
                     current_page=excluded.current_page,
                     updated_at=excluded.updated_at
                 WHERE books.user_id = excluded.user_id
                 """,
-                (book_id, user_id, title, file_path, total_pages, current_page, now),
+                (book_id, user_id, title, file_path, file_url, file_size, total_pages, current_page, now),
             )
             conn.commit()
         return self.get_book(book_id, user_id) or {

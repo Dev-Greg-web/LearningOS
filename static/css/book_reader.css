@@ -9,6 +9,7 @@
 }
 
 .br-empty-card {
+  margin: auto;
   background: rgba(15, 19, 32, 0.85);
   border: 1px solid rgba(245, 158, 11, 0.28);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 35px rgba(139, 92, 246, 0.15);
@@ -31,8 +32,7 @@
     0 24px 60px rgba(0, 0, 0, 0.75),
     0 0 36px rgba(139, 92, 246, 0.16),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  max-width: 100%;
-  max-height: 100%;
+  flex-shrink: 0;
 }
 
 .br-page {
@@ -89,6 +89,12 @@
   pointer-events: none;
   z-index: 8;
 }
+.br-book-3d.is-single-page .br-spine-shadow {
+  display: none;
+}
+.br-book-3d {
+  transition: padding 180ms ease;
+}
 
 .br-page-flip-overlay {
   position: absolute;
@@ -133,6 +139,70 @@
 .br-notes-panel {
   width: 340px;
   flex-shrink: 0;
+}
+
+.wb-text-item,
+.wb-text-item input,
+.wb-text-item textarea,
+.wb-text-item .wb-text-input {
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif !important;
+  font-weight: 500;
+  line-height: 1.25 !important;
+  padding: 2px 4px !important;
+  margin: 0 !important;
+  height: auto;
+}
+.wb-selected-ring { outline: 1px dashed #38bdf8 !important; border-radius: 3px; }
+.wb-micro-del {
+  position: absolute; top: -8px; right: -8px; width: 16px; height: 16px;
+  border-radius: 999px; background: #ef4444; color: #fff; font-size: 11px;
+  line-height: 14px; text-align: center; cursor: pointer; z-index: 48;
+  border: 1px solid rgba(255,255,255,0.6);
+}
+.wb-drag-grip {
+  position: absolute;
+  left: -15px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  line-height: 1;
+  color: #38bdf8;
+  background: rgba(13, 17, 28, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  border-radius: 4px;
+  cursor: grab;
+  z-index: 46;
+  user-select: none;
+}
+.wb-text-item:hover .wb-drag-grip,
+.wb-text-item:focus-within .wb-drag-grip {
+  display: inline-flex;
+}
+.wb-blank-slot {
+  position: absolute;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  cursor: text;
+  z-index: 34;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.wb-blank-slot:hover {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(56, 189, 248, 0.08);
+}
+.wb-blank-slot:hover::before {
+  content: '↳';
+  position: absolute;
+  left: -13px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  color: #38bdf8;
 }
 
 @media (max-width: 900px) {

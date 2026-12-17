@@ -1,0 +1,85 @@
+<!-- Pływający pasek formatowania tekstu (maksymalnie jeden aktywny przy zaznaczonym polu) -->
+<div id="wb-floating-fmt-bar" class="wb-floating-fmt-bar hidden" role="toolbar" aria-label="Formatowanie tekstu">
+  <button type="button" data-wb-fmt="bold" title="Pogrubienie (Ctrl+B)" class="wb-fmt-btn font-bold">B</button>
+  <button type="button" data-wb-fmt="italic" title="Kursywa (Ctrl+I)" class="wb-fmt-btn italic">I</button>
+  <button type="button" data-wb-fmt="underline" title="Podkreślenie (Ctrl+U)" class="wb-fmt-btn underline">U</button>
+  <span class="h-3.5 w-px bg-white/15 mx-0.5"></span>
+  <button type="button" data-wb-fmt-align="left" title="Wyrównaj do lewej" class="wb-fmt-btn"><i data-lucide="align-left" class="h-3 w-3"></i></button>
+  <button type="button" data-wb-fmt-align="center" title="Wyśrodkuj" class="wb-fmt-btn"><i data-lucide="align-center" class="h-3 w-3"></i></button>
+  <button type="button" data-wb-fmt-align="right" title="Wyrównaj do prawej" class="wb-fmt-btn"><i data-lucide="align-right" class="h-3 w-3"></i></button>
+  <span class="h-3.5 w-px bg-white/15 mx-0.5"></span>
+  <button type="button" data-wb-fmt-size="-2" title="Mniejszy tekst" class="wb-fmt-btn text-[10px] font-semibold">A-</button>
+  <button type="button" data-wb-fmt-size="2" title="Większy tekst" class="wb-fmt-btn text-[10px] font-semibold">A+</button>
+  <button type="button" data-wb-fmt-lock="1" title="Zablokuj / Odblokuj pozycję" class="wb-fmt-btn"><i data-lucide="lock" class="h-3 w-3"></i></button>
+  <span id="wb-floating-layer-tag" title="Rozwiązania: odpowiedzi do zadania (ukrywane w Trybie Nauki)" class="ml-0.5 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide bg-sky-500/20 text-sky-200">Rozwiązanie</span>
+</div>
+
+<!-- Modal: Edytor Fiszki (z wycinka PDF lub ręczny) -->
+<div id="br-snip-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+  <div class="w-full max-w-lg rounded-2xl border border-white/15 bg-[#111624] p-4 space-y-3 shadow-2xl">
+    <div class="flex items-center justify-between">
+      <h4 class="inline-flex items-center gap-1.5 text-sm font-bold text-ink"><i data-lucide="layers" class="h-4 w-4 text-amber-300"></i><span>+ Fiszka ze strony książki</span></h4>
+      <button type="button" id="br-snip-close-btn" class="rounded-lg p-1 text-muted hover:text-ink hover:bg-white/10"><i data-lucide="x" class="h-4 w-4"></i></button>
+    </div>
+    <img id="br-snip-preview" class="hidden max-h-40 w-full object-contain rounded-lg border border-white/10 bg-black/40" alt="Wycinek strony" />
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+      <div>
+        <label class="text-[10px] text-muted block mb-1">Talia docelowa (Fiszki / Desk Dash)</label>
+        <select id="br-snip-deck-select" class="w-full rounded-lg border border-white/10 bg-[#181f33] px-2 py-1 text-ink focus:border-amber-400/60 focus:outline-none">
+          <option value="">Talia tej książki</option>
+        </select>
+      </div>
+      <div class="flex items-end gap-1.5">
+        <select id="br-snip-theme" class="flex-1 rounded-lg border border-white/10 bg-[#181f33] px-2 py-1 text-ink">
+          <option value="amber">Złoty</option><option value="sky">Niebieski</option><option value="emerald">Zielony</option><option value="violet">Fioletowy</option>
+        </select>
+        <input id="br-snip-page" type="number" min="1" value="1" class="w-14 rounded-lg border border-white/10 bg-[#181f33] px-1.5 py-1 text-ink text-center" title="Strona źródłowa" />
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+      <button type="button" data-snip-cmd="bold" class="rounded border border-white/10 px-2 py-0.5 text-ink hover:bg-white/10 font-bold">B</button>
+      <button type="button" data-snip-cmd="italic" class="rounded border border-white/10 px-2 py-0.5 text-ink hover:bg-white/10 italic">I</button>
+      <button type="button" data-snip-cmd="underline" class="rounded border border-white/10 px-2 py-0.5 text-ink hover:bg-white/10 underline">U</button>
+      <button type="button" data-snip-cmd="insertUnorderedList" class="rounded border border-white/10 px-2 py-0.5 text-ink hover:bg-white/10">Lista</button>
+      <label class="cursor-pointer rounded border border-white/10 px-2 py-0.5 text-amber-200 hover:bg-white/10 ml-auto">+ Obrazek<input id="br-snip-img-input" type="file" accept="image/*" class="hidden" /></label>
+    </div>
+    <div><label class="text-[10px] text-muted">Przód (Pytanie / wycinek z luką)</label><div id="br-snip-front" contenteditable="true" class="mt-1 min-h-[46px] max-h-28 overflow-y-auto rounded-xl border border-white/10 bg-[#181f33] px-3 py-2 text-xs text-ink outline-none focus:border-amber-400/60"></div></div>
+    <div><label class="text-[10px] text-muted">Tył (Odsłonięta odpowiedź)</label><div id="br-snip-back" contenteditable="true" class="mt-1 min-h-[60px] max-h-36 overflow-y-auto rounded-xl border border-white/10 bg-[#181f33] px-3 py-2 text-xs text-ink outline-none focus:border-violet-400/60"></div></div>
+    <div class="flex items-center justify-between gap-2">
+      <span id="br-snip-status" class="text-[11px] text-emerald-300 hidden">✓ Zapisano do talii</span>
+      <button type="button" id="br-snip-save-btn" class="ml-auto rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-1.5 text-xs font-bold text-black">Zapisz fiszkę</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Tryb nauki Fiszek 3D -->
+<div id="br-fc-study-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
+  <div class="w-full max-w-xl rounded-2xl border border-white/15 bg-[#0e1320] p-5 space-y-4 shadow-2xl">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div><h4 class="text-sm font-bold text-ink">Fiszki 3D — Tryb Nauki</h4><p id="br-fc-stats" class="text-[11px] text-muted"></p></div>
+      <div class="flex items-center gap-1.5">
+        <button type="button" id="br-fc-hard-btn" class="wb-prop-btn rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-muted">Tylko trudne</button>
+        <button type="button" id="br-fc-shuffle-btn" title="Tasuj" class="rounded-lg border border-white/10 p-1.5 text-muted hover:text-ink"><i data-lucide="shuffle" class="h-3.5 w-3.5"></i></button>
+        <button type="button" id="br-fc-new-btn" class="rounded-lg bg-amber-500/20 border border-amber-400/40 px-2.5 py-1 text-[11px] font-semibold text-amber-200">+ Nowa</button>
+        <button type="button" id="br-fc-close-btn" class="rounded-lg p-1.5 text-muted hover:text-ink"><i data-lucide="x" class="h-4 w-4"></i></button>
+      </div>
+    </div>
+    <div id="br-fc-empty" class="hidden py-12 text-center text-xs text-muted">Brak fiszek w tym widoku. Kliknij „+ Nowa” lub użyj narzędzia „+ Fiszka” na stronie PDF.</div>
+    <div id="br-fc-stage" class="space-y-3">
+      <div class="wb-fc-scene cursor-pointer"><div id="br-fc-card-3d" class="wb-fc-card">
+        <div class="wb-fc-face"><span class="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">Przód · Kliknij, aby odwrócić</span><div id="br-fc-front-body" class="text-base font-semibold text-ink my-auto py-3"></div><img id="br-fc-card-img" class="hidden max-h-28 mx-auto rounded-lg border border-white/10 object-contain" alt="Załącznik" /><span id="br-fc-card-meta" class="text-[10px] text-muted"></span></div>
+        <div class="wb-fc-face wb-fc-back"><span class="text-[10px] uppercase tracking-wider text-emerald-300 font-semibold">Odpowiedź</span><div id="br-fc-back-body" class="text-sm text-ink leading-relaxed my-auto py-3"></div><span class="text-[10px] text-muted">Oceń poniżej, aby zaplanować powtórkę</span></div>
+      </div></div>
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-1"><button type="button" id="br-fc-prev-btn" class="rounded-lg border border-white/10 px-2.5 py-1 text-muted hover:text-ink">Poprzednia</button><span id="br-fc-progress" class="px-2 text-muted tabular">0 / 0</span><button type="button" id="br-fc-next-btn" class="rounded-lg border border-white/10 px-2.5 py-1 text-muted hover:text-ink">Następna</button></div>
+        <div class="flex items-center gap-1"><button type="button" id="br-fc-flip-btn" class="rounded-lg border border-sky-400/35 bg-sky-500/15 px-3 py-1 text-sky-200 font-medium">Odwróć</button><button type="button" id="br-fc-edit-btn" title="Edytuj" class="rounded-lg border border-white/10 p-1.5 text-muted hover:text-ink"><i data-lucide="pencil" class="h-3.5 w-3.5"></i></button><button type="button" id="br-fc-del-btn" title="Usuń" class="rounded-lg border border-rose-500/30 p-1.5 text-rose-300 hover:bg-rose-500/15"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i></button></div>
+      </div>
+      <div class="grid grid-cols-4 gap-2 pt-1">
+        <button type="button" data-fc-rate="again" class="rounded-xl border border-rose-500/35 bg-rose-500/15 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/25">Again</button>
+        <button type="button" data-fc-rate="hard" class="rounded-xl border border-amber-500/35 bg-amber-500/15 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25">Hard</button>
+        <button type="button" data-fc-rate="good" class="rounded-xl border border-emerald-500/35 bg-emerald-500/15 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25">Good</button>
+        <button type="button" data-fc-rate="easy" class="rounded-xl border border-sky-500/35 bg-sky-500/15 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25">Easy</button>
+      </div>
+    </div>
+  </div>
+</div>

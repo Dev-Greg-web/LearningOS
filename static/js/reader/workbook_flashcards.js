@@ -91,7 +91,26 @@
     renderStudyCard();
   }
 
-  function openCreateModal(page = 1, imageData = '', existing = null) {
+  async function refreshDeckOptions(selectedId = '') {
+    const sel = document.getElementById('br-snip-deck-select');
+    if (!sel) return;
+    const bookDeckId = `br_${_bookId || 'default'}`;
+    let decks = [];
+    try {
+      const res = await fetch('/api/fiszki/decks');
+      if (res.ok) decks = (await res.json()).decks || [];
+    } catch (_) {}
+    const opts = [`<option value="${bookDeckId}">Book: ${_bookTitle}</option>`];
+    decks.forEach((d) => {
+      if (d?.id && d.id !== bookDeckId) {
+        opts.push(`<option value="${String(d.id).replace(/"/g, '&quot;')}">${String(d.name || d.id).replace(/</g, '&lt;')}</option>`);
+      }
+    });
+    sel.innerHTML = opts.join('');
+    if (selectedId && [...sel.options].some((o) => o.value === selectedId)) sel.value = selectedId;
+  }
+
+  function openCreateModal(page = 1, imageData = '', existing = null, prefillBack = '') {
     _editingId = existing?.id || null;
     _pendingImg = existing?.image || imageData || '';
     const preview = document.getElementById('br-snip-preview');
@@ -104,20 +123,25 @@
       else { preview.src = ''; preview.classList.add('hidden'); }
     }
     if (fInp) fInp.innerHTML = existing?.frontHtml || existing?.front || '';
-    if (bInp) bInp.innerHTML = existing?.backHtml || existing?.back || '';
+    if (bInp) bInp.innerHTML = existing?.backHtml || existing?.back || prefillBack || '';
     if (pageInp) pageInp.value = String(existing?.page || page || 1);
     if (themeSel) themeSel.value = existing?.theme || 'amber';
+    document.getElementById('br-snip-status')?.classList.add('hidden');
+    refreshDeckOptions(existing?.deckId || '');
     document.getElementById('br-snip-modal')?.classList.remove('hidden');
   }
 
-  function saveFromModal() {
+  async function saveFromModal() {
     const fEl = document.getElementById('br-snip-front'), bEl = document.getElementById('br-snip-back');
     const front = fEl?.innerText?.trim() || '', back = bEl?.innerText?.trim() || '';
     if (!front || !back) return;
     const page = Number(document.getElementById('br-snip-page')?.value || 1);
     const theme = document.getElementById('br-snip-theme')?.value || 'amber';
+    const deckSel = document.getElementById('br-snip-deck-select');
+    const deckId = deckSel?.value || `br_${_bookId}`;
+    const deckName = deckSel?.selectedOptions?.[0]?.textContent || `Book: ${_bookTitle}`;
     const payload = {
-      id: _editingId || `fc_${Date.now()}`, bookId: _bookId, page, theme, image: _pendingImg,
+      id: _editingId || `fc_${Date.now()}`, bookId: _bookId, deckId, page, theme, image: _pendingImg,
       front, back, frontHtml: fEl.innerHTML, backHtml: bEl.innerHTML,
       reps: 0, ease: 2.5, intervalDays: 0, lastRating: '', history: [],
     };
@@ -125,9 +149,9 @@
     if (existingIdx >= 0) _cards[existingIdx] = { ..._cards[existingIdx], ...payload };
     else _cards.push(payload);
     saveCards();
-    fetch('/api/fiszki/decks', {
+    await fetch('/api/fiszki/decks', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: `br_${_bookId}`, name: `Book: ${_bookTitle}`, cards: [{ front, back }] }),
+      body: JSON.stringify({ id: deckId, name: deckName, cards: [{ front, back }] }),
     }).catch(() => {});
     document.getElementById('br-snip-modal')?.classList.add('hidden');
     if (!document.getElementById('br-fc-study-modal')?.classList.contains('hidden')) { buildDeck(); renderStudyCard(); }

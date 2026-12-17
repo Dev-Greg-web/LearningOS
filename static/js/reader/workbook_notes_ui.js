@@ -56,7 +56,7 @@
 
     // Pasek formatowania (B, I, U, Lista, Kolor tła)
     const fmt = document.createElement('div');
-    fmt.className = 'flex flex-wrap items-center gap-1 px-2 py-1 border-b border-black/10 text-[10px] bg-white/30';
+    fmt.className = 'wb-note-fmt flex flex-wrap items-center gap-1 px-2 py-1 border-b border-black/10 text-[10px] bg-white/30';
     const cmdBtn = (icon, title, cmd) => mkBtn(icon, title, () => {
       body.focus();
       try { document.execCommand(cmd, false, null); } catch (_) {}

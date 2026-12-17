@@ -1,9 +1,12 @@
-// Panel notatek per strona dla Book Reader 3D + eksport do Fiszek
+// Panel notatek per strona dla Book Reader 3D: indeksacja po stronie, szybkie usuwanie, Wispr Flow <textarea>
 (function () {
+  const SB_STORE_KEY = 'learning_os_second_brain_notes_v1';
   let _bookId = null;
   let _currentPage = 1;
   let _allNotes = [];
+  const _notesByPage = new Map();
   let _onJumpToPage = null;
+  let _draftTimer = null;
 
   function escapeHtml(str) {
     return String(str || '')
@@ -14,14 +17,48 @@
       .replace(/'/g, '&#39;');
   }
 
-  function renderNotes() {
+  function rebuildIndex() {
+    _notesByPage.clear();
+    for (const n of _allNotes) {
+      const p = Number(n.page_number) || 1;
+      if (!_notesByPage.has(p)) _notesByPage.set(p, []);
+      _notesByPage.get(p).push(n);
+    }
+  }
+
+  function renderAllNotesSummary() {
+    const indexEl = document.getElementById('br-all-notes-index');
+    const allListEl = document.getElementById('br-all-notes-list');
+    if (indexEl) {
+      const pages = [..._notesByPage.keys()].sort((a, b) => a - b);
+      indexEl.innerHTML = pages.length
+        ? pages.map((p) => `<button type="button" data-jump-page="${p}" class="rounded px-2 py-0.5 text-[11px] border hairline ${p === _currentPage ? 'bg-amber-500 text-black font-bold' : 'bg-surface text-muted hover:text-ink'}">str. ${p}</button>`).join('')
+        : '<span class="text-[11px] text-muted">Brak zapisanych stron.</span>';
+    }
+    if (allListEl) {
+      allListEl.innerHTML = _allNotes.map((n) => `
+        <div data-jump-page="${Number(n.page_number)}" title="Kliknij, aby skoczyć do strony ${Number(n.page_number)}"
+             class="cursor-pointer rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 hover:border-amber-400/50 transition">
+          <div class="flex items-center justify-between gap-2 text-[10px] text-amber-300 font-semibold">
+            <span>Strona ${Number(n.page_number)}</span>
+            <div class="flex items-center gap-2">
+              <button type="button" data-export-md="${escapeHtml(n.id)}" class="text-emerald-300 hover:underline">.md</button>
+              <button type="button" data-del-note="${escapeHtml(n.id)}" class="text-red-400 hover:underline">Usuń</button>
+            </div>
+          </div>
+          <p class="text-[11px] text-ink/90 line-clamp-2 mt-0.5">${escapeHtml(n.note_text || n.highlight_quote || '')}</p>
+        </div>
+      `).join('');
+    }
+  }
+
+  function renderPageNotes() {
     const pageNumEl = document.getElementById('br-notes-page-num');
     const countEl = document.getElementById('br-notes-count');
     const listEl = document.getElementById('br-page-notes-list');
-    const indexEl = document.getElementById('br-all-notes-index');
 
     if (pageNumEl) pageNumEl.textContent = String(_currentPage);
-    const pageNotes = _allNotes.filter((n) => Number(n.page_number) === Number(_currentPage));
+    const pageNotes = _notesByPage.get(Number(_currentPage)) || [];
     if (countEl) countEl.textContent = String(pageNotes.length);
 
     if (listEl) {
@@ -34,40 +71,57 @@
             <p class="text-xs text-ink whitespace-pre-wrap">${escapeHtml(n.note_text)}</p>
             <div class="flex items-center justify-between pt-1">
               <button type="button" data-send-fiszki="${escapeHtml(n.id)}" class="text-[11px] text-sky-300 hover:underline">→ Wyślij do Fiszek</button>
-              <button type="button" data-del-note="${escapeHtml(n.id)}" class="text-[11px] text-red-400 hover:underline">Usuń</button>
+              <button type="button" data-del-note="${escapeHtml(n.id)}" title="Usuń notatkę"
+                      class="inline-flex items-center gap-1 text-[11px] text-red-400 hover:text-red-300 hover:underline">
+                <i data-lucide="trash-2" class="h-3 w-3"></i><span>Usuń</span>
+              </button>
             </div>
           </div>
         `).join('');
+        if (typeof refreshIcons === 'function') refreshIcons(listEl);
       }
     }
+  }
 
-    if (indexEl) {
-      const pagesWithNotes = [...new Set(_allNotes.map((n) => Number(n.page_number)))].sort((a, b) => a - b);
-      indexEl.innerHTML = pagesWithNotes.length
-        ? pagesWithNotes.map((p) => `<button type="button" data-jump-page="${p}" class="rounded px-2 py-0.5 text-[11px] border hairline ${p === _currentPage ? 'bg-amber-500 text-black font-bold' : 'bg-surface text-muted hover:text-ink'}">str. ${p}</button>`).join('')
-        : '<span class="text-[11px] text-muted">Brak zapisanych stron.</span>';
-    }
+  function renderNotes(full = true) {
+    renderPageNotes();
+    if (full) renderAllNotesSummary();
+  }
+
+  const draftKey = (bId, page) => `br_note_draft_${bId}_${page}`;
+
+  function loadDraftIntoInput() {
+    const noteEl = document.getElementById('br-note-input');
+    if (!noteEl || !_bookId || document.activeElement === noteEl) return;
+    try {
+      noteEl.value = localStorage.getItem(draftKey(_bookId, _currentPage)) || '';
+      autoSizeTextarea(noteEl);
+    } catch (_) {}
+  }
+
+  function autoSizeTextarea(el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(150, Math.min(360, el.scrollHeight))}px`;
   }
 
   async function loadAllNotes(bookId) {
     _bookId = bookId;
     if (!bookId) {
       _allNotes = [];
-      renderNotes();
+      rebuildIndex();
+      renderNotes(true);
       return;
     }
     try {
       const res = await fetch(`/api/books/${encodeURIComponent(bookId)}/notes`);
-      if (res.ok) {
-        const data = await res.json();
-        _allNotes = data.notes || [];
-      } else {
-        _allNotes = [];
-      }
+      _allNotes = res.ok ? ((await res.json()).notes || []) : [];
     } catch (_) {
       _allNotes = [];
     }
-    renderNotes();
+    rebuildIndex();
+    renderNotes(true);
+    loadDraftIntoInput();
   }
 
   async function addNote() {
@@ -87,36 +141,73 @@
       if (res.ok) {
         const data = await res.json();
         if (data.note) _allNotes.unshift(data.note);
-        if (noteEl) noteEl.value = '';
+        if (noteEl) { noteEl.value = ''; autoSizeTextarea(noteEl); }
         if (quoteEl) quoteEl.value = '';
-        renderNotes();
+        try { localStorage.removeItem(draftKey(_bookId, _currentPage)); } catch (_) {}
+        rebuildIndex();
+        renderNotes(true);
       }
     } catch (_) {}
+  }
+
+  function deleteNoteOptimistic(id) {
+    if (!id) return;
+    _allNotes = _allNotes.filter((n) => n.id !== id);
+    rebuildIndex();
+    renderNotes(true);
+    try {
+      const sbList = JSON.parse(localStorage.getItem(SB_STORE_KEY) || '[]');
+      localStorage.setItem(SB_STORE_KEY, JSON.stringify(sbList.filter((n) => n.id !== id)));
+    } catch (_) {}
+    if (_bookId) {
+      fetch(`/api/books/${encodeURIComponent(_bookId)}/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+    }
   }
 
   function bindEvents(onJumpToPage) {
     _onJumpToPage = onJumpToPage;
     const panel = document.getElementById('br-notes-panel');
+    const noteEl = document.getElementById('br-note-input');
     document.getElementById('br-notes-toggle-btn')?.addEventListener('click', () => panel?.classList.toggle('hidden'));
     document.getElementById('br-notes-close-btn')?.addEventListener('click', () => panel?.classList.add('hidden'));
     document.getElementById('br-add-note-btn')?.addEventListener('click', addNote);
+    document.getElementById('br-export-md-zip-btn')?.addEventListener('click', () => {
+      if (_bookId) window.location.href = `/api/books/${encodeURIComponent(_bookId)}/notes/export-md`;
+    });
+
+    if (noteEl) {
+      noteEl.addEventListener('input', () => {
+        autoSizeTextarea(noteEl);
+        if (!_bookId) return;
+        clearTimeout(_draftTimer);
+        const snapBook = _bookId, snapPage = _currentPage, snapVal = noteEl.value;
+        _draftTimer = setTimeout(() => {
+          try {
+            if (snapVal) localStorage.setItem(draftKey(snapBook, snapPage), snapVal);
+            else localStorage.removeItem(draftKey(snapBook, snapPage));
+          } catch (_) {}
+        }, 400);
+      });
+      noteEl.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); addNote(); }
+      });
+    }
 
     panel?.addEventListener('click', async (e) => {
-      const jumpBtn = e.target.closest('[data-jump-page]');
-      if (jumpBtn && _onJumpToPage) {
-        _onJumpToPage(Number(jumpBtn.dataset.jumpPage));
-        return;
-      }
       const delBtn = e.target.closest('[data-del-note]');
-      if (delBtn && _bookId) {
-        const id = delBtn.dataset.delNote;
-        const res = await fetch(`/api/books/${encodeURIComponent(_bookId)}/notes/${encodeURIComponent(id)}`, { method: 'DELETE' });
-        if (res.ok) {
-          _allNotes = _allNotes.filter((n) => n.id !== id);
-          renderNotes();
+      if (delBtn) { e.stopPropagation(); deleteNoteOptimistic(delBtn.dataset.delNote); return; }
+      const mdBtn = e.target.closest('[data-export-md]');
+      if (mdBtn && window.SecondBrainMd) {
+        e.stopPropagation();
+        const note = _allNotes.find((n) => n.id === mdBtn.dataset.exportMd);
+        if (note) {
+          const title = document.querySelector('#br-book-select option:checked')?.textContent?.replace(/\s*\(str\.\s*\d+\)\s*$/, '') || 'Książka';
+          window.SecondBrainMd.downloadMarkdownFile({ id: note.id, type: 'ksiazka', source: title, page: note.page_number, body: note.note_text, quote: note.highlight_quote, created: note.updated_at });
         }
         return;
       }
+      const jumpBtn = e.target.closest('[data-jump-page]');
+      if (jumpBtn && _onJumpToPage) { _onJumpToPage(Number(jumpBtn.dataset.jumpPage)); return; }
       const fiszkiBtn = e.target.closest('[data-send-fiszki]');
       if (fiszkiBtn) {
         const note = _allNotes.find((n) => n.id === fiszkiBtn.dataset.sendFiszki);
@@ -141,8 +232,9 @@
     bindEvents,
     loadAllNotes,
     setPage(page) {
-      _currentPage = page;
-      renderNotes();
+      _currentPage = Number(page) || 1;
+      renderNotes(false);
+      loadDraftIntoInput();
     },
   };
 })();

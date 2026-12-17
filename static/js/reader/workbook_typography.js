@@ -14,7 +14,7 @@
   function buildFontString(px, family, bold, italic) {
     const w = bold ? '600' : '400';
     const st = italic ? 'italic ' : '';
-    const fam = family || "Georgia, 'Times New Roman', serif";
+    const fam = family || '"Inter", "Helvetica Neue", Arial, sans-serif';
     return `${st}${w} ${px.toFixed(2)}px ${fam}`;
   }
 
@@ -53,51 +53,31 @@
   }
 
   function fitTextLayout(item, pageW, pageH) {
-    const ctx = getMeasureCtx();
-    const scale = pageH / 700;
-    const idealPx = item.manualFontSize
-      ? Math.max(8, (item.fontSize || 14) * scale)
-      : Math.max(8.5, Math.min(28 * scale, ((item.matchedHeightPct || item.lineHeightPct || 2.1) / 100) * pageH * 0.86));
-
-    const maxW = item.lineMode === 'normal'
-      ? (item.w ? (item.w / 100) * pageW : pageW * 0.85)
-      : Math.max(24, ((item.maxWidth || item.w || 40) / 100) * pageW);
-
-    const minPx = Math.max(7.5 * scale, idealPx * 0.64);
-    let fontPx = idealPx;
-    const text = String(item.text || '');
-    const isSingleLine = !text.includes('\n');
-
-    if (isSingleLine && item.lineMode !== 'normal') {
-      ctx.font = buildFontString(fontPx, item.fontFamily, item.bold, item.italic);
-      while (ctx.measureText(text).width > maxW && fontPx > minPx) {
-        fontPx -= Math.max(0.4, 0.5 * scale);
-        ctx.font = buildFontString(fontPx, item.fontFamily, item.bold, item.italic);
-      }
+    if (window.WorkbookSmartFit) {
+      return window.WorkbookSmartFit.computeFit(item, pageW, pageH, getMeasureCtx(), buildFontString, wrapLines, measureMetrics);
     }
-
+    const ctx = getMeasureCtx(), scale = pageH / 700;
+    const fontPx = Math.max(6, (item.fontSize || 8) * scale);
     const fontStr = buildFontString(fontPx, item.fontFamily, item.bold, item.italic);
     ctx.font = fontStr;
-    const lines = wrapLines(ctx, text, maxW);
-    const metrics = measureMetrics(fontStr, text || 'Hg');
-    const lineHeightPx = Math.max(fontPx * 1.24, ((item.lineHeightPct || 2.2) / 100) * pageH);
+    const availW = Math.max(24, pageW * (1 - (item.x || 0) / 100) - 8);
+    const maxW = item.w ? Math.min(availW, Math.max(24, (item.w / 100) * pageW)) : availW;
+    const lines = wrapLines(ctx, String(item.text || ''), maxW);
+    const metrics = measureMetrics(fontStr, item.text || 'Hg');
+    const lineHeightPx = Math.max(fontPx * 1.25, ((item.lineHeightPct || 1.55) / 100) * pageH);
     const totalW = Math.max(18, ...lines.map((l) => ctx.measureText(l).width));
-
-    return { fontPx, fontStr, lines, lineHeightPx, ascent: metrics.ascent, descent: metrics.descent, width: Math.min(maxW, totalW), maxW };
+    return { fontPx, fontStr, lines, lineHeightPx, ascent: metrics.ascent, descent: metrics.descent, width: item.w ? maxW : Math.min(maxW, totalW), maxW, padPx: 0, overflow: false };
   }
 
   function drawTextItem(ctx, item, pageW, pageH) {
     if (!item.text || !item.text.trim()) return;
     const layout = fitTextLayout(item, pageW, pageH);
-    const xPx = (item.x / 100) * pageW;
+    const pad = layout.padPx || 0;
+    const xPx = (item.x / 100) * pageW + pad;
     const baseYPx = ((item.baselineY ?? item.y) / 100) * pageH;
 
     ctx.save();
-    ctx.font = layout.fontStr;
-    ctx.fillStyle = item.color || '#1e293b';
-    ctx.textBaseline = 'alphabetic';
-    if ('letterSpacing' in ctx && item.letterSpacing) ctx.letterSpacing = `${item.letterSpacing}px`;
-
+    ctx.globalAlpha = item.opacity ?? 1;
     if (item.rotation) {
       const cx = xPx + layout.width / 2;
       const cy = baseYPx - layout.ascent / 2;
@@ -105,13 +85,28 @@
       ctx.rotate((item.rotation * Math.PI) / 180);
       ctx.translate(-cx, -cy);
     }
+    if (item.bgColor && item.bgColor !== 'none') {
+      const boxH = Math.max(layout.contentH || 18, item.h ? (item.h / 100) * pageH : 0);
+      ctx.fillStyle = item.bgColor;
+      ctx.fillRect(xPx - pad, baseYPx - layout.ascent - pad, layout.width, boxH + pad * 2);
+    }
+    ctx.font = layout.fontStr;
+    ctx.fillStyle = item.color || '#1b2432';
+    ctx.textBaseline = 'alphabetic';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = item.letterSpacing ? `${item.letterSpacing}px` : '-0.01em';
 
     const align = item.align || 'left';
     ctx.textAlign = align;
     const drawX = align === 'center' ? xPx + layout.maxW / 2 : (align === 'right' ? xPx + layout.maxW : xPx);
 
     layout.lines.forEach((line, idx) => {
-      ctx.fillText(line, drawX, baseYPx + idx * layout.lineHeightPx);
+      const ly = baseYPx + idx * layout.lineHeightPx;
+      ctx.fillText(line, drawX, ly);
+      if (item.underline && line.trim()) {
+        const lw = ctx.measureText(line).width;
+        const ux = align === 'center' ? drawX - lw / 2 : (align === 'right' ? drawX - lw : drawX);
+        ctx.fillRect(ux, ly + Math.max(1.5, layout.fontPx * 0.12), lw, Math.max(1, layout.fontPx * 0.07));
+      }
     });
     ctx.restore();
   }

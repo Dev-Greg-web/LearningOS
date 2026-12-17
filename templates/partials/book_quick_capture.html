@@ -1,0 +1,35 @@
+<!-- Kompaktowy drawer: Szybka notatka (Quick Capture) do Second Brain (.md) -->
+<div id="br-quick-capture-drawer" class="hidden fixed bottom-4 right-4 z-40 w-[min(92vw,360px)] rounded-2xl border border-emerald-400/35 bg-[#0d121f]/95 backdrop-blur-xl p-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.6)] space-y-2.5">
+  <div class="flex items-center justify-between gap-2">
+    <div class="flex items-center gap-1.5">
+      <span class="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+      <h4 class="text-xs font-bold text-ink">Szybka notatka (.md)</h4>
+      <span class="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-muted">N</span>
+    </div>
+    <button type="button" id="br-qc-close-btn" class="rounded-lg px-2 py-0.5 text-xs text-muted hover:bg-white/10 hover:text-ink">✕</button>
+  </div>
+
+  <div class="inline-flex w-full rounded-xl border border-white/10 bg-black/30 p-0.5 text-[11px]">
+    <button type="button" data-qc-type="ksiazka" class="br-qc-type-btn wb-active flex-1 rounded-lg px-2.5 py-1 font-semibold transition">Do książki</button>
+    <button type="button" data-qc-type="ciekawostka" class="br-qc-type-btn flex-1 rounded-lg px-2.5 py-1 font-semibold text-muted transition">Ciekawostka</button>
+  </div>
+
+  <div id="br-qc-source-row" class="flex items-center gap-1.5 text-[11px]">
+    <input type="text" id="br-qc-source-input" placeholder="Źródło (np. nazwa PDF)" class="flex-1 min-w-0 rounded-lg border border-white/10 bg-[#141928] px-2.5 py-1 text-ink focus:border-emerald-400/60 focus:outline-none" />
+    <input type="number" id="br-qc-page-input" min="1" value="1" title="Numer strony" class="w-16 rounded-lg border border-white/10 bg-[#141928] px-2 py-1 text-center text-amber-200 tabular focus:border-emerald-400/60 focus:outline-none" />
+  </div>
+
+  <textarea id="br-qc-body-input" rows="4" placeholder="Treść notatki... Użyj [[wikilinków]], np. [[Present Perfect]]"
+            class="w-full rounded-xl border border-white/10 bg-[#141928] px-3 py-2 text-xs text-ink placeholder:text-muted resize-y focus:border-emerald-400/60 focus:outline-none"></textarea>
+
+  <input type="text" id="br-qc-tags-input" placeholder="Tagi (np. fce, lekcja)"
+         class="w-full rounded-lg border border-white/10 bg-[#141928] px-2.5 py-1.5 text-xs text-ink placeholder:text-muted focus:border-emerald-400/60 focus:outline-none" />
+
+  <div class="flex items-center justify-between gap-2 pt-0.5">
+    <span id="br-qc-status" class="text-[11px] text-emerald-300 truncate"></span>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" id="br-qc-download-btn" class="rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 transition">Pobierz .md</button>
+      <button type="button" id="br-qc-save-btn" class="rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 px-3 py-1.5 text-xs font-bold text-black hover:brightness-110 transition">Zapisz</button>
+    </div>
+  </div>
+</div>

@@ -1,8 +1,15 @@
 /* Smart Workbook Pro — GoodNotes / Acrobat / Notability UI */
 .wb-toolbar-shell {
-  background: rgba(13, 17, 28, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  background: rgba(13, 17, 28, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   backdrop-filter: blur(14px);
 }
 
@@ -16,11 +23,16 @@
 .wb-tool-btn:active:not(:disabled), .wb-action-btn:active:not(:disabled) {
   transform: scale(0.96);
 }
-.wb-tool-btn.wb-active {
-  background: rgba(245, 158, 11, 0.2);
+.wb-tool-btn.wb-active,
+.wb-mode-btn.wb-active {
+  background: rgba(245, 158, 11, 0.22);
   color: #fde68a;
   border-color: rgba(251, 191, 36, 0.48);
   box-shadow: 0 0 14px rgba(245, 158, 11, 0.18);
+}
+.wb-layer-btn.wb-active {
+  background: rgba(56, 189, 248, 0.22);
+  color: #bae6fd;
 }
 .wb-prop-btn.wb-active {
   background: rgba(56, 189, 248, 0.2);
@@ -40,25 +52,54 @@
   box-shadow: 0 0 0 2px #0d111c, 0 0 0 4px #fbbf24;
 }
 
-.wb-text-wrap {
+.wb-text-wrap,
+.wb-text-item {
+  box-sizing: border-box;
   transition: box-shadow 150ms ease;
-  border-radius: 3px;
-  padding: 0 2px;
+  border-radius: 2px;
+  padding: 2px 4px;
+  margin: 0;
+  line-height: 1.25;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  min-height: unset;
+  background: transparent;
+  border: none;
+  box-shadow: none;
   transform-origin: center center;
 }
 .wb-text-wrap.wb-editing {
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.88);
   box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.65);
 }
 .wb-text-input {
+  box-sizing: border-box;
   background: transparent;
   outline: none;
   border: none;
-  min-width: 36px;
+  padding: 2px 4px;
+  margin: 0;
+  min-width: 24px;
+  max-width: 100%;
   line-height: 1.25;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  letter-spacing: -0.01em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+.wb-snap-guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dashed #38bdf8;
+  pointer-events: none;
+  z-index: 44;
+  display: none;
 }
 
 .wb-selected-ring {
@@ -112,11 +153,108 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
   opacity: 1;
 }
+.wb-curtain-covered:hover {
+  background: #1e293b;
+  border-color: #fbbf24;
+}
 .wb-curtain-revealed {
-  background: rgba(15, 23, 42, 0.12);
-  border: 1.5px dashed rgba(245, 158, 11, 0.7);
+  background: rgba(15, 23, 42, 0.08);
+  border: 1.5px dashed rgba(245, 158, 11, 0.65);
   color: #b45309;
-  opacity: 0.22;
+  opacity: 0.92;
+}
+.wb-curtain-revealed.wb-mask-known {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.65);
+}
+.wb-curtain-revealed.wb-mask-review {
+  background: rgba(244, 63, 94, 0.1);
+  border-color: rgba(244, 63, 94, 0.7);
+}
+.wb-mask-order {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fbbf24;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.wb-mask-rate-bar {
+  position: absolute;
+  top: -22px;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: rgba(13, 17, 28, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  z-index: 46;
+}
+.wb-floating-fmt-bar {
+  position: fixed;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: rgba(13, 17, 28, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+}
+.wb-floating-fmt-bar.hidden {
+  display: none;
+}
+.wb-fmt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: #cbd5e1;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.wb-fmt-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+.wb-fmt-btn.wb-active {
+  background: rgba(56, 189, 248, 0.25);
+  color: #bae6fd;
+}
+.wb-note-card:not(:focus-within) .wb-note-fmt {
+  display: none;
+}
+.wb-text-overflow {
+  outline: 1.5px dashed #f43f5e !important;
+  background: rgba(244, 63, 94, 0.08) !important;
+}
+.wb-overflow-badge {
+  position: absolute;
+  bottom: -16px;
+  right: 0;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(225, 29, 72, 0.92);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  pointer-events: none;
+  z-index: 47;
+  white-space: nowrap;
+}
+.wb-locked-ring {
+  outline: 1.5px dashed #f59e0b !important;
+  outline-offset: 2px;
 }
 .wb-sticky-pin {
   background: linear-gradient(135deg, #fef08a, #fde047);
