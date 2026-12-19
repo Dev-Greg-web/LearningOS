@@ -6,7 +6,8 @@
       "src": "main.py",
       "use": "@vercel/python",
       "config": {
-        "maxDuration": 30
+        "maxDuration": 30,
+        "excludeFiles": "static/vendor/reader-ocr/**"
       }
     },
     {
