@@ -158,7 +158,7 @@
     await ensureIndexed(page);
     if (generation !== _generation || (doc && doc !== window.BookPageFlip3D?.getPdfDoc?.())) return null;
     const hint = getPdfLineHint(page, px, py);
-    if (hint?.isBlank && hint.confidence >= 0.9 && hint.snapYPct != null) {
+    if (!window.WorkbookLineFit && hint?.isBlank && hint.confidence >= 0.9 && hint.snapYPct != null) {
       const fPx = hint.matchedFontSize || fontSize;
       const pageH = overlay?.clientHeight || rect.height || 700;
       return {
@@ -169,8 +169,15 @@
       };
     }
     if (window.WorkbookLineFit) {
+      if (!_pageMap.get(Number(page))?.items.some((item) => !item.isBlank)) {
+        showStatus('Analizuję skan strony. Może to potrwać chwilę.');
+      }
       const slot = await window.WorkbookLineFit.detectLineSlot(page, document.getElementById(canvasId), x, y);
       if (generation !== _generation || (doc && doc !== window.BookPageFlip3D?.getPdfDoc?.())) return null;
+      if (slot?.source === 'ocr-unavailable') {
+        showStatus('Nie udało się wiarygodnie odczytać skanu. Przeciągnij, aby wskazać pole tekstowe.');
+        return null;
+      }
       if (!slot || slot.confidence < 0.62 || slot.source === 'fallback') return null;
       const pageH = overlay?.clientHeight || rect.height || 700;
       const autoPx = Math.max(7, Math.min(32, Math.round(((slot.matchedHeightPct || slot.lineHeightPct) / 100) * 700 * 0.86)));
@@ -273,6 +280,6 @@
     createSmartTextItem,
     showGuideLine,
     hideGuideLines,
-    clearCache: () => { _generation++; _pageMap.clear(); },
+    clearCache: () => { _generation++; _pageMap.clear(); window.WorkbookImageOcr?.clearCache?.(); },
   };
 })();

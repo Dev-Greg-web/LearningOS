@@ -115,6 +115,8 @@ test('wykrywa puste pole z PDF.js, a istniejący tekst traktuje jako zajęty', a
 
 test('wykrywa lekko przekrzywioną linię na obrazie strony', async () => {
   const { window, load } = makeBrowser();
+  load('static/js/reader/workbook_image_ocr.js');
+  window.WorkbookImageOcr.getPageWords = async () => ({ status: 'ready', words: [] });
   load('static/js/reader/workbook_pdf_geometry.js');
   load('static/js/reader/workbook_line_fit.js');
   const page = { getViewport: () => ({ width: 500, height: 700, transform: [1, 0, 0, -1, 0, 700] }), getTextContent: async () => ({ items: [] }) };
@@ -137,6 +139,8 @@ test('wykrywa lekko przekrzywioną linię na obrazie strony', async () => {
 
 test('nie uznaje krótkich kresek drukowanych liter za puste pole', async () => {
   const { window, load } = makeBrowser();
+  load('static/js/reader/workbook_image_ocr.js');
+  window.WorkbookImageOcr.getPageWords = async () => ({ status: 'ready', words: [] });
   load('static/js/reader/workbook_pdf_geometry.js');
   load('static/js/reader/workbook_line_fit.js');
   const page = { getViewport: () => ({ width: 500, height: 700, transform: [1, 0, 0, -1, 0, 700] }), getTextContent: async () => ({ items: [] }) };
@@ -155,6 +159,56 @@ test('nie uznaje krótkich kresek drukowanych liter za puste pole', async () => 
   const result = await window.WorkbookLineFit.detectLineSlot(1, canvas, 50, 50);
   assert.notEqual(result.source, 'scan-line');
   assert.ok(result.confidence < 0.62);
+});
+
+test('mapuje prostokąty OCR po obrocie do oryginalnej strony', () => {
+  const { window, load } = makeBrowser();
+  load('static/js/reader/workbook_image_ocr.js');
+  const { mapBox } = window.WorkbookImageOcr;
+  const box = { x0: 10, y0: 20, x1: 30, y1: 40 };
+  assert.deepEqual({ ...mapBox(box, 0, 100, 200) }, { x: 10, y: 10, w: 20, h: 10 });
+  assert.deepEqual({ ...mapBox(box, 90, 100, 200) }, { x: 20, y: 85, w: 20, h: 10 });
+  assert.deepEqual({ ...mapBox(box, 180, 100, 200) }, { x: 70, y: 80, w: 20, h: 10 });
+  assert.deepEqual({ ...mapBox(box, 270, 100, 200) }, { x: 60, y: 5, w: 20, h: 10 });
+});
+
+test('odrzuca niepewne OCR i chroni rozpoznane słowa', async () => {
+  const { window, load } = makeBrowser();
+  load('static/js/reader/workbook_image_ocr.js');
+  load('static/js/reader/workbook_pdf_geometry.js');
+  load('static/js/reader/workbook_line_fit.js');
+  const page = { getViewport: () => ({ width: 500, height: 700, transform: [1, 0, 0, -1, 0, 700] }), getTextContent: async () => ({ items: [] }) };
+  const doc = { numPages: 1, getPage: async () => page };
+  window.BookPageFlip3D = { getPdfDoc: () => doc };
+  window.WorkbookImageOcr.getPageWords = async () => ({ status: 'uncertain', words: [] });
+  assert.equal((await window.WorkbookLineFit.detectLineSlot(1, null, 20, 30)).source, 'ocr-unavailable');
+  window.WorkbookImageOcr.getPageWords = async () => ({ status: 'ready', words: [{ x: 10, y: 20, w: 30, h: 20 }] });
+  assert.equal(await window.WorkbookLineFit.detectLineSlot(1, null, 20, 30), null);
+});
+
+test('sprawdza obrazy w mieszanym PDF mimo obecności tekstu wektorowego', async () => {
+  const { window, load } = makeBrowser();
+  load('static/js/reader/workbook_image_ocr.js');
+  window.pdfjsLib = { OPS: { paintImageXObject: 85, showText: 44 } };
+  const items = [{ str: 'Długi nagłówek dokumentu z opisem', y: 5, h: 3 }, { str: 'Numer zadania', y: 35, h: 3 }];
+  assert.equal(window.WorkbookImageOcr.needsOcr(items), false);
+  assert.equal(await window.WorkbookImageOcr.requiresOcr({ getOperatorList: async () => ({ fnArray: [44, 85] }) }, items), true);
+  assert.equal(await window.WorkbookImageOcr.requiresOcr({ getOperatorList: async () => ({ fnArray: [44] }) }, items), false);
+});
+
+test('nie przyciąga odpowiedzi do wektorowej linii zasłaniającej słowo ze skanu', async () => {
+  const { window, load } = makeBrowser();
+  load('static/js/reader/workbook_image_ocr.js');
+  load('static/js/reader/workbook_pdf_geometry.js');
+  load('static/js/reader/workbook_line_fit.js');
+  const page = {
+    getViewport: () => ({ width: 1000, height: 700, transform: [1, 0, 0, -1, 0, 700] }),
+    getTextContent: async () => ({ items: [{ str: '___________', transform: [1, 0, 0, 12, 100, 100], width: 420, height: 12 }] }),
+  };
+  const doc = { numPages: 1, getPage: async () => page };
+  window.BookPageFlip3D = { getPdfDoc: () => doc };
+  window.WorkbookImageOcr.getPageWords = async () => ({ status: 'ready', words: [{ x: 25, y: 84, w: 5, h: 2 }] });
+  assert.notEqual((await window.WorkbookLineFit.detectLineSlot(1, null, 15, 85.5))?.source, 'pdf-blank');
 });
 
 test('wersjonuje cache PDF po pliku, a nie po zmienianym postępie czytania', () => {

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<title>Book Reader OCR regression</title>
+<h1>Test OCR karty pracy</h1>
+<pre id="results">Trwa rozpoznawanie…</pre>
+<script src="/static/js/reader/workbook_image_ocr.js"></script>
+<script>
+  const lines = [
+    'Karta pracy z przyrody',
+    'Opisz budowę liścia i funkcje korzenia.',
+    'Zaznacz odpowiedź w pustym polu.',
+    'Drzewa rosną w lesie przez wiele lat.'
+  ];
+  function makePage(rotation, shaded) {
+    return {
+      getViewport({ scale }) { return { width: 800 * scale, height: 800 * scale, scale }; },
+      render({ canvasContext: ctx, viewport }) {
+        const promise = Promise.resolve().then(() => {
+          ctx.scale(viewport.scale, viewport.scale);
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 800, 800);
+          if (shaded) {
+            const gradient = ctx.createLinearGradient(0, 0, 800, 0);
+            gradient.addColorStop(0, '#bcbcbc'); gradient.addColorStop(1, '#fff');
+            ctx.fillStyle = gradient; ctx.fillRect(0, 0, 800, 800);
+          }
+          ctx.translate(400, 400); ctx.rotate(rotation * Math.PI / 180); ctx.translate(-400, -400);
+          ctx.fillStyle = '#151515'; ctx.font = '26px Arial';
+          lines.forEach((line, index) => ctx.fillText(line, 75, 170 + index * 75));
+          ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(75, 470); ctx.lineTo(710, 470); ctx.stroke();
+        });
+        return { promise };
+      }
+    };
+  }
+  (async () => {
+    const results = [];
+    for (const [rotation, shaded] of [[0, false], [90, true]]) {
+      const result = await WorkbookImageOcr.getPageWords(makePage(rotation, shaded), []);
+      const text = result.words.map((word) => word.str).join(' ');
+      const valid = result.status === 'ready' && /karta/i.test(text) && /pracy/i.test(text) &&
+        result.words.every((word) => word.x >= 0 && word.y >= 0 && word.x + word.w <= 100 && word.y + word.h <= 100);
+      results.push({ rotation, shaded, pass: valid, status: result.status, words: result.words.length, text });
+      document.getElementById('results').textContent = JSON.stringify(results, null, 2);
+    }
+    document.title = results.every((result) => result.pass) ? 'OCR PASS' : 'OCR FAIL';
+  })().catch((error) => { document.title = 'OCR ERROR'; document.getElementById('results').textContent = String(error); });
+</script>
+</html>

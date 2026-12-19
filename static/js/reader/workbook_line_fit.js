@@ -147,11 +147,12 @@
     if (rx - lx < Math.max(30, cw * 0.06)) return null;
     const startX = Math.max(1, ((lx + 3) / cw) * 100);
     const endX = Math.min(99, ((rx - 2) / cw) * 100);
+    const textX = Math.max(startX, Math.min(xPct, endX - 2));
     const result = {
-      x: Math.max(startX, Math.min(xPct, endX - 2)),
+      x: textX,
       baselineY: ((best.y0 + best.slope * ((xPct / 100) * cw - cx)) / ch) * 100,
       lineHeightPct: 2.3, matchedHeightPct: 1.75,
-      maxWidth: Math.max(1, endX - startX),
+      maxWidth: Math.max(1, endX - textX),
       rotation: Math.atan(best.slope) * (180 / Math.PI),
       fontFamily: "Georgia, 'Times New Roman', serif",
       source: 'scan-line', confidence: Math.min(0.99, 0.68 + Math.max(0, best.score - 0.65) * 0.75),
@@ -164,15 +165,32 @@
   async function detectLineSlot(pageNum, canvas, xPct, yPct) {
     if (!Number.isInteger(pageNum) || pageNum < 1 || !Number.isFinite(xPct) || !Number.isFinite(yPct)) return null;
     const items = await extractPdfLines(pageNum);
+    const ocr = window.WorkbookImageOcr, doc = window.BookPageFlip3D?.getPdfDoc?.();
+    const page = doc && pageNum <= doc.numPages ? await doc.getPage(pageNum) : null;
+    const needsImage = ocr && page ? await ocr.requiresOcr(page, items || []) : !(items || []).length;
+    let words = [];
+    if (needsImage) {
+      if (!ocr || !page) return { source: 'ocr-unavailable', confidence: 0 };
+      const result = await ocr.getPageWords(page, items || [], true);
+      if (result.status !== 'ready') return { source: 'ocr-unavailable', confidence: 0 };
+      words = result.words;
+      if (ocr.overlapsWords(words, { x: xPct - 0.4, y: yPct - 0.4, w: 0.8, h: 0.8 })) return null;
+    }
     if (items?.length) {
       const blank = findBlankSlot(items, xPct, yPct);
-      if (blank) return blank;
-      const gap = findPdfGap(items, xPct, yPct);
+      if (blank && (!words.length || !ocr.overlapsWords(words, {
+        x: blank.x, y: blank.baselineY - blank.matchedHeightPct, w: blank.maxWidth, h: blank.matchedHeightPct,
+      }))) return blank;
+      const gap = !needsImage ? findPdfGap(items, xPct, yPct) : null;
       if (gap) return gap;
       const printedText = items.some((item) => !item.isBlank && xPct >= item.x - 0.4 && xPct <= item.x + item.w + 0.4 && yPct >= item.y - 0.5 && yPct <= item.y + item.h + 0.5);
       if (printedText) return null;
     }
-    return detectFromCanvas(canvas, pageNum, xPct, yPct) || {
+    const slot = detectFromCanvas(canvas, pageNum, xPct, yPct);
+    if (slot && words.length && window.WorkbookImageOcr.overlapsWords(words, {
+      x: slot.x, y: slot.baselineY - slot.matchedHeightPct, w: slot.maxWidth, h: slot.matchedHeightPct,
+    })) return null;
+    return slot || {
       x: Math.max(0, Math.min(100, xPct)), baselineY: Math.max(0, Math.min(100, yPct)),
       lineHeightPct: 2.3, maxWidth: Math.max(1, 98 - xPct), source: 'fallback', confidence: 0,
     };
