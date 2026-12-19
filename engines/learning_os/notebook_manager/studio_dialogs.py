@@ -21,7 +21,10 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from playwright.async_api import async_playwright
+try:
+    from playwright.async_api import async_playwright
+except ImportError:
+    async_playwright = None
 
 from engines.gemini_web_bot import CHROME_PROFILE_LOCK, launch_visible_chrome
 from engines.learning_os.notebook_manager.cache_store import (
@@ -137,7 +140,7 @@ class NotebookStudioDialogsMixin:
 
     async def _apply_studio_dialog_options(self, page: Any, artifact_type: str, clean_opts: dict[str, Any]) -> bool:
         """Wypełnia otwarte okno konfiguracji Studio w NotebookLM i niezawodnie klika `Generate now` (ZERO czatu i ZERO Escape)."""
-        dlg = page.locator('[role="dialog"], mat-dialog-container, .cdk-overlay-pane:has(button)').last
+        dlg = page.locator('mat-dialog-container:visible, [role="dialog"]:visible').last
         if await dlg.count() == 0 or not await dlg.is_visible():
             return False
 
@@ -187,41 +190,21 @@ class NotebookStudioDialogsMixin:
             except Exception:
                 pass
 
-        # 4. 3-poziomowa lokalizacja i niezawodne kliknięcie przycisku Generate now (bez X / Generate later)
-        candidates = [
-            dlg.get_by_role("button", name=re.compile(r"^(?!.*later).*(Generate now|Generuj teraz|Generate)", re.I)).last,
-            dlg.locator("button:has-text('Generate now'), button:has-text('Generuj teraz')").last,
-            dlg.locator("mat-dialog-actions button:not([disabled]), [role='dialog'] footer button:not([disabled])").last,
-        ]
-        for gen_btn in candidates:
-            try:
-                if await gen_btn.count() == 0:
-                    continue
-                await gen_btn.wait_for(state="visible", timeout=3000)
-                btn_txt = (await gen_btn.inner_text() or "").strip().lower()
-                if btn_txt in ("x", "×", "close", "zamknij") or "later" in btn_txt or "później" in btn_txt:
-                    continue
-                for _ in range(10):
-                    if not await gen_btn.is_disabled():
-                        break
-                    await page.wait_for_timeout(200)
-                if await gen_btn.is_disabled():
-                    continue
-                try:
-                    await gen_btn.click(timeout=3000)
-                except Exception:
-                    try:
-                        await gen_btn.dispatch_event("click")
-                    except Exception:
-                        await gen_btn.evaluate("el => el.click()")
-                try:
-                    await dlg.wait_for(state="hidden", timeout=8000)
-                except Exception:
-                    await page.wait_for_timeout(1200)
-                return True
-            except Exception:
-                continue
-        return False
+        await close_open_dropdowns(page)
+        backdrop = page.locator(".cdk-overlay-transparent-backdrop.cdk-overlay-backdrop-showing")
+        if await backdrop.count():
+            await backdrop.first.wait_for(state="hidden", timeout=5000)
+        gen_btn = dlg.get_by_role("button", name=re.compile(r"^(Generate(?: now)?|Generuj(?: teraz)?)$", re.I)).last
+        await gen_btn.wait_for(state="visible", timeout=5000)
+        for _ in range(25):
+            if await gen_btn.is_enabled():
+                break
+            await page.wait_for_timeout(200)
+        if not await gen_btn.is_enabled():
+            raise RuntimeError("Przycisk Generate pozostaje nieaktywny.")
+        await gen_btn.click(timeout=8000)
+        await dlg.wait_for(state="hidden", timeout=8000)
+        return True
 
     async def _wait_for_studio_artifact_ready(
         self,
@@ -251,8 +234,6 @@ class NotebookStudioDialogsMixin:
             new_titles = [t for t in valid_now if t not in before_titles]
             if new_titles and not status_info.get("busy"):
                 return new_titles[0]
-            if elapsed >= 8.0 and not status_info.get("busy") and valid_now:
-                return new_titles[0] if new_titles else valid_now[0]
 
             pct = min(85, 50 + int((elapsed / timeout_sec) * 35))
             task["progress"] = pct

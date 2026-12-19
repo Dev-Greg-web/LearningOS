@@ -19,9 +19,6 @@ import re
 from pathlib import Path
 from typing import Any, Literal
 
-import cv2
-import numpy as np
-
 from engines.learning_os.notebook_manager.comic.text_ocr import sort_reading_order
 
 RoleType = Literal["narrator", "speaker_m", "speaker_f"]
@@ -54,6 +51,8 @@ def _bbox_iou(a: dict[str, int], b: dict[str, int]) -> float:
 
 def detect_panels_opencv(image_path: Path) -> list[dict[str, int]]:
     """Wykrywa prostokątne kadry komiksu w kolejności czytania (lewo->prawo, góra->dół)."""
+    import cv2
+
     img = cv2.imread(str(image_path))
     if img is None:
         return []
@@ -106,6 +105,8 @@ def detect_panels_opencv(image_path: Path) -> list[dict[str, int]]:
 
 
 def _is_warm_scroll_or_rect_narrator(crop_bgr: np.ndarray, rel_y_center: float) -> tuple[bool, str]:
+    import cv2
+
     if crop_bgr.size == 0:
         return False, "speech_bubble"
     hsv = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2HSV)

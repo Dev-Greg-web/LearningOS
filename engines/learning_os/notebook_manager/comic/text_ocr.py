@@ -22,10 +22,6 @@ import re
 import threading
 from typing import Any
 
-import cv2
-import numpy as np
-from PIL import Image
-
 from engines.audio.tts_mastering import normalize_polish_tts_text
 
 logger = logging.getLogger(__name__)
@@ -130,6 +126,9 @@ def _recognize_winocr_pl(panel_bgr: np.ndarray) -> list[dict[str, Any]] | None:
         _WINOCR_AVAILABLE = False
         return None
     try:
+        import cv2
+        from PIL import Image
+
         scale = 1.5
         upscaled = cv2.resize(panel_bgr, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
         pil_img = Image.fromarray(cv2.cvtColor(upscaled, cv2.COLOR_BGR2RGB))
@@ -185,6 +184,8 @@ def _recognize_easyocr_pl(panel_bgr: np.ndarray) -> list[dict[str, Any]] | None:
         except Exception:
             _EASYOCR_FAILED = True
             return None
+    import cv2
+
     h_in, w_in = panel_bgr.shape[:2]
     max_dim = max(h_in, w_in)
     scale = (1280.0 / max_dim) if max_dim > 1280 else 1.0
@@ -218,6 +219,8 @@ def _recognize_rapidocr(panel_bgr: np.ndarray) -> list[dict[str, Any]]:
         except Exception:
             _RAPID_OCR_FAILED = True
             return []
+    import cv2
+
     scale = 1.5
     upscaled = cv2.resize(panel_bgr, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
     result, _ = _RAPID_OCR_ENGINE(upscaled)

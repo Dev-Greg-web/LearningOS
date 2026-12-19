@@ -40,14 +40,20 @@ from engines.learning_os.notebook_manager.constants import (  # noqa: F401
 class NotebookCacheStoreMixin:
     """Obsługa lokalnego cache JSON oraz kosza artefaktów Notebook Managera."""
 
-    def _cache_file(self, notebook_id: str) -> Path:
+    def _cache_file(self, notebook_id: str, user_id: int | None = None) -> Path:
         safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", notebook_id).strip("_") or "default_notebook"
+        if user_id is not None:
+            return self.cache_dir / f"u{int(user_id)}_{safe_id}.json"
         return self.cache_dir / f"{safe_id}.json"
 
-    def load_cache(self, notebook_url: str) -> dict[str, Any]:
-        """Wczytuje lokalny cache notatnika."""
+    def load_cache(self, notebook_url: str, user_id: int | None = None) -> dict[str, Any]:
+        """Wczytuje lokalny cache notatnika z izolacją per `user_id` i bezpiecznym fallbackiem do starego pliku."""
         nb_id = notebook_id_from_url(notebook_url)
-        path = self._cache_file(nb_id)
+        path = self._cache_file(nb_id, user_id=user_id)
+        if user_id is not None and not path.exists():
+            legacy_path = self._cache_file(nb_id, user_id=None)
+            if legacy_path.exists():
+                path = legacy_path
         default_state: dict[str, Any] = {
             "notebook_id": nb_id,
             "notebook_url": notebook_url,
@@ -59,12 +65,16 @@ class NotebookCacheStoreMixin:
             "mind_map": None,
             "updated_at": "",
         }
+        if user_id is not None:
+            default_state["user_id"] = int(user_id)
         if not path.exists():
             return default_state
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 merged = {**default_state, **data}
+                if user_id is not None:
+                    merged["user_id"] = int(user_id)
                 raw_arts = merged.get("artifacts") or []
                 cleaned_arts = []
                 dirty_removed = False
@@ -94,18 +104,22 @@ class NotebookCacheStoreMixin:
             pass
         return default_state
 
-    def save_cache(self, state: dict[str, Any]) -> dict[str, Any]:
+    def save_cache(self, state: dict[str, Any], user_id: int | None = None) -> dict[str, Any]:
         """Zapisuje lokalny cache notatnika w JSON po twardym odfiltrowaniu śmieci z listy artefaktów."""
         nb_url = str(state.get("notebook_url") or "")
         nb_id = str(state.get("notebook_id") or notebook_id_from_url(nb_url))
+        resolved_uid = user_id if user_id is not None else state.get("user_id")
+        uid_int = int(resolved_uid) if resolved_uid is not None else None
         state["notebook_id"] = nb_id
+        if uid_int is not None:
+            state["user_id"] = uid_int
         state["updated_at"] = datetime.now().isoformat(timespec="seconds")
         raw_arts = state.get("artifacts") or []
         state["artifacts"] = [
             a for a in raw_arts
             if isinstance(a, dict) and is_valid_artifact_title(str(a.get("title") or ""))
         ]
-        path = self._cache_file(nb_id)
+        path = self._cache_file(nb_id, user_id=uid_int)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
         return state

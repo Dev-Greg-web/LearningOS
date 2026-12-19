@@ -21,8 +21,6 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-import cv2
-
 from config_loader import resolve_project_path
 
 from engines.learning_os.notebook_manager.comic.panel_vision import (
@@ -203,6 +201,8 @@ class ComicProcessor:
         output_dir: Path,
         temp_root: Path | None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        import cv2
+
         img_bgr = cv2.imread(str(page_image_path))
         if img_bgr is None:
             raise ValueError(f"Nie udało się wczytać obrazu strony komiksu: {page_image_path}")

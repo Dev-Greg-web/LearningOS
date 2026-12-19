@@ -14,6 +14,7 @@ Klucze używane z `config.json`:
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -66,3 +67,36 @@ class NotebookManagerService(
 
     def _nlm_engine(self) -> NotebookLMVisualEngine:
         return NotebookLMVisualEngine(self._get_config())
+
+    async def chat(self, notebook_url: str, prompt: str, mode_chip: str | None = None) -> dict[str, Any]:
+        """Obsługuje czat wywoływany przez lokalnego workera."""
+        return await self.send_chat_message(notebook_url, prompt, mode_chip=mode_chip)
+
+    async def ensure_nm_playable_media(self, notebook_url: str, artifact_id: str, kind: str) -> dict[str, Any]:
+        """Sprawdza wynik lokalnej syntezy przed zgłoszeniem sukcesu."""
+        state = await self.ensure_custom_media(notebook_url, artifact_id)
+        art = next((a for a in state.get("artifacts", []) if a.get("id") == artifact_id), {})
+        url = str(art.get("media_url") or "")
+        expected = (".mp4",) if kind == "video_overview" else (".wav", ".mp3", ".m4a")
+        filename = url.rsplit("/", 1)[-1]
+        if not url or not filename.lower().endswith(expected) or not (self.media_dir / filename).is_file():
+            raise RuntimeError("Nie utworzono pliku " + ("MP4." if kind == "video_overview" else "audio.") +
+                               " Sprawdź dostępność syntezy mowy i FFmpeg.")
+        return state
+
+    async def generate_studio_artifact(
+        self, notebook_url: str, artifact_type: str, mode: str = "notebooklm",
+        options: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Czeka na wynik Studio w procesie lokalnego workera."""
+        task = self.start_studio_generation(notebook_url, artifact_type, mode=mode, options=options)
+        if task.get("mode") == "custom" and artifact_type in ("audio_overview", "video_overview"):
+            artifacts = (task.get("state") or {}).get("artifacts") or []
+            if artifacts:
+                task["state"] = await self.ensure_nm_playable_media(notebook_url, artifacts[0]["id"], artifact_type)
+        while task.get("status") not in ("completed", "failed"):
+            await asyncio.sleep(1)
+            task = self.get_studio_task(task["task_id"])
+        if task["status"] == "failed":
+            raise RuntimeError(task.get("message") or "Generowanie Studio nie powiodło się.")
+        return task

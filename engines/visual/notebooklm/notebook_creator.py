@@ -15,8 +15,9 @@ Klucze używane z `config.json`:
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from typing import Any, Callable
+
+from config_loader import resolve_project_path
 
 
 class NotebookLMCreatorMixin:
@@ -104,7 +105,7 @@ class NotebookLMCreatorMixin:
         try:
             from engines.learning_os.notebook_manager.workspace_scraper import prepend_notebook_to_list_cache
 
-            cache_path = Path(__file__).resolve().parents[3] / "data" / "notebooks_cache.json"
+            cache_path = resolve_project_path("data/notebooks_cache.json")
             prepend_notebook_to_list_cache(cache_path, topic, getattr(page, "url", ""))
         except Exception:
             pass
@@ -171,7 +172,7 @@ class NotebookLMCreatorMixin:
         try:
             from engines.learning_os.notebook_manager.workspace_scraper import prepend_notebook_to_list_cache
 
-            cache_path = Path(__file__).resolve().parents[3] / "data" / "notebooks_cache.json"
+            cache_path = resolve_project_path("data/notebooks_cache.json")
             prepend_notebook_to_list_cache(cache_path, title, getattr(page, "url", ""))
         except Exception:
             pass

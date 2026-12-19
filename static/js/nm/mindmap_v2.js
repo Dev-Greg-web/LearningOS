@@ -8,6 +8,37 @@
       sky: '#38bdf8',
     };
 
+    const nmTreeBindings = new WeakMap();
+
+    function bindNmTreeEvents(treeEl, rootNode, positioned) {
+      const state = { rootNode, byId: new Map(positioned.map((p) => [String(p.nid), p])) };
+      const bound = nmTreeBindings.has(treeEl);
+      nmTreeBindings.set(treeEl, state);
+      if (bound) return;
+      treeEl.addEventListener('click', (ev) => {
+        const target = ev.target;
+        if (!(target instanceof Element)) return;
+        const current = nmTreeBindings.get(treeEl);
+        if (!current) return;
+        const collapse = target.closest('[data-nm-toggle-collapse]');
+        if (collapse && treeEl.contains(collapse)) {
+          ev.stopPropagation();
+          const tid = collapse.getAttribute('data-nm-toggle-collapse');
+          if (!tid) return;
+          if (nmState.mmCollapsedIds.has(tid)) nmState.mmCollapsedIds.delete(tid);
+          else nmState.mmCollapsedIds.add(tid);
+          renderNmMindMapTree(current.rootNode);
+          return;
+        }
+        const button = target.closest('[data-nm-node-id]');
+        if (!button || !treeEl.contains(button)) return;
+        const p = current.byId.get(button.getAttribute('data-nm-node-id'));
+        if (!p) return;
+        if (nmState.mmFocusBranchId && p.depth > 0) nmState.mmFocusBranchId = p.branchId;
+        selectNmNodeOnCard(p.node, p.pathLabels, current.rootNode);
+      });
+    }
+
     function applyNmStageTransform() {
       const stage = document.getElementById('nm-mm-stage');
       if (stage) {
@@ -92,13 +123,13 @@
       const treeEl = document.getElementById('nm-mindmap-tree');
       const svgEl = document.getElementById('nm-mm-edges-svg');
       const miniSvg = document.getElementById('nm-mm-minimap-svg');
-      if (!treeEl || !rootNode) return;
+      if (!treeEl || !rootNode || typeof rootNode !== 'object' || !(rootNode.id || rootNode.label)) return;
 
       // 1. Spłaszcz wszystkie węzły dla licznika opanowania
       const allNodes = [];
       (function collectAll(n) {
         allNodes.push(n);
-        (n.children || []).forEach(collectAll);
+        (Array.isArray(n.children) ? n.children : []).filter(Boolean).forEach(collectAll);
       })(rootNode);
       const masteredCnt = allNodes.filter((n) => n.status === 'mastered').length;
       const progPill = document.getElementById('nm-mm-progress-pill');
@@ -115,8 +146,8 @@
       function buildLayout(node, depth, branchId, branchHex, pathLabels) {
         const nid = node.id || node.label;
         const myPath = [...pathLabels, node.label || 'Węzeł'];
-        const rawChildren = Array.isArray(node.children) ? node.children : [];
-        const isCollapsed = nmState.mmCollapsedIds.has(nid);
+        const rawChildren = Array.isArray(node.children) ? node.children.filter(Boolean) : [];
+        const isCollapsed = nmState.mmCollapsedIds.has(String(nid));
         const visibleChildren = isCollapsed ? [] : rawChildren;
 
         const childLayouts = visibleChildren.map((ch, idx) => {
@@ -239,29 +270,7 @@
 
       applyNmStageTransform();
 
-      treeEl.querySelectorAll('[data-nm-toggle-collapse]').forEach((btn) => {
-        btn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          const tid = btn.getAttribute('data-nm-toggle-collapse');
-          if (!tid) return;
-          if (nmState.mmCollapsedIds.has(tid)) nmState.mmCollapsedIds.delete(tid);
-          else nmState.mmCollapsedIds.add(tid);
-          renderNmMindMapTree(rootNode);
-        });
-      });
-
-      const byId = new Map(positioned.map((p) => [p.nid, p]));
-      treeEl.querySelectorAll('[data-nm-node-id]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const targetId = btn.getAttribute('data-nm-node-id');
-          const p = byId.get(targetId);
-          if (!p) return;
-          if (nmState.mmFocusBranchId && p.depth > 0) {
-            nmState.mmFocusBranchId = p.branchId;
-          }
-          selectNmNodeOnCard(p.node, p.pathLabels, rootNode);
-        });
-      });
+      bindNmTreeEvents(treeEl, rootNode, positioned);
     }
 
     function fitNmMindMapToViewport() {

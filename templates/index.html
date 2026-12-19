@@ -55,6 +55,7 @@
 
   {% set viewer = current_user if current_user else {'role': 'guest', 'permissions': []} %}
   <script>
+    window.NM_ASSET_VERSION = '2';
     window.LEARNING_OS_USER = {
       role: {{ (viewer.role or 'guest') | tojson }},
       permissions: {{ (viewer.permissions or []) | tojson }}
@@ -62,7 +63,7 @@
   </script>
   <script defer src="/static/js/core/state.js"></script>
   <script defer src="/static/js/core/sound_fx.js"></script>
-  <script defer src="/static/js/core/lazy_loader.js?v=7"></script>
+  <script defer src="/static/js/core/lazy_loader.js?v=9"></script>
   <script defer src="/static/js/core/navigation.js"></script>
   <script defer src="/static/js/core/sse_drawer.js"></script>
   <script defer src="/static/js/admin_panel.js"></script>

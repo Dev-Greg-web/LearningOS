@@ -203,13 +203,30 @@ VideoFactory/
     │   ├── notebooklm_engine.py          # Cienka fasada -> engines.visual.notebooklm
     │   └── notebooklm/                   # Automatyzacja Google NotebookLM Studio
     │       ├── __init__.py
-    │       ├── engine.py                 # NotebookLMVisualEngine + render_slides()
-    │       ├── styles.py                 # 26 stylów wizualnych i kompozycja promptów Slide Deck
-    │       ├── browser_session.py        # Zarządzanie kartami/profilem i limitem dziennym NLM
-    │       ├── studio_automation.py      # Obsługa panelu Studio, pobieranie i generowanie
-    │       ├── studio_modals.py          # Konfiguracja modala Slide Deck i weryfikacja startu
-    │       ├── notebook_creator.py       # Tworzenie notatników Fast Research i z wklejonego tekstu
-    │       └── extractors.py             # Konwersja PDF->PNG (PyMuPDF) i ekstrakcja narracji JSON
+    │       ├── engine.py                 # Fasada NotebookLMVisualEngine
+    │       ├── notebooklm_engine_core.py # Orkiestracja renderowania slajdów
+    │       ├── notebooklm_inputs.py     # Interpretacja danych wejściowych renderowania
+    │       ├── notebooklm_assets.py     # Składanie wynikowych obiektów VisualAsset
+    │       ├── styles.py                # Fasada stylów wizualnych
+    │       ├── styles_visual_a.py        # Pierwsza część katalogu stylów
+    │       ├── styles_visual_b.py        # Druga część katalogu stylów
+    │       ├── styles_prompts.py         # Prompty i ich składanie
+    │       ├── browser_session.py       # Fasada sesji przeglądarki
+    │       ├── browser_usage.py         # Konfiguracja i limity dzienne
+    │       ├── browser_notebooks.py     # Odczyt listy notatników
+    │       ├── browser_brief.py         # Czat i ekstrakcja briefu
+    │       ├── studio_automation.py     # Fasada obsługi Studio
+    │       ├── studio_state.py         # Odczyt stanu i kafelków Studio
+    │       ├── studio_controls.py      # Obsługa kontrolek i artefaktów
+    │       ├── studio_modals.py         # Fasada modali Studio
+    │       ├── studio_dialogs.py       # Konfiguracja dialogu i zmiana tytułu
+    │       ├── studio_generation.py    # Uruchamianie generowania prezentacji
+    │       ├── studio_wait.py          # Oczekiwanie na gotową prezentację
+    │       ├── notebook_creator.py     # Tworzenie notatników Fast Research i z wklejonego tekstu
+    │       ├── extractors.py           # Fasada ekstraktorów
+    │       ├── extractors_pdf.py       # Odczyt i renderowanie PDF
+    │       ├── extractors_export.py    # Eksport slajdów ze Studio
+    │       └── extractors_narration.py # Ekstrakcja i parsowanie narracji JSON
     ├── composer/
     │   ├── __init__.py
     │   ├── ffmpeg_composer.py            # FFmpegComposer (NVENC/libx264, Ken Burns, napisy, muzyka)
@@ -277,3 +294,7 @@ VideoFactory/
 ---
 
 Dalszy opis kontraktów i przepływów znajduje sie w [ARCHITECTURE_DETAILS.md](ARCHITECTURE_DETAILS.md).
+## Przepływy Notebook Managera
+Fasady `routers/notebook_manager.py` i `routers/notebook_manager_artifacts.py` rejestrują trasy z modułów notatników, Studio i mediów. Zadania workera można odpytywać przez `/api/notebook-manager/remote-tasks/{job_id}`.
+Artefakty bez lokalnej kopii mają status dostępności w NotebookLM i odnośnik do notatnika. Odtwarzacze przekazują tytuł i czas do `/api/notebook-manager/chat`.
+Skrypty są ładowane kolejno jako klasyczne skrypty przez `lazy_loader.js`. Wersję zasobów określa `NM_ASSET_VERSION` w `templates/index.html`.

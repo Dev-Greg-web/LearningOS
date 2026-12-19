@@ -61,6 +61,7 @@ Plik `batch.json` stanowi standardowy kontrakt wejściowy dla silników opartych
 ```
 
 ### 5.2 Notebook Manager ↔ Mapa Myśli v2 ↔ Desk Dash ↔ Video Factory
+- **Workspace i Mapa Myśli v2**: obsługa błędów zapisu wyboru źródeł i przypinania notatek, podświetlanie cytowań bez renderowania czatu oraz delegacja kliknięć w drzewie mapy.
 - **Studio NotebookLM + Kosz**: pobieranie rzeczywistych artefaktów z panelu Studio (`notebooklm`) oraz własnych generatorów lokalnych (`timeline`, `cause_effect` w trybie **Wersja własna**), trwałe usuwanie do kosza i przywracanie w cache JSON notatnika.
 - **Raport v2.0 & Slide Deck v2.0**: *Highlight Menu* (wyjaśnienie na czacie, utworzenie fiszki, dodanie węzła na Mapę Myśli v2), Panel Prezentera z edycją tekstu/notatek oraz eksportem do AI Video Factory lub bezpośredniego `.mp4` z obsługą wybranych przejść i audio duckingu.
 - **Auto-Sync Desk Dash**: błędy popełnione w biegu Desk Dash aktualizują status pojęć na Mapie Myśli v2 (`Do powtórki` / `Trudne`), a tryb **Ghost Run** zapisuje lokalnie przebieg najlepszego czasu przejścia.
@@ -116,6 +117,7 @@ Plik `batch.json` stanowi standardowy kontrakt wejściowy dla silników opartych
 - **`database/audit_log.py`**: repozytorium `AuditLogRepository` (`admin_audit_logs`) rejestrujące operacje na kontach i logowania.
 - **`templates/admin.html` + `static/css/admin.css` + `static/js/admin_console.js`**: pełnoekranowe centrum dowodzenia (KPI, kreator kont z generatorem haseł i kafelkami modułów, wyszukiwarka/filtry kont, dziennik bezpieczeństwa).
 - **Moduły uprawnień**: `ai_video_factory`, `fiszki`, `desk_dash`, `canva_bulk`, `notebook_manager` oraz `book_reader` (Book Reader 3D); administrator przydziela je przy tworzeniu i edycji konta. API czytnika wymaga sesji i uprawnienia, a książki oraz notatki są filtrowane po `user_id`.
+- **Notebook Manager (wielokontowość + Vercel)**: `routers/notebook_manager.py` i `routers/notebook_manager_artifacts.py` wymagają sesji i uprawnienia `notebook_manager` (`_nm_user`), przekazują rzeczywiste `user_id` do kolejki `remote_jobs` i izolują cache per użytkownik (`u{user_id}_{safe_id}.json` w `cache_store.py` z bezpiecznym fallbackiem do starych plików oraz `notebooks_cache_u{user_id}` w `CloudRepository`). Ciężkie paczki (`playwright`, `cv2`, `numpy`, `PIL`) są importowane leniwie; przy `VERCEL=1` endpointy `open-sources` i `comics/import` zwracają `503` bez zapisu na dysk, a lokalny `folder_path` w `open-sources` jest walidowany względem `PROJECT_ROOT`.
 - **Book Reader 3D**: `routers/book_reader.py`, `routers/book_reader_stream.py`, `routers/book_reader_schemas.py`, `database/book_repository.py`, `database/book_schema.py`, `templates/partials/book_reader.html` i `static/js/reader/` obsługują PDF.js, zapis zakładki, notatki oraz Smart Workbook (`book_workbook.js`: dopasowanie tekstu, marker, zasłona, gumka, wycinek do fiszek i eksport PNG). Na Vercel endpoint uploadu serwerowego odmawia zapisu PDF; pliki trafiają bezpośrednio z przeglądarki do Blob.
 
 - **Przechowywanie PDF na Vercel (Multi-Device Sync, aktualizacja 2026-12-17)**:

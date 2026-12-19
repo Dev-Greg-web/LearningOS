@@ -27,7 +27,10 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from playwright.async_api import async_playwright
+try:
+    from playwright.async_api import async_playwright
+except ImportError:
+    async_playwright = None
 
 from engines.gemini_web_bot import CHROME_PROFILE_LOCK, launch_visible_chrome
 from engines.learning_os.notebook_manager.cache_store import (
@@ -55,9 +58,11 @@ class NotebookStudioRunnerMixin:
         cards = page.locator('[class*="artifact"], [data-testid*="artifact"], .studio-card, .generated-item')
         target_card = cards.first
         if target_title:
-            named = page.locator(f'[class*="artifact"]:has-text("{target_title}"), .studio-card:has-text("{target_title}")').first
+            named = cards.filter(has_text=target_title).first
             if await named.count() > 0:
                 target_card = named
+            else:
+                raise RuntimeError(f"Nie znaleziono karty artefaktu: {target_title}")
 
         # 1. Próba pobrania pliku (Audio, Video, Slide Deck, Infographic) przez menu more_vert -> Download
         if artifact_type in ("audio_overview", "video_overview", "slide_deck", "infographic") and await target_card.count() > 0:
@@ -71,7 +76,8 @@ class NotebookStudioRunnerMixin:
                         async with page.expect_download(timeout=12000) as dl_info:
                             await dl_item.click()
                         download = await dl_info.value
-                        ext = Path(download.suggested_filename or "").suffix or (".mp4" if artifact_type == "video_overview" else ".wav")
+                        extensions = {"video_overview": ".mp4", "audio_overview": ".wav", "slide_deck": ".pdf", "infographic": ".png"}
+                        ext = Path(download.suggested_filename or "").suffix or extensions[artifact_type]
                         dest = self.media_dir / f"nlm_{artifact_type}_{uuid.uuid4().hex[:6]}{ext}"
                         await download.save_as(str(dest))
                         if artifact_type == "video_overview" and dest.suffix.lower() == ".mp4":
@@ -94,8 +100,8 @@ class NotebookStudioRunnerMixin:
                     backdrop = page.locator('.cdk-overlay-backdrop').last
                     if await backdrop.count() > 0 and await backdrop.is_visible():
                         await backdrop.click()
-            except Exception:
-                pass
+            except Exception as exc:
+                raise RuntimeError(f"Nie udało się pobrać artefaktu ze Studio: {exc}") from exc
 
         # 2. Otwórz kartę artefaktu w NLM i odczytaj jego strukturę DOM (Report, Quiz, Flashcards, Mind Map)
         if await target_card.count() > 0:
@@ -165,8 +171,8 @@ class NotebookStudioRunnerMixin:
                 close_btn = page.locator('mat-dialog-container button[aria-label*="close" i], [role="dialog"] button[aria-label*="close" i]').first
                 if await close_btn.count() > 0 and await close_btn.is_visible():
                     await close_btn.click()
-            except Exception:
-                pass
+            except Exception as exc:
+                raise RuntimeError(f"Nie udało się odczytać artefaktu ze Studio: {exc}") from exc
 
         return media_url, payload
 
@@ -224,6 +230,8 @@ class NotebookStudioRunnerMixin:
                         task["progress"] = 50
                         task["message"] = "Generowanie w Studio NLM..."
                         ready_title = await self._wait_for_studio_artifact_ready(page, task, before_titles, timeout_sec=150.0)
+                        if not ready_title:
+                            raise RuntimeError("Nie pojawił się nowy gotowy artefakt w Studio przed upływem czasu.")
 
                         task["progress"] = 90
                         task["message"] = "Pobieranie gotowego artefaktu ze Studio NLM..."
@@ -231,13 +239,12 @@ class NotebookStudioRunnerMixin:
 
                         state = await self._scrape_notebook_workspace(page, nb_url)
                         if artifact_type == "mind_map" and extracted_payload.get("mind_map_tree"):
-                            state["mind_map"] = extracted_payload.pop("mind_map_tree")
+                            state["mind_map"] = extracted_payload["mind_map_tree"]
 
                         existing_nlm = next(
                             (
                                 a for a in state.get("artifacts", [])
-                                if (ready_title and a.get("title") == ready_title)
-                                or (a.get("artifact_type") == artifact_type and a.get("source_origin") == "NotebookLM")
+                                if a.get("title") == ready_title
                             ),
                             None,
                         )
@@ -246,7 +253,7 @@ class NotebookStudioRunnerMixin:
                                 existing_nlm["media_url"] = media_url
                             if extracted_payload:
                                 existing_nlm["payload"] = extracted_payload
-                            existing_nlm["status"] = "Gotowy"
+                            existing_nlm["status"] = "Dostępny w NLM" if not media_url and not extracted_payload else "Gotowy"
                             existing_nlm["options"] = clean_opts
                         else:
                             state.setdefault("artifacts", []).insert(
@@ -257,7 +264,7 @@ class NotebookStudioRunnerMixin:
                                     "meta": f"{clean_opts.get('language', 'polski')}",
                                     "artifact_type": artifact_type,
                                     "source_origin": "NotebookLM",
-                                    "status": "Gotowy",
+                                    "status": "Dostępny w NLM" if not media_url and not extracted_payload else "Gotowy",
                                     "created_at": datetime.now().strftime("%H:%M"),
                                     "media_url": media_url,
                                     "options": clean_opts,
@@ -270,7 +277,7 @@ class NotebookStudioRunnerMixin:
 
             task["status"] = "completed"
             task["progress"] = 100
-            task["message"] = f"Ukończono i pobrano ze Studio NLM: {meta['label'] if meta else artifact_type}"
+            task["message"] = f"Generowanie zakończone w Studio NLM: {meta['label'] if meta else artifact_type}"
             task["state"] = self.load_cache(nb_url)
         except Exception as exc:
             task["status"] = "failed"

@@ -14,7 +14,10 @@ Klucze używane z `config.json`:
 
 from __future__ import annotations
 
-from playwright.async_api import async_playwright
+try:
+    from playwright.async_api import async_playwright
+except ImportError:
+    async_playwright = None
 from engines.gemini_web_bot import CHROME_PROFILE_LOCK, launch_visible_chrome
 
 import json

@@ -21,7 +21,10 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from playwright.async_api import async_playwright
+try:
+    from playwright.async_api import async_playwright
+except ImportError:
+    async_playwright = None
 
 from engines.gemini_web_bot import CHROME_PROFILE_LOCK, launch_visible_chrome
 from engines.learning_os.notebook_manager.cache_store import CHAT_MODE_PREFIXES, _summarize_2_3_sentences
