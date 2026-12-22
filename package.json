@@ -1,0 +1,7 @@
+{
+  "name": "learning-os-blob-token",
+  "private": true,
+  "dependencies": {
+    "@vercel/blob": "^1.0.0"
+  }
+}

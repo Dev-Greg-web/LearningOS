@@ -52,16 +52,15 @@ def create_client_upload_token(book_id: str, filename: str, max_bytes: int = 250
     store_id = parts[3] if len(parts) >= 4 else ""
     pathname = sanitize_blob_pathname(book_id, filename)
     payload = {
-        "p": pathname,
-        "s": store_id,
-        "v": int(time.time() * 1000) + 15 * 60 * 1000,
-        "m": max(1, int(max_bytes)),
-        "c": ["application/pdf"],
+        "pathname": pathname,
+        "maximumSizeInBytes": max(1, int(max_bytes)),
+        "allowedContentTypes": ["application/pdf"],
+        "validUntil": int(time.time() * 1000) + 15 * 60 * 1000,
+        "addRandomSuffix": True,
     }
-    encoded_payload = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii").rstrip("=")
-    sig = hmac.new(token.encode("utf-8"), encoded_payload.encode("utf-8"), hashlib.sha256).digest()
-    encoded_sig = base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
-    client_token = f"vercel_blob_client_{store_id}_{encoded_payload}.{encoded_sig}"
+    encoded_payload = base64.b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii")
+    sig = hmac.new(token.encode("utf-8"), encoded_payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    client_token = f"vercel_blob_client_{store_id}_{encoded_payload}.{sig}"
     return {
         "configured": True,
         "client_token": client_token,

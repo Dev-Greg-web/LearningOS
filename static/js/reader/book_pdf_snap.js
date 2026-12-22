@@ -170,15 +170,18 @@
     }
     if (window.WorkbookLineFit) {
       if (!_pageMap.get(Number(page))?.items.some((item) => !item.isBlank)) {
-        showStatus('Analizuję skan strony. Może to potrwać chwilę.');
+        showStatus('Analizuję skan strony...');
       }
-      const slot = await window.WorkbookLineFit.detectLineSlot(page, document.getElementById(canvasId), x, y);
+      const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve({ source: 'timeout', confidence: 0 }), 3500));
+      const slot = await Promise.race([
+        window.WorkbookLineFit.detectLineSlot(page, document.getElementById(canvasId), x, y),
+        timeoutPromise,
+      ]);
       if (generation !== _generation || (doc && doc !== window.BookPageFlip3D?.getPdfDoc?.())) return null;
-      if (slot?.source === 'ocr-unavailable') {
-        showStatus('Nie udało się wiarygodnie odczytać skanu. Przeciągnij, aby wskazać pole tekstowe.');
-        return null;
+      if (!slot || slot.source === 'ocr-unavailable' || slot.source === 'timeout' || slot.confidence < 0.62 || slot.source === 'fallback') {
+        const bY = Math.max(2, y - 0.3);
+        return { ...base, lineMode: 'free', x, y: bY, baselineY: bY, lineHeightPct: lineHeightPct || 1.9 };
       }
-      if (!slot || slot.confidence < 0.62 || slot.source === 'fallback') return null;
       const pageH = overlay?.clientHeight || rect.height || 700;
       const autoPx = Math.max(7, Math.min(32, Math.round(((slot.matchedHeightPct || slot.lineHeightPct) / 100) * 700 * 0.86)));
       return {
@@ -242,14 +245,14 @@
     if (dist >= 8) {
       const ex = Math.max(0, Math.min(100, ((e.clientX - d.rect.left) / d.rect.width) * 100));
       const ey = Math.max(0, Math.min(100, ((e.clientY - d.rect.top) / d.rect.height) * 100));
-      const x = Math.min(d.startX, ex), y = Math.min(d.startY, ey), w = Math.max(8, Math.abs(ex - d.startX)), h = Math.max(3, Math.abs(ey - d.startY));
+      const x = Math.min(d.startX, ex), y = Math.min(d.startY, ey), w = Math.max(8, Math.abs(ex - d.startX)), h = Math.max(2.0, Math.abs(ey - d.startY));
       const isLines = style.textMode === 'lines';
       await ensureIndexed(d.page);
       if (generation !== _generation || (doc && doc !== window.BookPageFlip3D?.getPdfDoc?.())) return null;
       const overlay = findOverlayForPage(d.page);
       const hint = getPdfLineHint(d.page, (x / 100) * (overlay?.clientWidth || d.rect.width), (y / 100) * (overlay?.clientHeight || d.rect.height));
       const snapToBlank = isLines && hint?.isBlank && hint.confidence >= 0.9 && hint.snapYPct != null;
-      const baselineY = snapToBlank ? hint.snapYPct : y + 1.8;
+      const baselineY = snapToBlank ? hint.snapYPct : y + Math.min(h, 2.2) * 0.85;
       return {
         id, page: d.page, type: 'text', layer: style.layer, lineMode: 'area',
         fitMode: style.fitMode || 'fit-area',

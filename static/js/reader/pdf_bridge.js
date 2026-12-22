@@ -2,6 +2,7 @@
 (function () {
   const DB_NAME = 'learning_os_books_v1';
   const STORE_NAME = 'pdfs';
+  const DB_VERSION = 2;
   const ENGINE_TIMEOUT_MS = 12000;
   const CDNS = [
     {
@@ -17,17 +18,26 @@
   let _loadingPromise = null;
   const _idbReadErrors = new Map();
 
-  function openDb() {
+  function openDb(version = DB_VERSION) {
     return new Promise((resolve, reject) => {
       if (!window.indexedDB) return reject(new Error('Brak IndexedDB'));
-      const req = indexedDB.open(DB_NAME, 1);
+      const req = indexedDB.open(DB_NAME, version);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE_NAME)) {
           db.createObjectStore(STORE_NAME);
         }
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          const nextVersion = db.version + 1;
+          db.close();
+          openDb(nextVersion).then(resolve, reject);
+          return;
+        }
+        resolve(db);
+      };
       req.onerror = () => reject(req.error);
     });
   }
@@ -208,9 +218,10 @@
   }
 
   function openPdfDocument(pdfjs, { buffer, sharedUrl, onProgress, setTask }) {
+    const isExternal = Boolean(sharedUrl && /^https?:\/\//i.test(sharedUrl));
     const src = buffer
       ? { data: new Uint8Array(buffer) }
-      : { url: sharedUrl, withCredentials: true, rangeChunkSize: 131072, disableAutoFetch: false, disableStream: false };
+      : { url: sharedUrl, withCredentials: !isExternal, rangeChunkSize: 131072, disableAutoFetch: false, disableStream: false };
     const loadingTask = pdfjs.getDocument(src);
     if (typeof setTask === 'function') setTask(loadingTask);
     if (sharedUrl && typeof onProgress === 'function') {

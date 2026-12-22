@@ -99,6 +99,12 @@ async def serve_index(request: Request) -> Response:
         raise HTTPException(status_code=404, detail="Brak pliku index.html")
     return FileResponse(str(index_path))
 
+@router.get("/index.html", include_in_schema=False)
+async def redirect_index_html() -> RedirectResponse:
+    """Przekierowuje żądania `/index.html` na `/`, eliminując 404 w logach Vercel."""
+    return RedirectResponse(url="/", status_code=302)
+
+
 @router.get("/sw.js", include_in_schema=False)
 async def serve_service_worker() -> FileResponse:
     """Serwuje Service Worker z nagłówkiem `Service-Worker-Allowed: /`."""

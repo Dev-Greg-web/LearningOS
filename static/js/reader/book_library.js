@@ -26,12 +26,23 @@
   async function responseError(res, action) {
     let detail = '';
     try {
-      const data = await res.json();
-      detail = data.detail || data.error || '';
+      const rawText = await res.text();
+      if (rawText) {
+        console.error(`[BookLibrary] Błąd HTTP ${res.status} (${action}):`, rawText);
+        try {
+          const data = JSON.parse(rawText);
+          const errVal = data.detail ?? data.error;
+          if (typeof errVal === 'string') detail = errVal;
+          else if (errVal && typeof errVal === 'object') detail = errVal.message || errVal.code || JSON.stringify(errVal);
+          else if (typeof data.message === 'string') detail = data.message;
+        } catch {
+          detail = rawText.slice(0, 240);
+        }
+      }
     } catch (err) {
-      console.warn('[BookLibrary] Odpowiedź nie zawierała JSON dla operacji:', action, err);
+      console.warn('[BookLibrary] Nie udało się odczytać treści błędu dla operacji:', action, err);
     }
-    return detail || `${action} nie powiodło się (HTTP ${res.status}).`;
+    return String(detail || `${action} nie powiodło się (HTTP ${res.status}).`);
   }
 
   function showUploadStatus(message) {
@@ -86,33 +97,54 @@
         book.title = file.name;
         book.file_size = file.size;
         let persistedBook = null, syncError = '', cloudUploaded = false;
-        const tokRes = await fetch('/api/books/blob-token', {
+        let tokRes = await fetch('/api/blob-token', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ book_id: book.id, filename: file.name, file_size: file.size }),
         });
+        if (tokRes.status === 404) {
+          tokRes = await fetch('/api/books/blob-token', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ book_id: book.id, filename: file.name, file_size: file.size }),
+          });
+        }
         const tok = tokRes.ok ? await tokRes.json() : null;
         if (!tokRes.ok) syncError = await responseError(tokRes, 'Uzyskanie tokenu uploadu PDF');
         else if (tok?.configured && tok.upload_url && tok.client_token) {
           updateProgressUi('Wysyłanie PDF bezpośrednio do Vercel Blob...', 20);
-          const upRes = await fetch(tok.upload_url, {
-            method: 'PUT',
-            headers: { Authorization: `Bearer ${tok.client_token}`, 'x-api-version': '7', 'x-content-type': 'application/pdf', 'x-add-random-suffix': '1' },
-            body: file,
-          });
-          if (!upRes.ok) syncError = await responseError(upRes, 'Upload PDF do Vercel Blob');
-          else {
-            const upData = await upRes.json();
-            if (!/^https:\/\//i.test(String(upData?.url || ''))) throw new Error('Vercel Blob nie zwrócił trwałego adresu HTTPS dla PDF.');
-            book.file_url = upData.url;
-            book.has_server_file = true;
-            book.is_shared = true;
-            cloudUploaded = true;
-            const regRes = await fetch('/api/books/register-local', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ book_id: book.id, title: file.name, total_pages: 0, file_size: file.size, file_url: book.file_url }),
+          try {
+            const upRes = await fetch(tok.upload_url, {
+              method: 'PUT',
+              headers: { Authorization: `Bearer ${tok.client_token}`, 'x-api-version': '7', 'x-content-type': 'application/pdf' },
+              body: file,
             });
-            if (regRes.ok) persistedBook = (await regRes.json()).book || book;
-            else syncError = `PDF trafił do Blob, ale zapis metadanych w bazie nie powiódł się: ${await responseError(regRes, 'Rejestracja PDF')}`;
+            if (!upRes.ok) {
+              const errText = await upRes.text().catch(() => '');
+              console.error('[Blob PUT Error]', upRes.status, errText);
+              try {
+                const parsed = errText ? JSON.parse(errText) : null;
+                const msg = parsed?.error?.message || parsed?.message || (typeof parsed?.error === 'string' ? parsed.error : '') || errText;
+                syncError = String(msg || `Upload PDF do Vercel Blob nie powiódł się (HTTP ${upRes.status}).`);
+              } catch {
+                syncError = String(errText || `Upload PDF do Vercel Blob nie powiódł się (HTTP ${upRes.status}).`);
+              }
+            }
+            else {
+              const upData = await upRes.json();
+              if (!/^https:\/\//i.test(String(upData?.url || ''))) throw new Error('Vercel Blob nie zwrócił trwałego adresu HTTPS dla PDF.');
+              book.file_url = upData.url;
+              book.has_server_file = true;
+              book.is_shared = true;
+              cloudUploaded = true;
+              const regRes = await fetch('/api/books/register-local', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ book_id: book.id, title: file.name, total_pages: 0, file_size: file.size, file_url: book.file_url }),
+              });
+              if (regRes.ok) persistedBook = (await regRes.json()).book || book;
+              else syncError = `PDF trafił do Blob, ale zapis metadanych w bazie nie powiódł się: ${await responseError(regRes, 'Rejestracja PDF')}`;
+            }
+          } catch (uploadErr) {
+            syncError = `Błąd CORS lub sieci podczas wysyłania do Vercel Blob (${uploadErr?.message || 'Failed to fetch'})`;
+            console.warn('[BookLibrary] Fallback do lokalnego IndexedDB po błędzie Blob:', uploadErr);
           }
         } else if (tok?.configured === false && tok.cloud_required === false) {
           const form = new FormData();
@@ -142,6 +174,15 @@
               body: JSON.stringify({ book_id: book.id, title: file.name, total_pages: 0, file_size: file.size, file_url: '' }),
             });
             if (!regRes.ok) syncError += ` Rejestracja książki: ${await responseError(regRes, 'Zapis metadanych')}`;
+          }
+          try {
+            const buf = await file.arrayBuffer();
+            if (buf?.byteLength) {
+              await window.BookPdfBridge?.savePdfToIdb?.(book.id, buf);
+              await window.BookPdfBridge?.savePdfToIdb?.(`name:${file.name}`, buf);
+            }
+          } catch (idbErr) {
+            console.warn('[BookLibrary] Nie udało się zapisać kopii PDF w IndexedDB:', idbErr);
           }
           saveLocalBookMeta(book);
           if (cloudUploaded) await openBook(book);
