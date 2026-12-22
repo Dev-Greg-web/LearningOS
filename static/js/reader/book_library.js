@@ -97,16 +97,10 @@
         book.title = file.name;
         book.file_size = file.size;
         let persistedBook = null, syncError = '', cloudUploaded = false;
-        let tokRes = await fetch('/api/blob-token', {
+        const tokRes = await fetch('/api/blob-token', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ book_id: book.id, filename: file.name, file_size: file.size }),
         });
-        if (tokRes.status === 404) {
-          tokRes = await fetch('/api/books/blob-token', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ book_id: book.id, filename: file.name, file_size: file.size }),
-          });
-        }
         const tok = tokRes.ok ? await tokRes.json() : null;
         if (!tokRes.ok) syncError = await responseError(tokRes, 'Uzyskanie tokenu uploadu PDF');
         else if (tok?.configured && tok.upload_url && tok.client_token) {

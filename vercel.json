@@ -13,9 +13,17 @@
     {
       "src": "static/**",
       "use": "@vercel/static"
+    },
+    {
+      "src": "api/blob-token.js",
+      "use": "@vercel/node"
     }
   ],
   "routes": [
+    {
+      "src": "/api/blob-token",
+      "dest": "/api/blob-token.js"
+    },
     {
       "src": "/static/(.*)",
       "dest": "/static/$1",

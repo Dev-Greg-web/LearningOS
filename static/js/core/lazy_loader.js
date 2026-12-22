@@ -60,7 +60,7 @@
       '/static/js/reader/second_brain_md.js?v=1',
       '/static/js/reader/book_quick_capture.js?v=2',
       '/static/js/reader/notes_panel.js?v=8',
-      '/static/js/reader/book_library.js?v=8',
+      '/static/js/reader/book_library.js?v=9',
       '/static/js/reader/book_reader_progress.js?v=1',
       '/static/js/reader/book_reader.js?v=13',
     ],
