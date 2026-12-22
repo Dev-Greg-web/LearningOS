@@ -142,7 +142,7 @@ VideoFactory/
 │       │   └── fiszki_ui.js              # Kontroler UI Fiszek, 3D Flip, Podsumowanie i skróty (283 L)
 │       ├── reader/                       # Moduł Book Reader 3D (PDF.js + 3D Page Turn + notatki)
 │       │   ├── pdf_bridge.js             # Singleton PDF.js (timeout 12s), progresywne ładowanie i cache IDB (~250 L)
-│       │   ├── page_flip_3d.js           # Silnik przewracania 3D + wirtualizacja Canvas (3 strony) (~263 L)
+│       │   ├── page_flip_3d.js           # Silnik przewracania 3D + wirtualizacja Canvas (3 strony) + gesty (book_touch_gestures.js) (~272 L)
 │       │   ├── book_reader_resize.js     # Debounced resize bez utraty fokusu edytora/notatek
 │       │   ├── book_reader_progress.js   # Debounced postęp z migawką dla każdej książki
 │       │   ├── second_brain_md.js        # Helper Second Brain: YAML frontmatter, [[wikilinki]], eksport .md/.zip (~155 L)

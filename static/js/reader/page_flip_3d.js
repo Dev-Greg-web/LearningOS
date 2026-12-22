@@ -196,38 +196,37 @@
 
   function bindSwipeGestures(onPrev, onNext) {
     const stage = document.getElementById('br-stage-wrap');
-    if (!stage || stage.dataset.swipeBound) return;
-    stage.dataset.swipeBound = '1';
+    if (stage && window.BookTouchGestures) {
+      window.BookTouchGestures.bind({
+        stage,
+        onPrev,
+        onNext,
+        getZoom: () => _zoomFactor,
+        setZoom: setZoomFactor,
+        onReRender: () => {
+          const cur = Number(document.getElementById('br-overlay-right')?.dataset.page || 1);
+          renderSpread(cur).catch(() => {});
+        },
+      });
+    }
 
-    stage.addEventListener('touchstart', (e) => {
-      if (!isTouchDevice() || window.BookWorkbook?.getTool?.() !== 'browse') return;
-      if (e.target?.closest?.('[data-wb-id], .wb-editing, .wb-note-card, .wb-handle, .wb-handle-rotate')) return;
-      _touchStartX = e.changedTouches[0]?.clientX || 0;
-    }, { passive: true });
-
-    stage.addEventListener('touchend', (e) => {
-      if (!isTouchDevice() || window.BookWorkbook?.getTool?.() !== 'browse' || !_touchStartX) return;
-      if (e.target?.closest?.('[data-wb-id], .wb-editing, .wb-note-card, .wb-handle, .wb-handle-rotate')) { _touchStartX = 0; return; }
-      const dx = (e.changedTouches[0]?.clientX || 0) - _touchStartX;
-      _touchStartX = 0;
-      if (Math.abs(dx) < 48) return;
-      if (dx < 0) onNext();
-      else onPrev();
-    }, { passive: true });
-
-    document.addEventListener('keydown', (e) => {
-      if (state?.activeModule !== 'book-reader') return;
-      const act = document.activeElement;
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(act?.tagName || '') || act?.isContentEditable) return;
-      if (!document.getElementById('br-snip-modal')?.classList.contains('hidden')) return;
-      if (!document.getElementById('br-fc-study-modal')?.classList.contains('hidden')) return;
-      if (e.key === 'ArrowLeft') onPrev();
-      if (e.key === 'ArrowRight') onNext();
-    });
+    if (!document.body.dataset.brKeysBound) {
+      document.body.dataset.brKeysBound = '1';
+      document.addEventListener('keydown', (e) => {
+        if (state?.activeModule !== 'book-reader') return;
+        const act = document.activeElement;
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(act?.tagName || '') || act?.isContentEditable) return;
+        if (!document.getElementById('br-snip-modal')?.classList.contains('hidden')) return;
+        if (!document.getElementById('br-fc-study-modal')?.classList.contains('hidden')) return;
+        if (e.key === 'ArrowLeft') onPrev();
+        if (e.key === 'ArrowRight') onNext();
+      });
+    }
   }
 
   function setZoomFactor(nextZoom, cssOnly = false) {
     _zoomFactor = Math.max(0.5, Math.min(3.0, Number(nextZoom) || 1.0));
+    window.BookTouchGestures?.syncZoomAttr?.(document.getElementById('br-stage-wrap'), _zoomFactor);
     if (cssOnly) {
       ['br-canvas-left', 'br-canvas-current'].forEach((id) => {
         const c = document.getElementById(id);

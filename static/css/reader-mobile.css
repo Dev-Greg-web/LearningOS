@@ -1,12 +1,13 @@
-/* Book Reader 3D — Pełna responsywność mobile (< 768px) */
+/* Book Reader 3D — Pełna responsywność mobile (≤ 900px) */
 #br-wb-mobile-toggle-btn {
   display: none;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 900px) {
   #os-module-book-reader {
     height: 100dvh;
     overflow-x: hidden;
+    overscroll-behavior: contain;
   }
 
   #os-module-book-reader > header {
@@ -14,70 +15,55 @@
     gap: 6px;
   }
 
-  #os-module-book-reader > header > div:first-child {
+  #os-module-book-reader > header > div:first-child,
+  #os-module-book-reader > header > div:last-child {
     width: 100%;
     flex-wrap: nowrap;
-    gap: 4px;
+    justify-content: flex-start;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
   }
 
-  #os-module-book-reader > header > div:first-child .os-back-home-btn {
-    padding: 4px 8px;
-    font-size: 11px;
+  #os-module-book-reader > header > div:first-child::-webkit-scrollbar,
+  #os-module-book-reader > header > div:last-child::-webkit-scrollbar,
+  #br-workbook-toolbar > div::-webkit-scrollbar {
+    display: none;
+  }
+
+  #os-module-book-reader > header button,
+  #os-module-book-reader > header label,
+  #br-book-select {
+    min-height: 36px;
     flex-shrink: 0;
+    white-space: nowrap;
   }
 
   #br-book-select {
-    flex: 1 1 auto;
-    min-width: 0;
-    max-width: none;
+    flex: 1 0 140px;
+    max-width: 220px;
     text-overflow: ellipsis;
     padding: 4px 8px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
+  #os-module-book-reader > header > div:first-child .os-back-home-btn,
   #os-module-book-reader > header > div:first-child label {
-    padding: 4px 8px;
-    font-size: 11px;
-    white-space: nowrap;
-    flex-shrink: 0;
+    padding: 6px 10px;
+    font-size: 12px;
   }
 
   #br-rename-book-btn,
   #br-delete-book-btn {
-    padding: 4px 6px;
-    flex-shrink: 0;
-  }
-
-  #os-module-book-reader > header > div:last-child {
-    width: 100%;
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    gap: 4px;
-    overflow-x: auto;
-  }
-
-  #br-layout-1p-btn,
-  #br-layout-2p-btn,
-  #br-set-bookmark-btn,
-  #br-bookmark-btn,
-  #br-zoom-fit-btn,
-  #br-fc-open-btn {
-    display: none;
-  }
-
-  #br-quick-note-btn span,
-  #br-notes-toggle-btn span:first-of-type {
-    display: none;
-  }
-
-  #br-quick-note-btn,
-  #br-notes-toggle-btn {
-    padding: 4px 8px;
-    flex-shrink: 0;
+    min-width: 36px;
+    padding: 6px 8px;
   }
 
   #br-stage-wrap {
-    padding: 4px 4px 68px 4px;
+    padding: 4px 4px 76px 4px;
+    overscroll-behavior: contain;
   }
 
   .br-book-3d {
@@ -93,9 +79,36 @@
     width: 100%;
     max-width: 100vw;
     border-radius: 16px 16px 0 0;
-    padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
-    max-height: 18vh;
-    overflow-y: auto;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    max-height: 34dvh;
+    overflow: hidden;
+    gap: 6px;
+  }
+
+  #br-workbook-toolbar > div {
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+
+  #br-workbook-toolbar > div > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  #br-workbook-toolbar button,
+  #br-workbook-toolbar select {
+    min-height: 36px;
+  }
+
+  #br-workbook-toolbar .wb-color-btn {
+    width: 24px;
+    height: 24px;
   }
 
   #br-wb-mobile-toggle-btn {
@@ -104,12 +117,6 @@
     gap: 4px;
   }
 
-  #br-workbook-toolbar:not(.br-mobile-sheet-open) #br-wb-toggle-all-masks-btn,
-  #br-workbook-toolbar:not(.br-mobile-sheet-open) #br-wb-step-mask-btn,
-  #br-workbook-toolbar:not(.br-mobile-sheet-open) #br-wb-automask-btn,
-  #br-workbook-toolbar:not(.br-mobile-sheet-open) #br-wb-mask-review-btn,
-  #br-workbook-toolbar:not(.br-mobile-sheet-open) #br-wb-clear-solutions-btn,
-  #br-workbook-toolbar:not(.br-mobile-sheet-open) #br-wb-export-btn,
   #br-workbook-toolbar:not(.br-mobile-sheet-open) #br-wb-edit-row,
   #br-workbook-toolbar:not(.br-mobile-sheet-open) #br-wb-props-bar {
     display: none !important;
@@ -117,14 +124,19 @@
 
   #br-workbook-toolbar.br-mobile-sheet-open #br-wb-edit-row,
   #br-workbook-toolbar.br-mobile-sheet-open #br-wb-props-bar {
-    max-height: 14vh;
-    overflow-y: auto;
+    display: flex !important;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-top: 6px;
   }
 
   #wb-floating-fmt-bar:not(.hidden) {
     position: fixed !important;
     top: auto !important;
-    bottom: calc(18vh + env(safe-area-inset-bottom) + 8px) !important;
+    bottom: calc(16dvh + env(safe-area-inset-bottom) + 10px) !important;
     left: 8px !important;
     right: 8px !important;
     max-width: calc(100vw - 16px);

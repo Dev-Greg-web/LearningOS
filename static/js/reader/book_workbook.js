@@ -68,15 +68,14 @@
     if (!items.length) return false;
     S().pushHistory(); items.forEach(mutator); S().scheduleSync(); renderSpread(); return true;
   }
+  const syncStageAttrs = () => { const s = document.getElementById('br-stage-wrap'); if (s) { s.dataset.wbMode = _mode; s.dataset.wbTool = _tool; } };
   function setMode(mode) {
     _mode = mode === 'edit' ? 'edit' : 'study';
     if (_mode === 'study') {
-      _tool = 'browse';
-      S().clearSelection();
-      R().hideFloatingFmtBar?.();
-      const ring = document.getElementById('wb-eraser-ring');
-      if (ring) ring.style.display = 'none';
+      _tool = 'browse'; S().clearSelection(); R().hideFloatingFmtBar?.();
+      const ring = document.getElementById('wb-eraser-ring'); if (ring) ring.style.display = 'none';
     }
+    syncStageAttrs();
     document.querySelectorAll('#br-workbook-toolbar .wb-tool-btn').forEach((b) => b.classList.toggle('wb-active', b.dataset.wbTool === _tool));
     renderSpread();
   }
@@ -85,6 +84,7 @@
     _tool = name || 'browse';
     if (_tool === 'text' && _color.toLowerCase() === '#facc15') _color = '#1b2432';
     if (_tool === 'highlight' && _color.toLowerCase() === '#0f172a') _color = '#facc15';
+    syncStageAttrs();
     document.querySelectorAll('#br-workbook-toolbar .wb-tool-btn').forEach((b) => b.classList.toggle('wb-active', b.dataset.wbTool === _tool));
     const ring = document.getElementById('wb-eraser-ring');
     if (ring && _tool !== 'eraser') ring.style.display = 'none';

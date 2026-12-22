@@ -96,103 +96,77 @@
         const book = existing ? { ...existing } : { id: stableId, title: file.name, current_page: 1, total_pages: 0 };
         book.title = file.name;
         book.file_size = file.size;
-        let persistedBook = null, syncError = '', cloudUploaded = false;
-        const tokRes = await fetch('/api/blob-token', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ book_id: book.id, filename: file.name, file_size: file.size }),
-        });
-        const tok = tokRes.ok ? await tokRes.json() : null;
-        if (!tokRes.ok) syncError = await responseError(tokRes, 'Uzyskanie tokenu uploadu PDF');
-        else if (tok?.configured && tok.upload_url && tok.client_token) {
-          updateProgressUi('Wysyłanie PDF bezpośrednio do Vercel Blob...', 20);
-          try {
-            const upRes = await fetch(tok.upload_url, {
-              method: 'PUT',
-              headers: { Authorization: `Bearer ${tok.client_token}`, 'x-api-version': '7', 'x-content-type': 'application/pdf' },
-              body: file,
-            });
-            if (!upRes.ok) {
-              const errText = await upRes.text().catch(() => '');
-              console.error('[Blob PUT Error]', upRes.status, errText);
-              try {
-                const parsed = errText ? JSON.parse(errText) : null;
-                const msg = parsed?.error?.message || parsed?.message || (typeof parsed?.error === 'string' ? parsed.error : '') || errText;
-                syncError = String(msg || `Upload PDF do Vercel Blob nie powiódł się (HTTP ${upRes.status}).`);
-              } catch {
-                syncError = String(errText || `Upload PDF do Vercel Blob nie powiódł się (HTTP ${upRes.status}).`);
-              }
-            }
-            else {
-              const upData = await upRes.json();
-              if (!/^https:\/\//i.test(String(upData?.url || ''))) throw new Error('Vercel Blob nie zwrócił trwałego adresu HTTPS dla PDF.');
-              book.file_url = upData.url;
-              book.has_server_file = true;
-              book.is_shared = true;
-              cloudUploaded = true;
-              const regRes = await fetch('/api/books/register-local', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ book_id: book.id, title: file.name, total_pages: 0, file_size: file.size, file_url: book.file_url }),
-              });
-              if (regRes.ok) persistedBook = (await regRes.json()).book || book;
-              else syncError = `PDF trafił do Blob, ale zapis metadanych w bazie nie powiódł się: ${await responseError(regRes, 'Rejestracja PDF')}`;
-            }
-          } catch (uploadErr) {
-            syncError = `Błąd CORS lub sieci podczas wysyłania do Vercel Blob (${uploadErr?.message || 'Failed to fetch'})`;
-            console.warn('[BookLibrary] Fallback do lokalnego IndexedDB po błędzie Blob:', uploadErr);
+        const safeId = String(book.id || '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || 'book';
+        const safeStem = file.name.replace(/\.pdf$/i, '').replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'book';
+        const blobPathname = `books/${safeId}/${safeStem}.pdf`;
+        let cachedBuffer = null;
+        try {
+          cachedBuffer = await file.arrayBuffer();
+          if (cachedBuffer?.byteLength) {
+            await window.BookPdfBridge?.savePdfToIdb?.(book.id, cachedBuffer);
+            await window.BookPdfBridge?.savePdfToIdb?.(`name:${file.name}`, cachedBuffer);
           }
-        } else if (tok?.configured === false && tok.cloud_required === false) {
-          const form = new FormData();
-          form.append('file', file);
-          form.append('book_id', book.id);
-          const localRes = await fetch('/api/books/upload', { method: 'POST', body: form });
-          if (localRes.ok) persistedBook = (await localRes.json()).book || null;
-          else syncError = await responseError(localRes, 'Zapis PDF na serwerze lokalnym');
-        } else if (tok?.configured === false) syncError = tok.detail || 'Vercel Blob nie jest skonfigurowany; nie wysłano PDF przez limitowaną funkcję serverless.';
+        } catch (idbErr) {
+          console.warn('[BookLibrary] Nie udało się wstępnie zapisać PDF w IndexedDB:', idbErr);
+        }
 
-        if (persistedBook) {
-          saveLocalBookMeta(persistedBook);
-          await openBook(persistedBook);
-          if (_localPreviewUrl) URL.revokeObjectURL(_localPreviewUrl);
-          _localPreviewUrl = null;
-          await refreshBooksList(persistedBook.id);
-        } else {
-          if (existing?.file_url && !cloudUploaded) {
-            const message = `Nie udało się zastąpić PDF: ${syncError || 'brak potwierdzenia uploadu do chmury'}. Poprzednia wersja w chmurze pozostała bez zmian. Wybierz plik ponownie, aby spróbować jeszcze raz.`;
-            showUploadStatus(message);
-            alert(message);
-            return;
-          }
-          if (tok?.cloud_required === true) {
+        // Natychmiastowa rejestracja lokalnych metadanych i otwarcie książki bez blokowania UI
+        const initRegRes = await fetch('/api/books/register-local', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ book_id: book.id, title: file.name, total_pages: 0, file_size: file.size, file_url: book.file_url || '' }),
+        }).catch(() => null);
+        const initialBook = initRegRes?.ok ? ((await initRegRes.json()).book || book) : book;
+        saveLocalBookMeta(initialBook);
+        previewUrl = URL.createObjectURL(file);
+        await openBook({ ...initialBook, file_url: initialBook.file_url || previewUrl, has_server_file: true }, cachedBuffer);
+        if (_localPreviewUrl) URL.revokeObjectURL(_localPreviewUrl);
+        _localPreviewUrl = previewUrl;
+        await refreshBooksList(initialBook.id);
+        showUploadStatus('Książka otwarta lokalnie — trwa synchronizacja w tle z chmurą...');
+
+        // Asynchroniczny upload do Vercel Blob w tle (bez blokowania czytania)
+        (async () => {
+          const abortCtrl = new AbortController();
+          const uploadTimer = setTimeout(() => abortCtrl.abort(new Error('timeout 12s')), 12000);
+          try {
+            const cfgRes = await fetch('/api/blob-token?mode=config').catch(() => null);
+            const cfg = cfgRes?.ok ? await cfgRes.json().catch(() => null) : null;
+            if (!cfg?.configured || cfg?.ok !== true) {
+              clearTimeout(uploadTimer);
+              const reason = cfg?.detail || (cfg?.configured === false ? 'brak konfiguracji Vercel Blob' : `status ${cfg?.status || 'offline'}`);
+              console.warn('[Blob Background Sync] Pominięto upload (diagnostyka):', cfg || 'brak odpowiedzi');
+              showUploadStatus(`Książka działa lokalnie (chmura niedostępna: ${reason}).`);
+              return;
+            }
+            const { upload } = await import('https://esm.sh/@vercel/blob@1.1.1/client');
+            const blob = await upload(blobPathname, file, {
+              access: 'public',
+              handleUploadUrl: '/api/blob-token',
+              contentType: 'application/pdf',
+              multipart: file.size > 4.5 * 1024 * 1024,
+              abortSignal: abortCtrl.signal,
+              clientPayload: JSON.stringify({ book_id: book.id, filename: file.name, file_size: file.size }),
+            });
+            clearTimeout(uploadTimer);
+            if (!/^https:\/\//i.test(String(blob?.url || ''))) throw new Error('Brak adresu HTTPS z Vercel Blob.');
+            const syncedBook = { ...initialBook, file_url: blob.url, has_server_file: true, is_shared: true };
+            if (cachedBuffer?.byteLength) {
+              const cKey = window.BookPdfBridge?.getCacheKey?.(syncedBook);
+              if (cKey) await window.BookPdfBridge?.savePdfToIdb?.(cKey, cachedBuffer);
+            }
             const regRes = await fetch('/api/books/register-local', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ book_id: book.id, title: file.name, total_pages: 0, file_size: file.size, file_url: '' }),
-            });
-            if (!regRes.ok) syncError += ` Rejestracja książki: ${await responseError(regRes, 'Zapis metadanych')}`;
+              body: JSON.stringify({ book_id: book.id, title: file.name, total_pages: getTotalPages?.() || 0, file_size: file.size, file_url: blob.url }),
+            }).catch(() => null);
+            saveLocalBookMeta(regRes?.ok ? ((await regRes.json()).book || syncedBook) : syncedBook);
+            showUploadStatus('PDF zsynchronizowany z chmurą Vercel Blob.');
+          } catch (uploadErr) {
+            clearTimeout(uploadTimer);
+            const msg = uploadErr?.message || String(uploadErr || 'Failed to fetch');
+            console.warn('[Blob Background Sync] Błąd uploadu (książka działa lokalnie):', uploadErr);
+            showUploadStatus(`Książka działa lokalnie (synchronizacja w chmurze niedostępna: ${msg}).`);
           }
-          try {
-            const buf = await file.arrayBuffer();
-            if (buf?.byteLength) {
-              await window.BookPdfBridge?.savePdfToIdb?.(book.id, buf);
-              await window.BookPdfBridge?.savePdfToIdb?.(`name:${file.name}`, buf);
-            }
-          } catch (idbErr) {
-            console.warn('[BookLibrary] Nie udało się zapisać kopii PDF w IndexedDB:', idbErr);
-          }
-          saveLocalBookMeta(book);
-          if (cloudUploaded) await openBook(book);
-          else {
-            previewUrl = URL.createObjectURL(file);
-            await openBook({ ...book, file_url: previewUrl, has_server_file: true });
-          }
-          if (_localPreviewUrl) URL.revokeObjectURL(_localPreviewUrl);
-          _localPreviewUrl = previewUrl;
-          const reason = syncError || 'Nie udało się potwierdzić trwałego zapisu PDF w chmurze.';
-          const message = cloudUploaded
-            ? `PDF jest w Blob, ale jego metadane nie zostały zapisane w bazie: ${reason} Wybierz plik ponownie po naprawieniu bazy.`
-            : `PDF otwarto tylko w tej przeglądarce. Synchronizacja nie powiodła się: ${reason} Wybierz plik ponownie po naprawieniu połączenia lub konfiguracji Blob.`;
-          showUploadStatus(message);
-          alert(message);
-        }
+        })();
       } catch (err) {
         const message = err.message || 'Nie udało się przesłać ani otworzyć pliku PDF.';
         showUploadStatus(`Błąd PDF: ${message} Wybierz plik ponownie, aby spróbować jeszcze raz.`);

@@ -26,7 +26,7 @@ from fastapi.responses import JSONResponse
 import config_loader
 from database import BookRepository, CloudRepository
 from routers.auth import require_module
-from routers.book_reader_blob import create_client_upload_token, get_blob_token, upload_bytes_to_blob
+from routers.book_reader_blob import create_client_upload_token, get_blob_token, is_private_blob_url, proxy_private_blob, upload_bytes_to_blob
 from routers.book_reader_export import build_notes_zip_response
 from routers.book_reader_schemas import (
     BlobTokenPayload,
@@ -63,7 +63,7 @@ def _public_book(book: dict | None) -> dict:
     out = {key: value for key, value in book.items() if key != "file_path"}
     cloud_url = str(book.get("file_url") or "").strip()
     if cloud_url:
-        out["file_url"] = cloud_url
+        out["file_url"] = f"/api/books/{book['id']}/file" if is_private_blob_url(cloud_url) and book.get("id") else cloud_url
         out["has_server_file"] = True
         out["is_shared"] = True
         return out
@@ -195,10 +195,13 @@ async def delete_book_endpoint(book_id: str, request: Request) -> dict:
 @router.api_route("/{book_id}/file", methods=["GET", "HEAD"])
 async def get_book_file(book_id: str, request: Request):
     user_id = int(_reader_user(request)["id"])
-    if config_loader.IS_VERCEL:
-        return JSONResponse({"missing_local_file": True}, status_code=404)
     book = _REPO.get_book(book_id, user_id=user_id)
-    if not book or not book.get("file_path"):
+    if not book:
+        return JSONResponse({"missing_local_file": True}, status_code=404)
+    cloud_url = str(book.get("file_url") or "").strip()
+    if is_private_blob_url(cloud_url):
+        return await proxy_private_blob(cloud_url, request, str(book.get("title") or "book.pdf"))
+    if config_loader.IS_VERCEL or not book.get("file_path"):
         return JSONResponse({"missing_local_file": True}, status_code=404)
     try:
         root = _books_dir().resolve()

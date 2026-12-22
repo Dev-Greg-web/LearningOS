@@ -25,8 +25,50 @@ import time
 from pathlib import Path
 
 import httpx
+from fastapi.responses import Response, StreamingResponse
 
 _BLOB_API_URL = "https://blob.vercel-storage.com"
+
+
+def is_private_blob_url(url: str) -> bool:
+    return "blob.vercel-storage.com" in str(url or "").lower()
+
+
+async def proxy_private_blob(file_url: str, request, filename: str = "book.pdf"):
+    """Strumieniuje prywatny plik PDF z Vercel Blob z nagłówkiem Authorization i obsługą Range."""
+    token = get_blob_token()
+    if not token:
+        return Response(content="Brak BLOB_READ_WRITE_TOKEN", status_code=503)
+    req_headers = {"Authorization": f"Bearer {token}"}
+    range_header = request.headers.get("range")
+    if range_header:
+        req_headers["Range"] = range_header
+    client = httpx.AsyncClient(timeout=60.0, follow_redirects=True)
+    try:
+        upstream = await client.send(client.build_request(request.method, file_url, headers=req_headers), stream=True)
+    except Exception:
+        await client.aclose()
+        raise
+    out_headers = {"Accept-Ranges": "bytes", "Content-Disposition": f'inline; filename="{Path(filename).name}"'}
+    for hdr in ("content-length", "content-range", "etag", "cache-control"):
+        val = upstream.headers.get(hdr)
+        if val:
+            out_headers[hdr] = val
+    media_type = upstream.headers.get("content-type") or "application/pdf"
+    if request.method == "HEAD":
+        await upstream.aclose()
+        await client.aclose()
+        return Response(status_code=upstream.status_code, headers=out_headers, media_type=media_type)
+
+    async def _iter():
+        try:
+            async for chunk in upstream.aiter_bytes(chunk_size=131072):
+                yield chunk
+        finally:
+            await upstream.aclose()
+            await client.aclose()
+
+    return StreamingResponse(_iter(), status_code=upstream.status_code, headers=out_headers, media_type=media_type)
 
 
 def get_blob_token() -> str:
